@@ -49,11 +49,22 @@
       for (const sage of game.sages) {
         drawables.push({ y: sage.y, fn: () => this.drawSage(ctx, sage, game.time) });
       }
+      if (game.map.npcs) {
+        for (const npc of game.map.npcs) {
+          if (Math.abs(npc.x - cam.x) < width * 0.65 && Math.abs(npc.y - cam.y) < height * 0.65) {
+            drawables.push({ y: npc.y, fn: () => this.drawNpc(ctx, npc, game.time) });
+          }
+        }
+      }
       for (const sum of game.summons) {
         drawables.push({ y: sum.y, fn: () => this.drawSummon(ctx, sum, game.time) });
       }
       for (const enemy of game.enemies) {
-        if (enemy.hp > 0) {
+        if (
+          enemy.hp > 0 &&
+          Math.abs(enemy.x - cam.x) < width * 0.7 &&
+          Math.abs(enemy.y - cam.y) < height * 0.7
+        ) {
           drawables.push({ y: enemy.y, fn: () => this.drawEnemy(ctx, enemy, game.time) });
         }
       }
@@ -237,6 +248,76 @@
             ctx.fillRect(px + 3, py + 1, TILE_SIZE - 6, 6);
             ctx.fillStyle = "rgba(79, 242, 196, 0.04)";
             ctx.fillRect(px + 8, py + 14, TILE_SIZE - 16, 2);
+            continue;
+          }
+
+          if (tile === TILE.FOREST_GRASS || tile === TILE.TREE) {
+            ctx.fillStyle = hash % 3 === 0 ? "#2a6337" : hash % 2 === 0 ? "#255831" : "#214e2c";
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            if (hash % 4 === 0) {
+              ctx.fillStyle = "rgba(130, 224, 140, 0.14)";
+              ctx.fillRect(px + (hash % 18) + 4, py + ((hash >> 2) % 18) + 6, 6, 3);
+            }
+            if (tile === TILE.TREE) {
+              const sway = Math.sin(t * 2 + tx) * 1.8;
+              ctx.fillStyle = "rgba(0,0,0,0.32)";
+              ctx.beginPath();
+              ctx.ellipse(px + TILE_SIZE / 2, py + TILE_SIZE - 7, 15, 7, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#5b3b23";
+              ctx.fillRect(px + 18, py + 17, 8, 19);
+              ctx.fillStyle = "#1b562b";
+              ctx.beginPath();
+              ctx.arc(px + 22 + sway, py + 11, 16, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#2b7a3f";
+              ctx.beginPath();
+              ctx.arc(px + 18 + sway, py + 7, 10, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            continue;
+          }
+
+          if (tile === TILE.SAND) {
+            ctx.fillStyle = hash % 3 === 0 ? "#cfa95d" : hash % 2 === 0 ? "#c39d52" : "#b89248";
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            if (hash % 5 === 0) {
+              ctx.fillStyle = "rgba(255, 244, 195, 0.18)";
+              ctx.fillRect(px + 6, py + 16 + (hash % 8), 24, 2);
+            }
+            continue;
+          }
+
+          if (tile === TILE.ROAD) {
+            ctx.fillStyle = hash % 3 === 0 ? "#685c4b" : "#5d5243";
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = "rgba(255, 236, 200, 0.08)";
+            ctx.strokeRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+            continue;
+          }
+
+          if (tile === TILE.VOLCANIC) {
+            ctx.fillStyle = hash % 4 === 0 ? "#2e2324" : "#251c1d";
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            if (hash % 11 === 0) {
+              ctx.fillStyle = "rgba(255, 110, 40, 0.25)";
+              ctx.fillRect(px + 10, py + 14, 12, 2);
+            }
+            continue;
+          }
+
+          if (tile === TILE.LAVA) {
+            const wave = Math.sin(t * 3.1 + tx * 0.8 + ty) * 0.5 + 0.5;
+            ctx.fillStyle = "#8a1e0b";
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = `rgba(255, 118, 28, ${0.48 + wave * 0.35})`;
+            ctx.beginPath();
+            ctx.arc(px + 22, py + 22, 10 + wave * 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(255, 224, 115, ${0.35 + wave * 0.3})`;
+            ctx.beginPath();
+            ctx.arc(px + 16, py + 16, 4 + wave * 3, 0, Math.PI * 2);
+            ctx.fill();
             continue;
           }
 
@@ -427,7 +508,12 @@
 
     drawProps(ctx, game) {
       const t = game.time;
+      const cullX = game.viewW * 0.68;
+      const cullY = game.viewH * 0.68;
       for (const p of game.map.props) {
+        if (game.map.region === "hyrule" && (Math.abs(p.x - game.camera.x) > cullX || Math.abs(p.y - game.camera.y) > cullY)) {
+          continue;
+        }
         if (p.type === "pot") {
           if (p.broken) continue;
           ctx.fillStyle = "rgba(0,0,0,0.4)";
@@ -572,6 +658,54 @@
           ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
           ctx.beginPath();
           ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.type === "dive_portal") {
+          const pulse = Math.sin(t * 4) * 0.3 + 0.7;
+          ctx.save();
+          ctx.strokeStyle = `rgba(79, 242, 196, ${pulse})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(79, 242, 196, 0.25)";
+          ctx.fill();
+          ctx.fillStyle = "#fff5bd";
+          ctx.font = "700 11px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("DIVE TO HYRULE", p.x, p.y - 30);
+          ctx.restore();
+        } else if (p.type === "tower") {
+          const unlocked = game.unlockedTowers && game.unlockedTowers.has(p.towerId);
+          ctx.fillStyle = "rgba(0,0,0,0.45)";
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 14, 18, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#2b3b4e";
+          ctx.fillRect(p.x - 13, p.y - 24, 26, 36);
+          ctx.strokeStyle = unlocked ? "#4ff2c4" : "#ff8f44";
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(p.x - 13, p.y - 24, 26, 36);
+          ctx.fillStyle = unlocked ? "#4ff2c4" : "#ff9b42";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 12, 6, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.type === "sword_shard") {
+          if (p.collected) continue;
+          const bob = Math.sin(t * 4.5 + p.x) * 4;
+          ctx.save();
+          ctx.shadowColor = "#4ff2c4";
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = "#e6ffff";
+          ctx.strokeStyle = "#f4d57a";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - 18 + bob);
+          ctx.lineTo(p.x + 8, p.y + bob);
+          ctx.lineTo(p.x, p.y + 14 + bob);
+          ctx.lineTo(p.x - 8, p.y + bob);
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
           ctx.restore();
         } else if (p.type === "ore") {
@@ -1205,6 +1339,63 @@
         ctx.fillStyle = "#ffadc0";
         ctx.fillRect(-4, -3, 3, 3);
         ctx.fillRect(2, -3, 3, 3);
+      } else if (e.kind === "evermean") {
+        const sway = Math.sin(time * (e.disguised ? 2 : 12) + e.x) * (e.disguised ? 1.8 : 4);
+        // Trunk & Gnarled Tree Canopy (indistinguishable at a glance until it wakes up!)
+        ctx.fillStyle = flash ? "#ffffff" : e.disguised ? "#5b3b23" : "#44221d";
+        ctx.fillRect(-5, -6, 10, 18);
+        ctx.fillStyle = flash ? "#ffffff" : e.disguised ? "#1b562b" : "#3a4d22";
+        ctx.beginPath();
+        ctx.arc(sway, -11, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = flash ? "#ffffff" : e.disguised ? "#2b7a3f" : "#52632b";
+        ctx.beginPath();
+        ctx.arc(-4 + sway, -15, 11, 0, Math.PI * 2);
+        ctx.fill();
+        if (!e.disguised) {
+          // Glowing crimson Evermean eyes & jagged bark mouth!
+          ctx.fillStyle = "#ff2e5c";
+          ctx.fillRect(-5, -12, 3.5, 3);
+          ctx.fillRect(2, -12, 3.5, 3);
+          ctx.fillStyle = "#1a080d";
+          ctx.fillRect(-4, -5, 8, 4);
+        }
+      } else if (e.kind === "lizalfos") {
+        ctx.fillStyle = flash ? "#ffffff" : "#2e8b57";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffe15c";
+        ctx.fillRect(-4, -4, 3, 3);
+        ctx.fillRect(2, -4, 3, 3);
+      } else if (e.kind === "gibdo") {
+        ctx.fillStyle = flash ? "#ffffff" : "#b8a67a";
+        ctx.beginPath();
+        ctx.arc(0, 1, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#4a3f2d";
+        ctx.fillRect(-10, -2, 20, 3);
+        ctx.fillStyle = "#ff4567";
+        ctx.fillRect(-4, -7, 3, 3);
+        ctx.fillRect(2, -7, 3, 3);
+      } else if (e.kind === "shard_boss") {
+        const hover = Math.sin(time * 4) * 3;
+        ctx.fillStyle = e.bossColor || "#ff5c7c";
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.arc(0, hover, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = flash ? "#ffffff" : "#2d1d28";
+        ctx.strokeStyle = e.bossColor || "#ff5c7c";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, hover, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff2e5c";
+        ctx.fillRect(-6, -5 + hover, 4, 4);
+        ctx.fillRect(2, -5 + hover, 4, 4);
       } else if (e.kind === "captain_construct") {
         const hover = Math.sin(time * 4 + e.x) * 2.5;
         ctx.fillStyle = "rgba(244, 213, 122, 0.2)";
@@ -1761,18 +1952,53 @@
       ctx.restore();
     },
 
+    drawNpc(ctx, npc, time) {
+      const bob = Math.sin(time * 2.4 + npc.x * 0.05) * 1.4;
+      ctx.save();
+      ctx.translate(npc.x, npc.y);
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 12, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = npc.color;
+      ctx.beginPath();
+      ctx.arc(0, 2 + bob, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f2cfb1";
+      ctx.beginPath();
+      ctx.arc(0, -7 + bob, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Quest / Shop marker
+      if (npc.questId || npc.shop) {
+        ctx.fillStyle = npc.shop ? "#42e88b" : "#f4d57a";
+        ctx.font = "700 13px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(npc.shop ? "🛒" : "!", 0, -40 + bob);
+      }
+
+      ctx.font = "600 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(6,10,16,0.75)";
+      ctx.fillRect(-40, -34, 80, 15);
+      ctx.fillStyle = npc.color;
+      ctx.fillText(npc.name, 0, -23);
+      ctx.restore();
+    },
+
     drawLightingAtmosphere(ctx, game) {
-      if (game.map.region === "sky_islands") {
-        // Warm sunlit golden aura over Sky Islands
+      if (game.map.region === "sky_islands" || game.map.region === "hyrule") {
+        // Warm sunlit aura over Sky Islands & Hyrule Open World
         const sunGrad = ctx.createRadialGradient(
           game.camera.x - 160,
           game.camera.y - 180,
           40,
           game.camera.x,
           game.camera.y,
-          720
+          760
         );
-        sunGrad.addColorStop(0, "rgba(255, 245, 195, 0.12)");
+        sunGrad.addColorStop(0, "rgba(255, 245, 195, 0.1)");
         sunGrad.addColorStop(1, "rgba(255, 245, 195, 0)");
         ctx.fillStyle = sunGrad;
         ctx.fillRect(game.camera.x - 950, game.camera.y - 750, 1900, 1500);
@@ -2000,15 +2226,19 @@
       ctx.fillStyle = "rgba(10, 16, 24, 0.8)";
       this.roundRect(ctx, x + 6, y - 22, w - 12, 18, 5);
       ctx.fill();
-      ctx.fillStyle = map.region === "sky_islands" ? "#f4d57a" : "#4ff2c4";
-      ctx.fillText(
-        map.region === "sky_islands" ? "SKY · GREAT SKY ISLANDS" : "DEPTHS · SANCTUM",
-        cx,
-        y - 9
-      );
+      let regionLabel = "DEPTHS · SANCTUM";
+      if (map.region === "sky_islands") regionLabel = "SKY · GREAT SKY ISLANDS";
+      else if (map.region === "hyrule") regionLabel = game.getHyruleSubregionName();
+      ctx.fillStyle = map.region === "sky_islands" || map.region === "hyrule" ? "#f4d57a" : "#4ff2c4";
+      ctx.fillText(regionLabel, cx, y - 9);
 
       // Circular TotK Purah Pad Minimap frame
-      ctx.fillStyle = map.region === "sky_islands" ? "rgba(18, 42, 68, 0.88)" : "rgba(8, 13, 20, 0.88)";
+      ctx.fillStyle =
+        map.region === "sky_islands"
+          ? "rgba(18, 42, 68, 0.88)"
+          : map.region === "hyrule"
+          ? "rgba(14, 24, 28, 0.9)"
+          : "rgba(8, 13, 20, 0.88)";
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
@@ -2018,58 +2248,75 @@
       ctx.arc(cx, cy, r - 2, 0, Math.PI * 2);
       ctx.clip();
 
-      const cw = (r * 2) / map.width;
-      const ch = (r * 2) / map.height;
+      const linkTx = game.link.x / TILE_SIZE;
+      const linkTy = game.link.y / TILE_SIZE;
       const ox = cx - r;
       const oy = cy - r;
 
-      for (let ty = 0; ty < map.height; ty++) {
-        for (let tx = 0; tx < map.width; tx++) {
-          const t = map.getTile(tx, ty);
-          if (t === TILE.WALL || t === TILE.SKY_VOID) continue;
-          if (t === TILE.WATER) ctx.fillStyle = "#1d6073";
-          else if (t === TILE.CHASM) ctx.fillStyle = "#080b10";
-          else if (t === TILE.BRIDGE) ctx.fillStyle = "#4ff2c4";
-          else if (t === TILE.SKY_GRASS || t === TILE.SKY_TREE) ctx.fillStyle = "#b58d40";
-          else if (t === TILE.GLOOM || t === TILE.GLOOM_BARRIER) ctx.fillStyle = "#961b39";
-          else if (t === TILE.PILLAR) ctx.fillStyle = "#7a8da1";
-          else ctx.fillStyle = "#2b394a";
-          ctx.fillRect(ox + tx * cw, oy + ty * ch, Math.ceil(cw), Math.ceil(ch));
-        }
+      let sx = 0;
+      let sy = 0;
+      let sw = map.width;
+      let sh = map.height;
+
+      if (map.region === "hyrule") {
+        // Zoomed local Purah Pad radar window around Link (fast!)
+        const span = 54;
+        sx = Math.max(0, Math.min(map.width - span, linkTx - span / 2));
+        sy = Math.max(0, Math.min(map.height - span, linkTy - span / 2));
+        sw = span;
+        sh = span;
       }
 
-      // Unopened chests & shrines on minimap
+      const cw = (r * 2) / sw;
+      const ch = (r * 2) / sh;
+
+      if (map.minimapCanvas) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(map.minimapCanvas, sx, sy, sw, sh, ox, oy, r * 2, r * 2);
+        ctx.imageSmoothingEnabled = true;
+      }
+
+      // Unopened chests, shards & shrines on minimap
       let nearSecret = false;
+      const sensorDist = game.activeVows.has("purah") ? 420 : 250;
       for (const p of map.props) {
-        if ((p.type === "chest" && !p.opened) || (p.type === "shrine" && !p.used)) {
-          ctx.fillStyle = p.type === "shrine" ? "#56f275" : "#58b8ff";
-          ctx.fillRect(ox + (p.x / TILE_SIZE) * cw - 1.5, oy + (p.y / TILE_SIZE) * ch - 1.5, 3, 3);
-          if (Math.hypot(p.x - game.link.x, p.y - game.link.y) < 250) nearSecret = true;
+        if ((p.type === "chest" && !p.opened) || (p.type === "shrine" && !p.used) || (p.type === "sword_shard" && !p.collected)) {
+          const mx = ox + (p.x / TILE_SIZE - sx) * cw;
+          const my = oy + (p.y / TILE_SIZE - sy) * ch;
+          ctx.fillStyle = p.type === "sword_shard" ? "#ffffff" : p.type === "shrine" ? "#56f275" : "#58b8ff";
+          ctx.fillRect(mx - 2, my - 2, 4, 4);
+          if (Math.hypot(p.x - game.link.x, p.y - game.link.y) < sensorDist) nearSecret = true;
         }
       }
 
       ctx.fillStyle = "#f4d57a";
       for (const s of game.sages) {
-        ctx.fillRect(ox + (s.x / TILE_SIZE) * cw - 1.5, oy + (s.y / TILE_SIZE) * ch - 1.5, 3, 3);
+        ctx.fillRect(ox + (s.x / TILE_SIZE - sx) * cw - 1.5, oy + (s.y / TILE_SIZE - sy) * ch - 1.5, 3, 3);
+      }
+      if (map.npcs) {
+        ctx.fillStyle = "#f4d57a";
+        for (const n of map.npcs) {
+          ctx.fillRect(ox + (n.x / TILE_SIZE - sx) * cw - 1.5, oy + (n.y / TILE_SIZE - sy) * ch - 1.5, 3, 3);
+        }
       }
       ctx.fillStyle = "#ff3b5c";
       for (const e of game.enemies) {
-        if (e.hp > 0) {
-          ctx.fillRect(ox + (e.x / TILE_SIZE) * cw - 1.5, oy + (e.y / TILE_SIZE) * ch - 1.5, 3, 3);
+        if (e.hp > 0 && !e.disguised) {
+          ctx.fillRect(ox + (e.x / TILE_SIZE - sx) * cw - 1.5, oy + (e.y / TILE_SIZE - sy) * ch - 1.5, 3, 3);
         }
       }
       if (game.ganondorf && game.ganondorf.visible) {
         ctx.fillRect(
-          ox + (game.ganondorf.x / TILE_SIZE) * cw - 2.5,
-          oy + (game.ganondorf.y / TILE_SIZE) * ch - 2.5,
+          ox + (game.ganondorf.x / TILE_SIZE - sx) * cw - 2.5,
+          oy + (game.ganondorf.y / TILE_SIZE - sy) * ch - 2.5,
           5,
           5
         );
       }
 
       // Directional Link arrow on minimap
-      const lx = ox + (game.link.x / TILE_SIZE) * cw;
-      const ly = oy + (game.link.y / TILE_SIZE) * ch;
+      const lx = ox + (linkTx - sx) * cw;
+      const ly = oy + (linkTy - sy) * ch;
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(game.link.facingAngle);
@@ -2113,12 +2360,15 @@
       ctx.fill();
 
       // TotK Live X / Y / Z Coordinates under minimap
-      const coordX = Math.round((game.link.x / TILE_SIZE - 21.5) * 12);
-      const coordY = Math.round((19.5 - game.link.y / TILE_SIZE) * 12);
+      const refCenter = map.region === "hyrule" ? 120 : 21.5;
+      const coordX = Math.round((linkTx - refCenter) * 12);
+      const coordY = Math.round((refCenter - linkTy) * 12);
       const coordZ =
         map.region === "sky_islands"
           ? Math.round(860 + game.link.flyZ * 4)
-          : Math.round(-420 + (30 - game.link.y / TILE_SIZE) * 4);
+          : map.region === "hyrule"
+          ? Math.round(24 + game.link.flyZ * 4)
+          : Math.round(-420 + (30 - linkTy) * 4);
       ctx.fillStyle = "rgba(8, 13, 20, 0.84)";
       this.roundRect(ctx, x + 4, y + h - 2, w - 8, 20, 5);
       ctx.fill();

@@ -10,6 +10,9 @@
       this.currentTab = "inventory";
 
       this.els = {
+        creditsScreen: document.getElementById("credits-screen"),
+        btnEnterTitle: document.getElementById("btn-enter-title"),
+        btnViewCredits: document.getElementById("btn-view-credits"),
         titleScreen: document.getElementById("title-screen"),
         btnNewGame: document.getElementById("btn-new-game"),
         btnContinue: document.getElementById("btn-continue-game"),
@@ -29,6 +32,7 @@
         dialogueSpeaker: document.getElementById("dialogue-speaker"),
         dialogueRole: document.getElementById("dialogue-role"),
         dialogueText: document.getElementById("dialogue-text"),
+        dialogueChoices: document.getElementById("dialogue-choices"),
         dialogueHint: document.getElementById("dialogue-hint"),
         btnSkipCutscene: document.getElementById("btn-skip-cutscene"),
         pauseScreen: document.getElementById("pause-screen"),
@@ -40,7 +44,9 @@
         sageList: document.getElementById("sage-list"),
         summonDetailList: document.getElementById("summon-detail-list"),
         terraDetailList: document.getElementById("terra-detail-list"),
+        mapHeading: document.getElementById("map-heading"),
         menuMapCanvas: document.getElementById("menu-map-canvas"),
+        fastTravelBar: document.getElementById("fast-travel-bar"),
         questList: document.getElementById("quest-list"),
         btnSave: document.getElementById("btn-save-game"),
         btnLoad: document.getElementById("btn-load-game"),
@@ -58,6 +64,12 @@
     }
 
     bindEvents() {
+      this.els.btnEnterTitle.addEventListener("click", () => this.dismissCredits());
+      this.els.creditsScreen.addEventListener("click", (e) => {
+        if (e.target === this.els.creditsScreen) this.dismissCredits();
+      });
+      this.els.btnViewCredits.addEventListener("click", () => this.showCredits());
+
       this.els.btnNewGame.addEventListener("click", () => this.game.startNewGame());
       this.els.btnContinue.addEventListener("click", () => this.game.loadGame(true));
       this.els.btnCloseMenu.addEventListener("click", () => this.game.togglePause(false));
@@ -114,7 +126,18 @@
       this.els.btnContinue.classList.toggle("hidden", !hasSave);
     }
 
+    showCredits() {
+      this.els.creditsScreen.classList.remove("hidden");
+      this.els.titleScreen.classList.add("hidden");
+    }
+
+    dismissCredits() {
+      this.els.creditsScreen.classList.add("hidden");
+      this.showTitle(true);
+    }
+
     showTitle(show) {
+      if (show) this.els.creditsScreen.classList.add("hidden");
       this.els.titleScreen.classList.toggle("hidden", !show);
       this.els.hudOverlay.classList.toggle("hidden", show);
       if (show) {
@@ -230,13 +253,16 @@
     renderDialogue(line, displayedText, isCutscene) {
       if (!line) {
         this.els.dialogueOverlay.classList.add("hidden");
+        this.els.dialogueChoices.classList.add("hidden");
+        this.els.dialogueChoices.innerHTML = "";
         this.els.hudOverlay.classList.toggle("hidden", !this.game.started);
         return;
       }
       this.els.dialogueOverlay.classList.remove("hidden");
       this.els.hudOverlay.classList.toggle("hidden", Boolean(isCutscene));
 
-      const sage = window.ZeldaData.SAGES.find((s) => s.id === line.speakerId);
+      const allSages = [...window.ZeldaData.SAGES, ...(window.ZeldaData.NEW_SAGES || [])];
+      const sage = allSages.find((s) => s.id === line.speakerId);
       const name = line.name || (sage ? sage.name : "Ancient Inscription");
       const role = line.role || (sage ? sage.role : "Forgotten Sanctum");
       const glyph = line.glyph || (sage ? sage.glyph : "◈");
@@ -250,6 +276,30 @@
       this.els.dialogueRole.textContent = role;
       this.els.dialogueText.textContent = displayedText;
       this.els.btnSkipCutscene.classList.toggle("hidden", !isCutscene);
+
+      // Render interactive choices (Shops, Fast Travel, Sky Dive)
+      if (line.choices && line.choices.length > 0) {
+        if (this.els.dialogueChoices.dataset.key !== `${this.game.dialogueIndex}_${line.text.slice(0, 12)}`) {
+          this.els.dialogueChoices.dataset.key = `${this.game.dialogueIndex}_${line.text.slice(0, 12)}`;
+          this.els.dialogueChoices.innerHTML = "";
+          line.choices.forEach((c) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "zelda-btn small primary";
+            btn.textContent = c.label;
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              c.action();
+            });
+            this.els.dialogueChoices.appendChild(btn);
+          });
+        }
+        this.els.dialogueChoices.classList.remove("hidden");
+      } else {
+        this.els.dialogueChoices.classList.add("hidden");
+        this.els.dialogueChoices.innerHTML = "";
+        this.els.dialogueChoices.dataset.key = "";
+      }
     }
 
     renderPauseMenu() {
@@ -317,9 +367,13 @@
         `;
       }
 
-      // Sages List & Vows
+      // Sages List & Vows (ToTK Sages + Unlocked New Hyrule Sages!)
       this.els.sageList.innerHTML = "";
-      window.ZeldaData.SAGES.forEach((s) => {
+      const visibleSages = [
+        ...window.ZeldaData.SAGES,
+        ...(window.ZeldaData.NEW_SAGES || []).filter((ns) => this.game.unlockedNewSages.has(ns.id))
+      ];
+      visibleSages.forEach((s) => {
         const active = this.game.activeVows.has(s.id);
         const row = document.createElement("div");
         row.className = "sage-card";
@@ -332,7 +386,15 @@
         `;
         row.querySelector("button").addEventListener("click", () => {
           if (active) this.game.activeVows.delete(s.id);
-          else this.game.activeVows.add(s.id);
+          else {
+            this.game.activeVows.add(s.id);
+            if (s.id === "purah") {
+              this.game.recalcBatteryMax();
+            }
+          }
+          if (s.id === "purah" && active) {
+            this.game.recalcBatteryMax();
+          }
           this.renderPauseMenu();
         });
         this.els.sageList.appendChild(row);
@@ -417,64 +479,64 @@
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       const map = this.game.map;
-      ctx.fillStyle = "#06090e";
+      ctx.fillStyle = map.region === "sky_islands" ? "#102840" : "#06090e";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (this.els.mapHeading) {
+        this.els.mapHeading.textContent =
+          map.region === "hyrule"
+            ? "Hyrule Open World (240×240)"
+            : map.region === "sky_islands"
+            ? "Great Sky Islands"
+            : "Forgotten Depths Cavern";
+      }
 
       const cw = canvas.width / map.width;
       const ch = canvas.height / map.height;
 
-      for (let ty = 0; ty < map.height; ty++) {
-        for (let tx = 0; tx < map.width; tx++) {
-          const t = map.getTile(tx, ty);
-          if (t === TILE.WALL || t === TILE.SKY_VOID) continue;
-          if (t === TILE.WATER) ctx.fillStyle = "#185d72";
-          else if (t === TILE.CHASM) ctx.fillStyle = "#090d14";
-          else if (t === TILE.BRIDGE) ctx.fillStyle = "#4ff2c4";
-          else if (t === TILE.SKY_GRASS || t === TILE.SKY_TREE) ctx.fillStyle = "#b58d40";
-          else if (t === TILE.PILLAR) ctx.fillStyle = "#7a90a6";
-          else if (t === TILE.CRACKED_ROCK) ctx.fillStyle = "#916b40";
-          else if (t === TILE.GLOOM || t === TILE.GLOOM_BARRIER) ctx.fillStyle = "#a31e40";
-          else if (t === TILE.GATE) ctx.fillStyle = this.game.flags.ganondorfDefeated ? "#4ff2c4" : "#66283b";
-          else ctx.fillStyle = "#2b394a";
-          ctx.fillRect(tx * cw, ty * ch, Math.ceil(cw), Math.ceil(ch));
-        }
+      if (map.minimapCanvas) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(map.minimapCanvas, 0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = true;
       }
 
-      // Chests & Shrines
+      // Chests, Shrines, Towers & Shards
       for (const p of map.props) {
         if (p.type === "chest" && !p.opened) {
           ctx.fillStyle = "#58b8ff";
-          ctx.fillRect((p.x / TILE_SIZE) * cw - 3, (p.y / TILE_SIZE) * ch - 3, 6, 6);
+          ctx.fillRect((p.x / TILE_SIZE) * cw - 2.5, (p.y / TILE_SIZE) * ch - 2.5, 5, 5);
         } else if (p.type === "shrine") {
           ctx.fillStyle = "#56f275";
           ctx.beginPath();
-          ctx.arc((p.x / TILE_SIZE) * cw, (p.y / TILE_SIZE) * ch, 4, 0, Math.PI * 2);
+          ctx.arc((p.x / TILE_SIZE) * cw, (p.y / TILE_SIZE) * ch, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.type === "sword_shard" && !p.collected) {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc((p.x / TILE_SIZE) * cw, (p.y / TILE_SIZE) * ch, 4.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
+
+      if (map.towers) {
+        ctx.font = "600 10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        for (const tw of map.towers) {
+          const unlocked = this.game.unlockedTowers.has(tw.id);
+          const tx = (tw.x / TILE_SIZE) * cw;
+          const ty = (tw.y / TILE_SIZE) * ch;
+          ctx.fillStyle = unlocked ? "#4ff2c4" : "#ff9b42";
+          ctx.fillRect(tx - 3.5, ty - 3.5, 7, 7);
+          ctx.fillStyle = "#fff6dc";
+          ctx.fillText(tw.name.split(" ")[0], tx, ty - 6);
+        }
+      }
+
       // Sages
       ctx.fillStyle = "#f3d277";
       for (const s of this.game.sages) {
         ctx.beginPath();
         ctx.arc((s.x / TILE_SIZE) * cw, (s.y / TILE_SIZE) * ch, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Enemies & Ganondorf
-      ctx.fillStyle = "#ff3b5c";
-      for (const e of this.game.enemies) {
-        if (e.hp > 0) {
-          ctx.fillRect((e.x / TILE_SIZE) * cw - 2.5, (e.y / TILE_SIZE) * ch - 2.5, 5, 5);
-        }
-      }
-      if (this.game.ganondorf && this.game.ganondorf.visible) {
-        ctx.beginPath();
-        ctx.arc(
-          (this.game.ganondorf.x / TILE_SIZE) * cw,
-          (this.game.ganondorf.y / TILE_SIZE) * ch,
-          5,
-          0,
-          Math.PI * 2
-        );
         ctx.fill();
       }
       // Link
@@ -483,11 +545,56 @@
       ctx.arc(
         (this.game.link.x / TILE_SIZE) * cw,
         (this.game.link.y / TILE_SIZE) * ch,
-        4.5,
+        5,
         0,
         Math.PI * 2
       );
       ctx.fill();
+
+      // Fast Travel buttons when on Sky Islands or Hyrule
+      if (this.els.fastTravelBar) {
+        this.els.fastTravelBar.innerHTML = "";
+        if (this.game.flags.skyAwakened) {
+          const skyBtn = document.createElement("button");
+          skyBtn.type = "button";
+          skyBtn.className = "zelda-btn small";
+          skyBtn.textContent = "🪽 Sky Islands";
+          skyBtn.addEventListener("click", () => {
+            this.game.warpToSkyIslands();
+            this.game.togglePause(false);
+          });
+          this.els.fastTravelBar.appendChild(skyBtn);
+
+          const hyBtn = document.createElement("button");
+          hyBtn.type = "button";
+          hyBtn.className = "zelda-btn small primary";
+          hyBtn.textContent = "🌍 Hyrule (Lookout)";
+          hyBtn.addEventListener("click", () => {
+            if (this.game.map.region !== "hyrule") {
+              this.game.diveToHyrule();
+            } else {
+              this.game.warpToTower("lookout");
+            }
+            this.game.togglePause(false);
+          });
+          this.els.fastTravelBar.appendChild(hyBtn);
+
+          if (this.game.map.region === "hyrule" && this.game.map.towers) {
+            this.game.map.towers.forEach((tw) => {
+              if (tw.id === "lookout" || !this.game.unlockedTowers.has(tw.id)) return;
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "zelda-btn small";
+              b.textContent = `🗼 ${tw.name}`;
+              b.addEventListener("click", () => {
+                this.game.warpToTower(tw.id);
+                this.game.togglePause(false);
+              });
+              this.els.fastTravelBar.appendChild(b);
+            });
+          }
+        }
+      }
     }
 
     showToast(msg) {

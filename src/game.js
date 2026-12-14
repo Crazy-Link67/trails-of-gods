@@ -48,6 +48,9 @@
       this.rupees = 20;
       this.inventory = { hearty_apple: 2 };
       this.activeVows = new Set(["zelda", "tulin", "sidon", "yunobo", "riju", "mineru"]);
+      this.unlockedNewSages = new Set();
+      this.unlockedTowers = new Set(["lookout"]);
+      this.completedQuests = new Set();
 
       this.flags = {
         awakeningDone: false,
@@ -56,7 +59,8 @@
         ganondorfDefeated: false,
         eastChestOpened: false,
         skyAwakened: false,
-        zeldaLost: false
+        zeldaLost: false,
+        hyruleEntered: false
       };
 
       this.tutorial = {
@@ -86,6 +90,12 @@
 
       this.lastTimestamp = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+
+      setTimeout(() => {
+        if (!this.started && this.ui.els.creditsScreen && !this.ui.els.creditsScreen.classList.contains("hidden")) {
+          this.ui.dismissCredits();
+        }
+      }, 7000);
     }
 
     resizeCanvas() {
@@ -105,7 +115,18 @@
       window.addEventListener("resize", () => this.resizeCanvas());
 
       window.addEventListener("keydown", (e) => {
-        if (!this.started) return;
+        if (!this.started) {
+          if (
+            this.ui.els.creditsScreen &&
+            !this.ui.els.creditsScreen.classList.contains("hidden") &&
+            !e.repeat &&
+            (e.code === "Space" || e.code === "Enter" || e.code === "Escape")
+          ) {
+            e.preventDefault();
+            this.ui.dismissCredits();
+          }
+          return;
+        }
 
         // E toggles Inventory & General Out-of-Game Screen
         if (e.code === "KeyE" && !e.repeat) {
@@ -297,6 +318,9 @@
       this.rupees = 20;
       this.inventory = { hearty_apple: 2 };
       this.activeVows = new Set(["zelda", "tulin", "sidon", "yunobo", "riju", "mineru"]);
+      this.unlockedNewSages = new Set();
+      this.unlockedTowers = new Set(["lookout"]);
+      this.completedQuests = new Set();
       this.flags = {
         awakeningDone: false,
         crossedRiver: false,
@@ -304,7 +328,8 @@
         ganondorfDefeated: false,
         eastChestOpened: false,
         skyAwakened: false,
-        zeldaLost: false
+        zeldaLost: false,
+        hyruleEntered: false
       };
       this.tutorial = {
         active: false,
@@ -472,11 +497,109 @@
       this.link.flyZ = 0;
       this.link.swordBroken = true;
       this.link.hp = Math.max(this.link.hp, 12); // Restored partially by the ghostly hand
+      this.unlockedNewSages.add("rauru");
+      this.activeVows.add("rauru");
+      this.recalcBatteryMax();
       this.link.energy = this.link.maxEnergy;
 
       this.camera.x = this.link.x;
       this.camera.y = this.link.y;
       window.ZeldaAudio.chestFanfare();
+    }
+
+    recalcBatteryMax() {
+      this.link.maxEnergy = this.activeVows.has("purah") ? 140 : 100;
+      this.link.energy = Math.min(this.link.energy, this.link.maxEnergy);
+    }
+
+    diveToHyrule() {
+      this.map = new CavernMap("hyrule");
+      this.enemies = window.ZeldaWorld ? window.ZeldaWorld.createHyruleEnemies(this.map) : [];
+      this.sages = [];
+      this.summons = [];
+      this.projectiles = [];
+      this.pickups = [];
+      this.ganondorf.visible = false;
+      this.ganondorf.active = false;
+      this.flags.skyAwakened = true;
+      this.flags.zeldaLost = true;
+      this.flags.hyruleEntered = true;
+      this.unlockedNewSages.add("rauru");
+      this.activeVows.add("rauru");
+      this.unlockedTowers.add("lookout");
+      this.recalcBatteryMax();
+
+      this.link.x = 120.5 * TILE_SIZE;
+      this.link.y = 121.5 * TILE_SIZE;
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.link.wingsUnlocked = true;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+
+      window.ZeldaAudio.chestFanfare();
+      this.spawnShockwave(this.link.x, this.link.y, 120, "#4ff2c4", 4);
+      this.showToast("Descended to Lookout Landing! Explore Hyrule & Reforge the Master Sword!");
+    }
+
+    warpToSkyIslands() {
+      this.map = new CavernMap("sky_islands");
+      this.enemies = Entities.createSkyEnemies();
+      this.sages = [];
+      this.summons = [];
+      this.projectiles = [];
+      this.pickups = [];
+      this.ganondorf.visible = false;
+      this.ganondorf.active = false;
+
+      this.link.x = 21.5 * TILE_SIZE;
+      this.link.y = 19.2 * TILE_SIZE;
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+
+      window.ZeldaAudio.summon();
+      this.spawnShockwave(this.link.x, this.link.y, 96, "#4ff2c4", 3);
+      this.showToast("Warped to Great Sky Islands!");
+    }
+
+    warpToTower(towerId) {
+      if (this.map.region !== "hyrule") {
+        this.diveToHyrule();
+      }
+      const tw = (this.map.towers || []).find((t) => t.id === towerId);
+      if (!tw) return;
+      this.summons = [];
+      this.projectiles = [];
+      this.link.x = tw.x;
+      this.link.y = tw.y + TILE_SIZE;
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+
+      window.ZeldaAudio.summon();
+      this.spawnShockwave(this.link.x, this.link.y, 90, "#4ff2c4", 3);
+      this.showToast(`Fast Traveled to ${tw.name}!`);
+    }
+
+    getHyruleSubregionName() {
+      const tx = this.link.x / TILE_SIZE;
+      const ty = this.link.y / TILE_SIZE;
+      if (tx < 85 && ty < 95) return "GREAT HYRULE FOREST";
+      if (tx > 155 && ty < 95) return "ELDIN VOLCANO · GORON";
+      if (tx >= 92 && tx <= 148 && ty < 80) return "HYRULE CASTLE CHASM";
+      if (tx < 85 && ty > 150) return "GERUDO DESERT";
+      if (tx > 165 && ty > 140) return "ZORA'S DOMAIN · LANAYRU";
+      if (tx >= 132 && tx <= 170 && ty >= 145) return "KAKARIKO · NECLUDA";
+      return "HYRULE FIELD · LOOKOUT";
     }
 
     advanceDialogue() {
@@ -652,11 +775,24 @@
       window.ZeldaAudio.hitEnemy();
 
       if (e.hp <= 0) {
-        this.spawnBurst(e.x, e.y, e.kind === "captain_construct" ? "#f4d57a" : "#ff3b5c", 22);
-        if (e.kind === "captain_construct") {
+        const burstColor =
+          e.kind === "captain_construct" || e.kind === "shard_boss"
+            ? "#f4d57a"
+            : e.kind === "evermean"
+            ? "#80f28b"
+            : "#ff3b5c";
+        this.spawnBurst(e.x, e.y, burstColor, e.kind === "shard_boss" ? 34 : 22);
+        if (e.kind === "shard_boss") {
+          this.spawnShockwave(e.x, e.y, 120, "#f4d57a", 4);
+          this.pickups.push({ kind: "rupee", x: e.x - 12, y: e.y, value: 30 });
+          this.pickups.push({ kind: "heart", x: e.x + 12, y: e.y });
+          this.showToast(`Defeated ${e.bossName || "Shard Guardian"}! Claim the Master Sword Shard nearby!`);
+        } else if (e.kind === "captain_construct") {
           this.pickups.push({ kind: "rupee", x: e.x - 10, y: e.y, value: 20 });
           this.pickups.push({ kind: "heart", x: e.x + 10, y: e.y });
           this.showToast("Defeated the Captain Construct!");
+        } else if (e.kind === "evermean") {
+          this.pickups.push({ kind: Math.random() < 0.45 ? "heart" : "rupee", x: e.x, y: e.y, value: 10 });
         } else if (Math.random() < 0.5) {
           this.pickups.push({ kind: "heart", x: e.x, y: e.y });
         } else {
@@ -804,10 +940,205 @@
           };
           return;
         }
+        if (p.type === "dive_portal" && d < 64) {
+          this.nearbyPrompt = "[F] Dive Portal to Hyrule Open World";
+          this.nearbyInteract = () => {
+            this.startDialogue(
+              [
+                {
+                  speakerId: "rauru",
+                  text: "Below these clouds stretches the vast surface of Hyrule: Lookout Landing, Deepwood Korok Grove, Eldin Volcano, Zora's Domain, Kakariko Village, and Gerudo Desert. Ready to dive down?",
+                  choices: [
+                    {
+                      label: "🪽 Dive to Hyrule Open World",
+                      action: () => {
+                        this.endDialogue();
+                        this.diveToHyrule();
+                      }
+                    },
+                    {
+                      label: "Stay on Sky Islands",
+                      action: () => this.endDialogue()
+                    }
+                  ]
+                }
+              ],
+              false
+            );
+          };
+          return;
+        }
+        if (p.type === "tower" && d < 64) {
+          const unlocked = this.unlockedTowers.has(p.towerId);
+          this.nearbyPrompt = unlocked
+            ? `[F] ${p.towerName} Skyview Pad — Fast Travel`
+            : `[F] Activate ${p.towerName} Skyview Tower`;
+          this.nearbyInteract = () => {
+            if (!this.unlockedTowers.has(p.towerId)) {
+              this.unlockedTowers.add(p.towerId);
+              const tw = (this.map.towers || []).find((t) => t.id === p.towerId);
+              if (tw) tw.unlocked = true;
+              window.ZeldaAudio.chestFanfare();
+              this.spawnBurst(p.x, p.y, "#4ff2c4", 26);
+              this.spawnShockwave(p.x, p.y, 110, "#4ff2c4", 3.5);
+              this.showToast(`Skyview Tower Unlocked: ${p.towerName}!`);
+              return;
+            }
+            const choices = (this.map.towers || [])
+              .filter((t) => t.id !== p.towerId && this.unlockedTowers.has(t.id))
+              .map((t) => ({
+                label: `🗼 ${t.name}`,
+                action: () => {
+                  this.endDialogue();
+                  this.warpToTower(t.id);
+                }
+              }));
+            choices.push({
+              label: "🪽 Great Sky Islands",
+              action: () => {
+                this.endDialogue();
+                this.warpToSkyIslands();
+              }
+            });
+            choices.push({
+              label: "Close",
+              action: () => this.endDialogue()
+            });
+            this.startDialogue(
+              [
+                {
+                  speakerId: "purah",
+                  name: `${p.towerName} Skyview Pad`,
+                  role: "Purah Pad Fast Travel",
+                  glyph: "🗼",
+                  color: "#4ff2c4",
+                  text: "Select an unlocked Skyview Tower or the Great Sky Islands to warp immediately.",
+                  choices
+                }
+              ],
+              false
+            );
+          };
+          return;
+        }
+        if (p.type === "sword_shard" && !p.collected && d < 58) {
+          this.nearbyPrompt = `[F] Claim ${p.shardName}`;
+          this.nearbyInteract = () => {
+            const guardian = this.enemies.find((en) => en.id === p.bossId && en.hp > 0);
+            if (guardian) {
+              this.showToast(`Defeat ${guardian.bossName || "the Shard Guardian"} first!`);
+              return;
+            }
+            p.collected = true;
+            this.link.swordShards = Math.min(3, (this.link.swordShards || 0) + 1);
+            window.ZeldaAudio.chestFanfare();
+            this.spawnBurst(p.x, p.y, "#4ff2c4", 36);
+            this.spawnShockwave(p.x, p.y, 130, "#4ff2c4", 4);
+            if (this.link.swordShards >= 3) {
+              this.link.swordBroken = false;
+              this.showToast("All 3 Shards Recovered — Master Sword Reforged!");
+              this.startDialogue(
+                [
+                  {
+                    speakerId: "rauru",
+                    text: `Link! You recovered ${p.shardName}! All three sacred fragments unite in radiant light — the Master Sword is reforged! Return to Hyrule Castle Chasm north of Lookout Landing when ready to save Princess Zelda.`
+                  }
+                ],
+                false
+              );
+            } else {
+              this.showToast(`Recovered ${p.shardName} (${this.link.swordShards}/3)!`);
+              this.startDialogue(
+                [
+                  {
+                    speakerId: "rauru",
+                    text: `You reclaimed ${p.shardName} (${this.link.swordShards}/3). Seek the remaining shards across Hyrule's wilderness.`
+                  }
+                ],
+                false
+              );
+            }
+          };
+          return;
+        }
       }
 
-      // Check North Trial Gate
-      if (link.y < 4.5 * TILE_SIZE && Math.abs(link.x - 21.5 * TILE_SIZE) < 72) {
+      // Check Hyrule Townspeople, Shops & New Sages
+      if (this.map.npcs && this.map.npcs.length > 0) {
+        let closestNpc = null;
+        let closestNpcDist = 60;
+        for (const n of this.map.npcs) {
+          const d = Math.hypot(n.x - link.x, n.y - link.y);
+          if (d < closestNpcDist) {
+            closestNpcDist = d;
+            closestNpc = n;
+          }
+        }
+        if (closestNpc) {
+          this.nearbyPrompt = closestNpc.shop
+            ? `[F] Browse ${closestNpc.name}'s Shop`
+            : `[F] Speak with ${closestNpc.name}`;
+          this.nearbyInteract = () => {
+            if (closestNpc.shop) {
+              this.openShopDialogue(closestNpc);
+              return;
+            }
+            if (closestNpc.questId && !this.completedQuests.has(closestNpc.questId)) {
+              this.completedQuests.add(closestNpc.questId);
+              if (closestNpc.unlockSage) {
+                this.unlockedNewSages.add(closestNpc.unlockSage);
+                this.activeVows.add(closestNpc.unlockSage);
+              }
+              if (closestNpc.unlockSecondSage) {
+                this.unlockedNewSages.add(closestNpc.unlockSecondSage);
+                this.activeVows.add(closestNpc.unlockSecondSage);
+              }
+              if (closestNpc.questId === "hestu_grove") {
+                this.inventory.korok_seed = (this.inventory.korok_seed || 0) + 2;
+                this.rupees += 30;
+              }
+              this.recalcBatteryMax();
+              window.ZeldaAudio.chestFanfare();
+              this.spawnBurst(closestNpc.x, closestNpc.y, closestNpc.color || "#4ff2c4", 24);
+              this.showToast(
+                closestNpc.unlockSage
+                  ? `New Sage Vow Unlocked: ${closestNpc.name}! Check [E] Inventory -> Sages!`
+                  : `Quest Reward from ${closestNpc.name}: +2 Sky Korok Seeds & +30 Rupees!`
+              );
+            }
+            this.startDialogue(
+              [
+                {
+                  speakerId: closestNpc.id,
+                  name: closestNpc.name,
+                  role: closestNpc.role,
+                  glyph: closestNpc.glyph,
+                  color: closestNpc.color,
+                  text: closestNpc.text
+                }
+              ],
+              false
+            );
+          };
+          return;
+        }
+      }
+
+      // Check Hyrule Castle Chasm (in Hyrule Open World)
+      if (this.map.region === "hyrule" && Math.hypot(link.x - 120.5 * TILE_SIZE, link.y - 45.5 * TILE_SIZE) < 76) {
+        this.nearbyPrompt = "[F] Inspect Hyrule Castle Chasm";
+        this.nearbyInteract = () => {
+          const ready = !this.link.swordBroken && this.link.swordShards >= 3;
+          const msg = ready
+            ? "The reforged Master Sword resonates fiercely over Hyrule Castle Chasm! Zelda's light awaits in the next chapter — stay tuned!"
+            : `Dark Gloom surges up from the Chasm. Reforge all 3 Master Sword Shards first (${this.link.swordShards}/3 recovered).`;
+          this.startDialogue([{ speakerId: "rauru", text: msg }], false);
+        };
+        return;
+      }
+
+      // Check North Trial Gate (Cavern only)
+      if (this.map.region === "cavern" && link.y < 4.5 * TILE_SIZE && Math.abs(link.x - 21.5 * TILE_SIZE) < 72) {
         this.nearbyPrompt = "[F] Inspect Trial Gate";
         this.nearbyInteract = () => {
           const msg = this.flags.ganondorfDefeated
@@ -841,9 +1172,57 @@
       }
     }
 
+    openShopDialogue(npc) {
+      const shopItems = window.ZeldaData.SHOP_ITEMS || [];
+      const choices = shopItems.map((entry) => {
+        const item = window.ZeldaData.ITEMS[entry.id];
+        const held = this.inventory[entry.id] || 0;
+        return {
+          label: `${item.icon} ${item.name} (${entry.price}💎 · x${held})`,
+          action: () => {
+            if (this.rupees < entry.price) {
+              this.showToast(`Need ${entry.price} Rupees!`);
+              window.ZeldaAudio.hurtLink();
+              return;
+            }
+            this.rupees -= entry.price;
+            this.inventory[entry.id] = (this.inventory[entry.id] || 0) + 1;
+            window.ZeldaAudio.pickupRupee();
+            this.showToast(`Bought ${item.name}!`);
+            this.openShopDialogue(npc);
+          }
+        };
+      });
+      choices.push({
+        label: "Leave Shop",
+        action: () => this.endDialogue()
+      });
+
+      this.startDialogue(
+        [
+          {
+            speakerId: npc.id,
+            name: npc.name,
+            role: `${npc.role} · Purse: ${this.rupees} Rupees`,
+            glyph: npc.glyph,
+            color: npc.color,
+            text: `[${this.rupees}💎] ${npc.text}`,
+            choices
+          }
+        ],
+        false
+      );
+    }
+
     getCurrentObjective() {
+      if (this.map.region === "hyrule" || this.flags.hyruleEntered) {
+        if (this.link.swordShards < 3) {
+          return `Explore Hyrule — Recover Master Sword Shards (${this.link.swordShards}/3) & Recruit New Sages`;
+        }
+        return "Master Sword Reforged! Inspect Hyrule Castle Chasm & Prepare to Save Zelda!";
+      }
       if (this.flags.skyAwakened) {
-        return `Save Zelda — Recover Master Sword Pieces (${this.link.swordShards}/3) & Fly [Space] across Sky Islands`;
+        return `Explore Sky Islands & Dive South Portal to Hyrule (${this.link.swordShards}/3 Shards)`;
       }
       if (!this.flags.ganondorfDefeated) {
         return "Battle Demon King Ganondorf! ([LMB] Sword / [Q] Summon / [R] Terraform / [E] Menu)";
@@ -864,22 +1243,47 @@
           done: this.tutorial.completed
         }
       ];
-      if (this.flags.skyAwakened) {
+      if (this.flags.skyAwakened || this.flags.hyruleEntered) {
         quests.push(
           {
             title: "Save Princess Zelda",
-            desc: "Zelda fell into the chasm tossing you the Divine Wings. Find the path back to save her before it's too late.",
+            desc: "Zelda fell into the chasm tossing you the Divine Wings. Reforge the Master Sword and inspect Hyrule Castle Chasm.",
             done: false
           },
           {
             title: `Reforge the Master Sword (${this.link.swordShards}/3 Shards)`,
-            desc: "Ganondorf shattered the Master Sword into 3 pieces and scattered them across Hyrule.",
+            desc: "Defeat the Deepwood Evermean Elder, Eldin Igneo Golem, and Gerudo Gibdo Queen to reclaim all 3 Shards.",
             done: this.link.swordShards >= 3
           },
           {
             title: "Soar Above the Sky Islands",
-            desc: "Press [Space] to fly/glide between the North Shrine, East Forge Outpost, and West Overlook.",
-            done: false
+            desc: "Fly with [Space] across the Sky Islands and use the South Dive Portal to reach Hyrule.",
+            done: this.flags.hyruleEntered
+          },
+          {
+            title: "Purah's Lookout Survey",
+            desc: "Speak with Director Purah at Lookout Landing to earn her Battery Overcharge Vow (+40 Max Energy).",
+            done: this.completedQuests.has("purah_survey")
+          },
+          {
+            title: "Sheikah Chief Paya & Queen Sonia",
+            desc: "Visit Kakariko Village southeast of Hyrule Field to unlock Paya's Speed Vow and Sonia's Time Vow.",
+            done: this.completedQuests.has("kakariko_ruins")
+          },
+          {
+            title: "Hestu's Deepwood Warning",
+            desc: "Check in with Hestu at Deepwood Korok Grove while dodging disguised Evermean ambush trees.",
+            done: this.completedQuests.has("hestu_grove")
+          },
+          {
+            title: "Zora's Domain Alliance",
+            desc: "Meet Lady Yona at Zora's Domain to gain the Tide of Renewal Summon Vow (+20% Summon Damage).",
+            done: this.completedQuests.has("zora_waters")
+          },
+          {
+            title: `Activate Skyview Towers (${this.unlockedTowers.size}/6)`,
+            desc: "Unlock Towers across Hyrule Field, Kakariko, Deepwood, Goron City, Zora's Domain, and Gerudo Town for Fast Travel.",
+            done: this.unlockedTowers.size >= 6
           }
         );
       }
@@ -904,6 +1308,9 @@
         rupees: this.rupees,
         inventory: this.inventory,
         activeVows: Array.from(this.activeVows),
+        unlockedNewSages: Array.from(this.unlockedNewSages),
+        unlockedTowers: Array.from(this.unlockedTowers),
+        completedQuests: Array.from(this.completedQuests),
         flags: this.flags,
         tutorial: {
           active: this.tutorial.active,
@@ -916,7 +1323,9 @@
         brokenPots: this.map.props.filter((p) => p.type === "pot" && p.broken).map((p) => p.id),
         brokenOres: this.map.props.filter((p) => p.type === "ore" && p.broken).map((p) => p.id),
         usedShrines: this.map.props.filter((p) => p.type === "shrine" && p.used).map((p) => p.id),
-        foundKoroks: this.map.props.filter((p) => p.type === "korok" && p.found).map((p) => p.id)
+        foundKoroks: this.map.props.filter((p) => p.type === "korok" && p.found).map((p) => p.id),
+        collectedShards: this.map.props.filter((p) => p.type === "sword_shard" && p.collected).map((p) => p.id),
+        defeatedBossIds: this.enemies.filter((e) => e.hp <= 0 && (e.kind === "shard_boss" || e.kind === "captain_construct")).map((e) => e.id)
       };
       localStorage.setItem(window.ZeldaData.SAVE_KEY, JSON.stringify(payload));
       this.ui.refreshContinueButton();
@@ -953,8 +1362,17 @@
         this.link.swordBroken = Boolean(data.link.swordBroken);
         this.link.swordShards = data.link.swordShards || 0;
 
-        this.sages = region === "sky_islands" ? [] : Entities.createSages();
-        this.enemies = region === "sky_islands" ? Entities.createSkyEnemies() : Entities.createInitialEnemies();
+        this.sages = region === "cavern" ? Entities.createSages() : [];
+        this.enemies =
+          region === "hyrule" && window.ZeldaWorld
+            ? window.ZeldaWorld.createHyruleEnemies(this.map)
+            : region === "sky_islands"
+            ? Entities.createSkyEnemies()
+            : Entities.createInitialEnemies();
+        const deadBossIds = new Set(data.defeatedBossIds || []);
+        for (const e of this.enemies) {
+          if (deadBossIds.has(e.id)) e.hp = 0;
+        }
         this.ganondorf = Entities.createGanondorf();
         this.summons = [];
         this.projectiles = [];
@@ -965,6 +1383,10 @@
         this.rupees = data.rupees ?? 20;
         this.inventory = data.inventory || {};
         this.activeVows = new Set(data.activeVows || []);
+        this.unlockedNewSages = new Set(data.unlockedNewSages || []);
+        this.unlockedTowers = new Set(data.unlockedTowers || ["lookout"]);
+        this.completedQuests = new Set(data.completedQuests || []);
+        this.recalcBatteryMax();
         this.flags = { ...this.flags, ...(data.flags || {}) };
         if (data.tutorial) {
           this.tutorial = {
@@ -981,12 +1403,19 @@
         const ores = new Set(data.brokenOres || []);
         const shrines = new Set(data.usedShrines || []);
         const koroks = new Set(data.foundKoroks || []);
+        const shards = new Set(data.collectedShards || []);
         for (const p of this.map.props) {
           if (p.type === "chest" && opened.has(p.id)) p.opened = true;
           if (p.type === "pot" && broken.has(p.id)) p.broken = true;
           if (p.type === "ore" && ores.has(p.id)) p.broken = true;
           if (p.type === "shrine" && shrines.has(p.id)) p.used = true;
           if (p.type === "korok" && koroks.has(p.id)) p.found = true;
+          if (p.type === "sword_shard" && shards.has(p.id)) p.collected = true;
+        }
+        if (this.map.towers) {
+          for (const tw of this.map.towers) {
+            if (this.unlockedTowers.has(tw.id)) tw.unlocked = true;
+          }
         }
 
         if (this.flags.ganondorfDefeated) {
@@ -1099,7 +1528,8 @@
           this.dialogueCharCount = Math.min(line.text.length, this.dialogueCharCount + dt * 56);
           const next = Math.floor(this.dialogueCharCount);
           if (next > prev && next % 3 === 0) {
-            const sage = window.ZeldaData.SAGES.find((s) => s.id === line.speakerId);
+            const allSages = [...window.ZeldaData.SAGES, ...(window.ZeldaData.NEW_SAGES || [])];
+            const sage = allSages.find((s) => s.id === line.speakerId);
             window.ZeldaAudio.dialogueBlip(line.pitch || (sage ? sage.pitch : 520));
           }
           this.refreshDialogueDisplay();
@@ -1153,12 +1583,15 @@
         sw.radius = 10 + (sw.maxRadius - 10) * (1 - Math.pow(1 - pct, 2));
         if (sw.life <= 0) this.shockwaves.splice(i, 1);
       }
+      const halfW = this.viewW * 0.62;
+      const halfH = this.viewH * 0.62;
       for (const m of this.ambientMotes) {
         m.x += (m.vx + Math.sin(this.time * 0.9 + m.phase) * 6) * dt;
         m.y += m.vy * dt;
-        if (m.y < 2 * TILE_SIZE) m.y = 33 * TILE_SIZE;
-        if (m.x < 4 * TILE_SIZE) m.x = 38 * TILE_SIZE;
-        if (m.x > 39 * TILE_SIZE) m.x = 5 * TILE_SIZE;
+        if (m.y < this.camera.y - halfH) m.y = this.camera.y + halfH;
+        if (m.y > this.camera.y + halfH) m.y = this.camera.y - halfH;
+        if (m.x < this.camera.x - halfW) m.x = this.camera.x + halfW;
+        if (m.x > this.camera.x + halfW) m.x = this.camera.x - halfW;
       }
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];

@@ -40,6 +40,10 @@
       };
     }
 
+    getCost(rawCost) {
+      return this.game.activeVows.has("rauru") ? Math.max(4, Math.round(rawCost * 0.8)) : rawCost;
+    }
+
     getTerraformTarget() {
       const pt = this.getAimPoint(this.TERRA_RANGE);
       const { tx, ty } = this.game.map.worldToTile(pt.x, pt.y);
@@ -53,7 +57,12 @@
           tile === TILE.FLOOR ||
           tile === TILE.DAIS ||
           tile === TILE.SKY_GRASS ||
+          tile === TILE.FOREST_GRASS ||
+          tile === TILE.SAND ||
+          tile === TILE.ROAD ||
+          tile === TILE.VOLCANIC ||
           tile === TILE.WATER ||
+          tile === TILE.LAVA ||
           tile === TILE.CHASM ||
           tile === TILE.SKY_VOID ||
           tile === TILE.GLOOM ||
@@ -65,11 +74,16 @@
           tile === TILE.FLOOR ||
           tile === TILE.DAIS ||
           tile === TILE.SKY_GRASS ||
+          tile === TILE.FOREST_GRASS ||
+          tile === TILE.SAND ||
+          tile === TILE.ROAD ||
+          tile === TILE.VOLCANIC ||
           tile === TILE.BRIDGE ||
           tile === TILE.PILLAR;
       } else if (mode === "bridge") {
         valid =
           tile === TILE.WATER ||
+          tile === TILE.LAVA ||
           tile === TILE.CHASM ||
           tile === TILE.SKY_VOID ||
           tile === TILE.GLOOM;
@@ -103,7 +117,8 @@
       const game = this.game;
       const link = game.link;
       const def = this.getSummonDef();
-      if (link.energy < def.cost) {
+      const cost = this.getCost(def.cost);
+      if (link.energy < cost) {
         game.spawnFloatingText(link.x, link.y - 26, "Not enough Energy!", "#ff708c");
         return false;
       }
@@ -131,8 +146,9 @@
         }
       }
 
-      link.energy -= def.cost;
+      link.energy -= cost;
       const mineruActive = game.activeVows.has("mineru");
+      const yonaBoost = game.activeVows.has("yona") ? 1.2 : 1;
       const durationMult = mineruActive && def.id !== "bomb" ? 1.35 : 1;
 
       game.summons.push({
@@ -147,7 +163,7 @@
         maxLife: def.duration * durationMult,
         cooldown: 0.25,
         healTick: 0.5,
-        attackBoost: mineruActive ? 1.25 : 1
+        attackBoost: (mineruActive ? 1.25 : 1) * yonaBoost
       });
 
       game.spawnBurst(pt.x, pt.y, def.color, 18);
@@ -162,10 +178,11 @@
       const game = this.game;
       const link = game.link;
       const def = this.getTerraDef();
+      const cost = this.getCost(def.cost);
       const target = this.getTerraformTarget();
       if (!target) return false;
 
-      if (link.energy < def.cost) {
+      if (link.energy < cost) {
         game.spawnFloatingText(link.x, link.y - 26, "Not enough Energy!", "#ff708c");
         return false;
       }
@@ -175,7 +192,7 @@
       const mode = this.selectedTerra;
 
       if (mode === "quake") {
-        link.energy -= def.cost;
+        link.energy -= cost;
         this.executeTerraQuake(tx, ty, center);
         game.markTutorial("terraform");
         return true;
@@ -184,18 +201,23 @@
       if (
         mode === "bridge" ||
         (mode === "smart" &&
-          (tile === TILE.WATER || tile === TILE.CHASM || tile === TILE.SKY_VOID || tile === TILE.GLOOM))
+          (tile === TILE.WATER ||
+            tile === TILE.LAVA ||
+            tile === TILE.CHASM ||
+            tile === TILE.SKY_VOID ||
+            tile === TILE.GLOOM))
       ) {
         if (
           tile !== TILE.WATER &&
+          tile !== TILE.LAVA &&
           tile !== TILE.CHASM &&
           tile !== TILE.SKY_VOID &&
           tile !== TILE.GLOOM
         ) {
-          game.spawnFloatingText(center.x, center.y - 14, "Target water, chasm, sky gap, or gloom", "#98a8b8");
+          game.spawnFloatingText(center.x, center.y - 14, "Target water, lava, chasm, sky gap, or gloom", "#98a8b8");
           return false;
         }
-        link.energy -= def.cost;
+        link.energy -= cost;
         game.map.setTile(tx, ty, TILE.BRIDGE, true);
         game.spawnBurst(center.x, center.y, "#4ff2c4", 16);
         game.spawnShockwave(center.x, center.y, 52, "#4ff2c4", 2.5);
@@ -211,7 +233,7 @@
       }
 
       if (mode === "smart" && tile === TILE.CRACKED_ROCK) {
-        link.energy -= def.cost;
+        link.energy -= cost;
         const base = game.map.baseTiles[ty][tx];
         const fallback = game.map.region === "sky_islands" ? TILE.SKY_GRASS : TILE.FLOOR;
         game.map.setTile(tx, ty, base === TILE.CRACKED_ROCK ? fallback : base, true);
@@ -223,7 +245,7 @@
       }
 
       if (tile === TILE.PILLAR && (mode === "smart" || mode === "pillar")) {
-        link.energy -= def.cost;
+        link.energy -= cost;
         const base = game.map.baseTiles[ty][tx];
         const restoreTile = base === TILE.PILLAR ? TILE.FLOOR : base;
         game.map.setTile(tx, ty, restoreTile, true);
@@ -236,13 +258,20 @@
 
       if (
         (mode === "pillar" || mode === "smart") &&
-        (tile === TILE.FLOOR || tile === TILE.DAIS || tile === TILE.SKY_GRASS || tile === TILE.BRIDGE)
+        (tile === TILE.FLOOR ||
+          tile === TILE.DAIS ||
+          tile === TILE.SKY_GRASS ||
+          tile === TILE.FOREST_GRASS ||
+          tile === TILE.SAND ||
+          tile === TILE.ROAD ||
+          tile === TILE.VOLCANIC ||
+          tile === TILE.BRIDGE)
       ) {
         if (this.entityOverlapsTile(tx, ty)) {
           game.spawnFloatingText(center.x, center.y - 18, "Clear tile before raising pillar!", "#ffd275");
           return false;
         }
-        link.energy -= def.cost;
+        link.energy -= cost;
         game.map.setTile(tx, ty, TILE.PILLAR, true);
         game.spawnBurst(center.x, center.y, "#e4c36d", 16);
         game.spawnShockwave(center.x, center.y, 68, "#e4c36d", 3);

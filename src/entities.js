@@ -349,14 +349,16 @@
           link.dashGhosts.push({ x: link.x, y: link.y, angle: link.facingAngle, alpha: 1 });
         }
       } else {
-        // Regenerate Stamina when not dashing or flying
-        const stamRegen = link.exhausted ? 24 : 36;
+        // Regenerate Stamina when not dashing or flying (boosted by Sonia's Vow)
+        const stamBase = link.exhausted ? 24 : 36;
+        const stamRegen = game.activeVows.has("sonia") ? stamBase * 1.4 : stamBase;
         link.stamina = Math.min(link.maxStamina, link.stamina + stamRegen * dt);
         if (link.exhausted && link.stamina >= 35) {
           link.exhausted = false;
         }
 
-        const speedBase = game.activeVows.has("tulin") ? 228 : 206;
+        let speedBase = game.activeVows.has("tulin") ? 228 : 206;
+        if (game.activeVows.has("paya")) speedBase += 22;
         const speed = link.shielding ? speedBase * 0.58 : link.spinCharge > 0.2 ? speedBase * 0.72 : speedBase;
         if (moving) {
           link.x += mx * speed * dt;
@@ -365,22 +367,39 @@
       }
     }
 
-    // Resolve tile collision (flying passes over chasms, water, and sky void!)
+    // Resolve tile collision (flying passes over chasms, water, lava, and sky void!)
     const resolved = game.map.resolveCircleCollision(link.x, link.y, link.radius, link.flying);
     link.x = resolved.x;
     link.y = resolved.y;
 
-    // Safe ground tracking & void updraft rescue if landing over void
+    // Safe ground tracking & void updraft rescue if landing over void/lava
     const curTilePos = game.map.worldToTile(link.x, link.y);
     const curTile = game.map.getTile(curTilePos.tx, curTilePos.ty);
-    if (!link.flying && (curTile === TILE.FLOOR || curTile === TILE.DAIS || curTile === TILE.BRIDGE || curTile === TILE.SKY_GRASS)) {
+    if (
+      !link.flying &&
+      (curTile === TILE.FLOOR ||
+        curTile === TILE.DAIS ||
+        curTile === TILE.BRIDGE ||
+        curTile === TILE.SKY_GRASS ||
+        curTile === TILE.FOREST_GRASS ||
+        curTile === TILE.SAND ||
+        curTile === TILE.ROAD ||
+        curTile === TILE.VOLCANIC)
+    ) {
       link.lastSafeX = link.x;
       link.lastSafeY = link.y;
-    } else if (!link.flying && link.flyZ <= 1 && (curTile === TILE.SKY_VOID || curTile === TILE.CHASM || curTile === TILE.WATER)) {
+    } else if (
+      !link.flying &&
+      link.flyZ <= 1 &&
+      (curTile === TILE.SKY_VOID || curTile === TILE.CHASM || curTile === TILE.WATER || curTile === TILE.LAVA)
+    ) {
       link.x = link.lastSafeX;
       link.y = link.lastSafeY;
-      game.spawnBurst(link.x, link.y, "#4ff2c4", 16);
-      game.spawnFloatingText(link.x, link.y - 26, "Updraft Rescue!", "#4ff2c4");
+      game.spawnBurst(link.x, link.y, curTile === TILE.LAVA ? "#ff7733" : "#4ff2c4", 16);
+      game.spawnFloatingText(link.x, link.y - 26, curTile === TILE.LAVA ? "Lava Burn!" : "Updraft Rescue!", "#4ff2c4");
+      if (curTile === TILE.LAVA) {
+        game.damageLink(2, link.x, link.y, 0, true);
+      }
     }
 
     const movedStep = Math.hypot(link.x - prevX, link.y - prevY);
@@ -475,7 +494,7 @@
     if (link.stamina <= 1) link.exhausted = true;
     link.dashTimer = 0.17;
     link.dashCooldown = 0.22;
-    link.invulnTimer = Math.max(link.invulnTimer, 0.22);
+    link.invulnTimer = Math.max(link.invulnTimer, game.activeVows.has("sonia") ? 0.34 : 0.22);
     game.spawnBurst(link.x, link.y, "#4ff2c4", 8);
     window.ZeldaAudio.dash();
     game.markTutorial("dash");
@@ -797,6 +816,19 @@
       if (e.hp <= 0) continue;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackCooldown > 0) e.attackCooldown -= dt;
+
+      // Evermean ambush tree awakening when Link approaches or hits it!
+      if (e.kind === "evermean" && e.disguised) {
+        const dLink = Math.hypot(game.link.x - e.x, game.link.y - e.y);
+        if (dLink < 135 || e.hp < e.maxHp) {
+          e.disguised = false;
+          e.stunTimer = 0.35;
+          game.spawnBurst(e.x, e.y, "#4ea854", 16);
+          game.spawnFloatingText(e.x, e.y - 26, "Evermean Ambush!", "#ff5b7e");
+          window.ZeldaAudio.hitEnemy();
+        }
+        continue;
+      }
 
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;

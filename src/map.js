@@ -15,7 +15,13 @@
     GLOOM_BARRIER: 10,
     SKY_VOID: 11,
     SKY_GRASS: 12,
-    SKY_TREE: 13
+    SKY_TREE: 13,
+    LAVA: 14,
+    SAND: 15,
+    ROAD: 16,
+    FOREST_GRASS: 17,
+    VOLCANIC: 18,
+    TREE: 19
   };
 
   const TILE_SIZE = 44;
@@ -27,15 +33,23 @@
       this.region = region;
       this.tiles = [];
       this.baseTiles = [];
-      this.terraTimers = new Map(); // optional visual pop-in animation per tile key
-      this.props = []; // pots, braziers, crystals, murals, chests, heartDrops
+      this.terraTimers = new Map();
+      this.props = [];
+      this.npcs = [];
+      this.towers = [];
       this.gloomBarrierCoords = [];
       this.gateCoords = [];
+      this.minimapCanvas = null;
+      this.minimapCtx = null;
+
       if (region === "sky_islands") {
         this.buildSkyIslands();
+      } else if (region === "hyrule") {
+        window.ZeldaWorld.buildHyruleOverworld(this);
       } else {
         this.buildStartingCavern();
       }
+      this.buildMinimapCache();
     }
 
     key(tx, ty) {
@@ -59,6 +73,7 @@
       if (animate) {
         this.terraTimers.set(this.key(tx, ty), 1.0);
       }
+      this.updateMinimapPixel(tx, ty);
     }
 
     isSolid(tx, ty) {
@@ -69,7 +84,8 @@
         t === TILE.CRACKED_ROCK ||
         t === TILE.GLOOM_BARRIER ||
         t === TILE.GATE ||
-        t === TILE.SKY_TREE
+        t === TILE.SKY_TREE ||
+        t === TILE.TREE
       );
     }
 
@@ -80,7 +96,11 @@
         t === TILE.BRIDGE ||
         t === TILE.DAIS ||
         t === TILE.GLOOM ||
-        t === TILE.SKY_GRASS
+        t === TILE.SKY_GRASS ||
+        t === TILE.SAND ||
+        t === TILE.ROAD ||
+        t === TILE.FOREST_GRASS ||
+        t === TILE.VOLCANIC
       );
     }
 
@@ -91,7 +111,8 @@
         t === TILE.PILLAR ||
         t === TILE.CRACKED_ROCK ||
         t === TILE.GLOOM_BARRIER ||
-        t === TILE.SKY_TREE
+        t === TILE.SKY_TREE ||
+        t === TILE.TREE
       );
     }
 
@@ -312,6 +333,14 @@
           y: (oy + 0.5) * TILE_SIZE,
           broken: false
         });
+      });
+
+      // Sky-to-Hyrule Dive Portal on southern edge of Central Sky Temple
+      this.props.push({
+        id: "sky_dive_portal",
+        type: "dive_portal",
+        x: 21.5 * TILE_SIZE,
+        y: 23.2 * TILE_SIZE
       });
     }
 
@@ -554,7 +583,7 @@
           const blocks =
             this.isSolid(tx, ty) ||
             (!allowAirborne &&
-              (tile === TILE.WATER || tile === TILE.CHASM || tile === TILE.SKY_VOID));
+              (tile === TILE.WATER || tile === TILE.CHASM || tile === TILE.SKY_VOID || tile === TILE.LAVA));
           if (!blocks) continue;
 
           const left = tx * TILE_SIZE;
@@ -600,7 +629,62 @@
       for (const [x, y, t] of diffs) {
         if (this.inBounds(x, y)) {
           this.tiles[y][x] = t;
+          this.updateMinimapPixel(x, y);
         }
+      }
+    }
+
+    getMinimapColor(t) {
+      switch (t) {
+        case TILE.WALL: return null;
+        case TILE.SKY_VOID: return null;
+        case TILE.WATER: return "#1d6073";
+        case TILE.CHASM: return "#080b10";
+        case TILE.LAVA: return "#d94e1f";
+        case TILE.BRIDGE: return "#4ff2c4";
+        case TILE.SKY_GRASS: return "#b58d40";
+        case TILE.SKY_TREE: return "#e6a635";
+        case TILE.FOREST_GRASS: return "#2f6b3d";
+        case TILE.TREE: return "#1e4b2a";
+        case TILE.SAND: return "#c4a35a";
+        case TILE.ROAD: return "#7b6d5a";
+        case TILE.VOLCANIC: return "#3a2b2b";
+        case TILE.GLOOM:
+        case TILE.GLOOM_BARRIER: return "#961b39";
+        case TILE.PILLAR: return "#7a8da1";
+        case TILE.CRACKED_ROCK: return "#8e6a42";
+        case TILE.GATE: return "#5e466b";
+        default: return "#2b394a";
+      }
+    }
+
+    buildMinimapCache() {
+      const c = document.createElement("canvas");
+      c.width = this.width;
+      c.height = this.height;
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, this.width, this.height);
+      for (let y = 0; y < this.height; y++) {
+        for (let x = 0; x < this.width; x++) {
+          const col = this.getMinimapColor(this.tiles[y][x]);
+          if (col) {
+            ctx.fillStyle = col;
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      this.minimapCanvas = c;
+      this.minimapCtx = ctx;
+    }
+
+    updateMinimapPixel(tx, ty) {
+      if (!this.minimapCtx || !this.inBounds(tx, ty)) return;
+      const col = this.getMinimapColor(this.tiles[ty][tx]);
+      if (col) {
+        this.minimapCtx.fillStyle = col;
+        this.minimapCtx.fillRect(tx, ty, 1, 1);
+      } else {
+        this.minimapCtx.clearRect(tx, ty, 1, 1);
       }
     }
   }
