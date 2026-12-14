@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Legend of Zelda: Trails of Gods</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top-level HUD controls hint bar (compact, bottom-right) -->
+    <div id="hud-overlay" class="hidden">
+      <div id="objective-banner" class="zelda-panel">
+        <span class="objective-diamond">◆</span>
+        <span id="objective-text">Speak with Zelda and the Sages</span>
+      </div>
+
+      <aside id="tutorial-panel" class="zelda-panel hidden" aria-label="Combat and Powers Tutorial">
+        <div class="tutorial-header">
+          <div>
+            <div class="tutorial-kicker">TRAINING TRIAL</div>
+            <div class="tutorial-title">Battle Tutorial</div>
+          </div>
+          <button id="btn-skip-tutorial" class="text-btn" type="button">Skip</button>
+        </div>
+        <div id="tutorial-active-hint" class="tutorial-active-hint"></div>
+        <ul id="tutorial-steps" class="tutorial-steps"></ul>
+      </aside>
+
+      <div id="ability-bar" class="zelda-panel">
+        <div class="hotbar-group">
+          <div class="group-label">SUMMON [Q] · 1-4</div>
+          <div class="slot-row" id="summon-slots"></div>
+        </div>
+        <div class="bar-divider"></div>
+        <div class="hotbar-group">
+          <div class="group-label">TERRAFORM [R] · Z/X</div>
+          <div class="slot-row" id="terra-slots"></div>
+        </div>
+      </div>
+
+      <div id="controls-strip" class="zelda-panel">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>Shift</kbd> Dash</span>
+        <span id="fly-control-hint" class="hidden"><kbd>Space</kbd> Fly/Glide</span>
+        <span><kbd>LMB</kbd>/<kbd>J</kbd> Sword</span>
+        <span><kbd>RMB</kbd>/<kbd>K</kbd> Shield</span>
+        <span><kbd>Q</kbd> Summon</span>
+        <span><kbd>R</kbd> Terraform</span>
+        <span><kbd>H</kbd> Heal</span>
+        <span><kbd>F</kbd> Talk/Use</span>
+        <span><kbd>E</kbd> Inventory &amp; Menu</span>
+      </div>
+    </div>
+
+    <!-- Boss Health Bar -->
+    <div id="boss-hud" class="hidden">
+      <div class="boss-title" id="boss-name">DEMON KING GANONDORF</div>
+      <div class="boss-subtitle" id="boss-subtitle">Shadow Out of the Dark</div>
+      <div class="boss-bar-frame">
+        <div class="boss-bar-fill" id="boss-hp-fill"></div>
+        <div class="boss-bar-glow"></div>
+      </div>
+    </div>
+
+    <!-- Dialogue Overlay -->
+    <div id="dialogue-overlay" class="hidden">
+      <div class="dialogue-box zelda-panel">
+        <div class="dialogue-portrait" id="dialogue-portrait"></div>
+        <div class="dialogue-body">
+          <div class="dialogue-header">
+            <span class="dialogue-speaker" id="dialogue-speaker">Zelda</span>
+            <span class="dialogue-role" id="dialogue-role">Princess of Hyrule</span>
+          </div>
+          <p class="dialogue-text" id="dialogue-text"></p>
+          <div id="dialogue-choices" class="dialogue-choices hidden"></div>
+          <div class="dialogue-footer">
+            <span id="dialogue-hint">[Space / Click] Continue</span>
+            <button id="btn-skip-cutscene" class="text-btn hidden" type="button">Skip Scene</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventory & General Out-of-Game Screen (E) -->
+    <div id="pause-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Inventory and System Menu">
+      <div class="menu-backdrop"></div>
+      <div class="menu-window zelda-panel">
+        <header class="menu-header">
+          <div class="menu-brand">
+            <div class="triforce-mini" aria-hidden="true">▲<br/>▲ ▲</div>
+            <div>
+              <h2 class="menu-title">TRAILS OF GODS</h2>
+              <p class="menu-subtitle">Adventurer's Satchel &amp; System</p>
+            </div>
+          </div>
+          <div class="menu-resources" id="menu-resources"></div>
+          <button id="btn-close-menu" class="zelda-btn small" type="button">Resume [E]</button>
+        </header>
+
+        <nav class="menu-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="inventory" type="button">Inventory &amp; Sages</button>
+          <button class="tab-btn" data-tab="powers" type="button">Summon &amp; Terraform</button>
+          <button class="tab-btn" data-tab="map" type="button">Cavern Map &amp; Quests</button>
+          <button class="tab-btn" data-tab="system" type="button">System &amp; Controls</button>
+        </nav>
+
+        <section class="menu-content">
+          <!-- Tab 1: Inventory -->
+          <div class="tab-pane active" id="tab-inventory">
+            <div class="split-layout">
+              <div class="pane-col">
+                <h3 class="section-heading">Weapons &amp; Relics</h3>
+                <div class="item-grid" id="gear-grid"></div>
+
+                <h3 class="section-heading">Items &amp; Supplies (Click to Use)</h3>
+                <div class="item-grid" id="consumable-grid"></div>
+              </div>
+              <div class="pane-col">
+                <h3 class="section-heading">Item Details</h3>
+                <div class="detail-card" id="item-detail-card">
+                  <p class="muted">Select an item or relic to inspect it.</p>
+                </div>
+
+                <h3 class="section-heading">Tears of the Kingdom — Sage Allies</h3>
+                <div class="sage-list" id="sage-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Divine Powers -->
+          <div class="tab-pane" id="tab-powers">
+            <div class="split-layout">
+              <div class="pane-col">
+                <h3 class="section-heading">Divine Summoning [Q]</h3>
+                <p class="pane-desc">Call forth spectral constructs, companions, and explosives around Link using Divine Energy.</p>
+                <div class="power-list" id="summon-detail-list"></div>
+              </div>
+              <div class="pane-col">
+                <h3 class="section-heading">Terraforming Control [R]</h3>
+                <p class="pane-desc">Reshape earth, stone bridges, and cavern floor around Link. Smart Mode adapts to what you target.</p>
+                <div class="power-list" id="terra-detail-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Map & Quests -->
+          <div class="tab-pane" id="tab-map">
+            <div class="split-layout">
+              <div class="pane-col">
+                <h3 class="section-heading" id="map-heading">World Map</h3>
+                <div class="map-frame">
+                  <canvas id="menu-map-canvas" width="420" height="340"></canvas>
+                </div>
+                <div id="fast-travel-bar" class="fast-travel-bar"></div>
+                <div class="map-legend">
+                  <span><i class="dot link"></i>Link</span>
+                  <span><i class="dot sage"></i>Zelda &amp; Sages</span>
+                  <span><i class="dot enemy"></i>Foes / Gloom</span>
+                  <span><i class="dot chest"></i>Chest / Shrine</span>
+                </div>
+              </div>
+              <div class="pane-col">
+                <h3 class="section-heading">Trail Chronicle</h3>
+                <div class="quest-list" id="quest-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: System & Controls -->
+          <div class="tab-pane" id="tab-system">
+            <div class="split-layout">
+              <div class="pane-col">
+                <h3 class="section-heading">Game Management</h3>
+                <div class="system-actions">
+                  <button id="btn-save-game" class="zelda-btn primary" type="button">Save Progress</button>
+                  <button id="btn-load-game" class="zelda-btn" type="button">Load Last Save</button>
+                  <button id="btn-restart-game" class="zelda-btn danger" type="button">Restart Awakening</button>
+                  <button id="btn-return-title" class="zelda-btn" type="button">Return to Title Screen</button>
+                </div>
+
+                <h3 class="section-heading">Audio &amp; Display</h3>
+                <div class="setting-row">
+                  <label for="volume-slider">Master Volume</label>
+                  <input id="volume-slider" type="range" min="0" max="100" value="65" />
+                  <span id="volume-value">65%</span>
+                </div>
+                <div class="setting-row">
+                  <label for="mute-toggle">Mute Audio</label>
+                  <input id="mute-toggle" type="checkbox" />
+                </div>
+                <div class="setting-row">
+                  <label for="grid-toggle">Show Terraform Target Ring</label>
+                  <input id="grid-toggle" type="checkbox" checked />
+                </div>
+              </div>
+
+              <div class="pane-col">
+                <h3 class="section-heading">Controls Reference</h3>
+                <div class="controls-table">
+                  <div><kbd>W A S D</kbd><span>Move Link</span></div>
+                  <div><kbd>Shift</kbd><span>Dash / Dodge (Uses Stamina)</span></div>
+                  <div><kbd>Space</kbd><span>Fly / Glide across Gaps (once Wings unlocked)</span></div>
+                  <div><kbd>Left Click</kbd> / <kbd>J</kbd><span>Master Sword Combo (Hold: Spin)</span></div>
+                  <div><kbd>Right Click</kbd> / <kbd>K</kbd><span>Hylian Shield Guard / Parry</span></div>
+                  <div><kbd>Q</kbd> &amp; <kbd>1–4</kbd><span>Cast / Select Summon</span></div>
+                  <div><kbd>R</kbd> &amp; <kbd>Z / X</kbd><span>Terraform / Cycle Terra Mode</span></div>
+                  <div><kbd>H</kbd><span>Quick-Heal (Eat Hearty Apple / Tonic)</span></div>
+                  <div><kbd>F</kbd><span>Talk to Allies, Open Chests, Pray at Shrines</span></div>
+                  <div><kbd>E</kbd><span>Inventory &amp; Out-of-Game Screen</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Opening Credits & Dedication Screen -->
+    <div id="credits-screen">
+      <div class="title-bg-glow"></div>
+      <div class="credits-card zelda-panel">
+        <div class="crest-emblem" aria-hidden="true">
+          <svg viewBox="0 0 120 110" width="76" height="70">
+            <polygon points="60,8 34,54 86,54" fill="none" stroke="#e4c36d" stroke-width="3" />
+            <polygon points="34,54 8,100 60,100" fill="none" stroke="#e4c36d" stroke-width="3" />
+            <polygon points="86,54 60,100 112,100" fill="none" stroke="#e4c36d" stroke-width="3" />
+            <circle cx="60" cy="60" r="9" fill="rgba(79, 242, 196, 0.35)" stroke="#4ff2c4" stroke-width="2" />
+          </svg>
+        </div>
+        <div class="credits-studio">BUILT BY CRAZY-LINK PRODUCTIONS</div>
+        <h2 class="credits-title">THE LEGEND OF ZELDA: TRAILS OF GODS</h2>
+        <div class="credits-dedication">This game is dedicated to <strong>Orion Mount</strong></div>
+
+        <div class="credits-block">
+          <div class="credits-heading">TRIBUTE &amp; CREDITS TO THE ORIGINAL BUILDERS</div>
+          <p class="credits-text">
+            Inspired by the timeless legacy of <em>The Legend of Zelda</em>, crafted by its original creators
+            <strong>Shigeru Miyamoto</strong> &amp; <strong>Takashi Tezuka</strong>, series producer <strong>Eiji Aonuma</strong>,
+            director <strong>Hidemaro Fujibayashi</strong>, and the entire <strong>Nintendo EPD Zelda Team</strong>.
+          </p>
+        </div>
+
+        <div class="credits-actions">
+          <button id="btn-enter-title" class="zelda-btn primary large" type="button">Enter Hyrule</button>
+        </div>
+        <div class="credits-hint">[Click or Press Space / Enter to Continue]</div>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="hidden">
+      <div class="title-bg-glow"></div>
+      <div class="title-content">
+        <div class="crest-emblem" aria-hidden="true">
+          <svg viewBox="0 0 120 110" width="96" height="88">
+            <polygon points="60,8 34,54 86,54" fill="none" stroke="#e4c36d" stroke-width="3" />
+            <polygon points="34,54 8,100 60,100" fill="none" stroke="#e4c36d" stroke-width="3" />
+            <polygon points="86,54 60,100 112,100" fill="none" stroke="#e4c36d" stroke-width="3" />
+            <circle cx="60" cy="60" r="10" fill="rgba(79, 242, 196, 0.35)" stroke="#4ff2c4" stroke-width="2" />
+          </svg>
+        </div>
+        <div class="title-kicker">THE LEGEND OF ZELDA</div>
+        <h1 class="game-title">TRAILS OF GODS</h1>
+        <p class="title-tagline">Awaken beneath Hyrule alongside Zelda and the Sages. Master the Sword, Summon Spirits, and Reshape the Earth against the returning Dark.</p>
+
+        <div class="title-actions">
+          <button id="btn-new-game" class="zelda-btn primary large" type="button">Begin Awakening</button>
+          <button id="btn-continue-game" class="zelda-btn large hidden" type="button">Continue Journey</button>
+          <button id="btn-view-credits" class="zelda-btn large" type="button">Credits</button>
+        </div>
+
+        <div class="title-controls-preview zelda-panel">
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Shift</kbd> Dash</span>
+          <span><kbd>Space</kbd> Fly (Wings)</span>
+          <span><kbd>LMB</kbd> Master Sword</span>
+          <span><kbd>Q</kbd> Summon</span>
+          <span><kbd>R</kbd> Terraform</span>
+          <span><kbd>E</kbd> Inventory &amp; Menu</span>
+        </div>
+        <p class="title-footer-credit">Built by Crazy-Link Productions · Dedicated to Orion Mount · Tribute to Original Zelda Creators &amp; Nintendo Team</p>
+      </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" aria-live="polite"></div>
+  </div>
+
+  <!-- Classic scripts so file:// works cleanly with zero CORS/build issues -->
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/data.js"></script>
+  <script defer src="src/map.js"></script>
+  <script defer src="src/world.js"></script>
+  <script defer src="src/abilities.js"></script>
+  <script defer src="src/entities.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/game.js"></script>
+</body>
+</html>

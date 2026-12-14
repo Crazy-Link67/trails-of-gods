@@ -1,0 +1,613 @@
+(function () {
+  "use strict";
+
+  const TILE = {
+    FLOOR: 0,
+    WALL: 1,
+    WATER: 2,
+    CHASM: 3,
+    BRIDGE: 4,
+    PILLAR: 5,
+    CRACKED_ROCK: 6,
+    GLOOM: 7,
+    DAIS: 8,
+    GATE: 9,
+    GLOOM_BARRIER: 10,
+    SKY_VOID: 11,
+    SKY_GRASS: 12,
+    SKY_TREE: 13
+  };
+
+  const TILE_SIZE = 44;
+
+  class CavernMap {
+    constructor(region = "cavern") {
+      this.width = 42;
+      this.height = 36;
+      this.region = region;
+      this.tiles = [];
+      this.baseTiles = [];
+      this.terraTimers = new Map(); // optional visual pop-in animation per tile key
+      this.props = []; // pots, braziers, crystals, murals, chests, heartDrops
+      this.gloomBarrierCoords = [];
+      this.gateCoords = [];
+      if (region === "sky_islands") {
+        this.buildSkyIslands();
+      } else {
+        this.buildStartingCavern();
+      }
+    }
+
+    key(tx, ty) {
+      return `${tx},${ty}`;
+    }
+
+    inBounds(tx, ty) {
+      return tx >= 0 && ty >= 0 && tx < this.width && ty < this.height;
+    }
+
+    getTile(tx, ty) {
+      if (!this.inBounds(tx, ty)) {
+        return this.region === "sky_islands" ? TILE.SKY_VOID : TILE.WALL;
+      }
+      return this.tiles[ty][tx];
+    }
+
+    setTile(tx, ty, type, animate = false) {
+      if (!this.inBounds(tx, ty)) return;
+      this.tiles[ty][tx] = type;
+      if (animate) {
+        this.terraTimers.set(this.key(tx, ty), 1.0);
+      }
+    }
+
+    isSolid(tx, ty) {
+      const t = this.getTile(tx, ty);
+      return (
+        t === TILE.WALL ||
+        t === TILE.PILLAR ||
+        t === TILE.CRACKED_ROCK ||
+        t === TILE.GLOOM_BARRIER ||
+        t === TILE.GATE ||
+        t === TILE.SKY_TREE
+      );
+    }
+
+    isWalkableForLink(tx, ty) {
+      const t = this.getTile(tx, ty);
+      return (
+        t === TILE.FLOOR ||
+        t === TILE.BRIDGE ||
+        t === TILE.DAIS ||
+        t === TILE.GLOOM ||
+        t === TILE.SKY_GRASS
+      );
+    }
+
+    isBlockingProjectile(tx, ty) {
+      const t = this.getTile(tx, ty);
+      return (
+        t === TILE.WALL ||
+        t === TILE.PILLAR ||
+        t === TILE.CRACKED_ROCK ||
+        t === TILE.GLOOM_BARRIER ||
+        t === TILE.SKY_TREE
+      );
+    }
+
+    fillRect(x1, y1, x2, y2, type) {
+      for (let y = y1; y <= y2; y++) {
+        for (let x = x1; x <= x2; x++) {
+          if (this.inBounds(x, y)) this.tiles[y][x] = type;
+        }
+      }
+    }
+
+    buildSkyIslands() {
+      this.region = "sky_islands";
+      this.tiles = Array.from({ length: this.height }, () =>
+        Array(this.width).fill(TILE.SKY_VOID)
+      );
+      this.props = [];
+      this.terraTimers.clear();
+      this.gloomBarrierCoords = [];
+      this.gateCoords = [];
+
+      // 1. Central Awakening Sky Island (x 15..27, y 15..24)
+      this.fillRect(15, 15, 27, 24, TILE.SKY_GRASS);
+      this.fillRect(18, 17, 24, 21, TILE.FLOOR);
+      this.fillRect(19, 18, 23, 20, TILE.DAIS);
+      this.fillRect(16, 21, 17, 22, TILE.WATER);
+      this.setTile(16, 16, TILE.SKY_TREE);
+      this.setTile(26, 16, TILE.SKY_TREE);
+      this.setTile(16, 23, TILE.SKY_TREE);
+      this.setTile(26, 23, TILE.SKY_TREE);
+
+      // 2. North Sky Isle — Shrine of Memories (x 16..26, y 4..10)
+      this.fillRect(16, 4, 26, 10, TILE.SKY_GRASS);
+      this.fillRect(19, 5, 23, 8, TILE.DAIS);
+      this.setTile(17, 5, TILE.SKY_TREE);
+      this.setTile(25, 5, TILE.SKY_TREE);
+      this.setTile(17, 9, TILE.SKY_TREE);
+      this.setTile(25, 9, TILE.SKY_TREE);
+
+      // 3. East Sky Isle — Zonai Forge Outpost (x 31..39, y 14..22)
+      this.fillRect(31, 14, 39, 22, TILE.SKY_GRASS);
+      this.fillRect(33, 16, 38, 20, TILE.FLOOR);
+      this.fillRect(36, 17, 38, 19, TILE.DAIS);
+      this.setTile(35, 17, TILE.CRACKED_ROCK);
+      this.setTile(35, 18, TILE.CRACKED_ROCK);
+      this.setTile(35, 19, TILE.CRACKED_ROCK);
+      this.setTile(32, 15, TILE.SKY_TREE);
+      this.setTile(32, 21, TILE.SKY_TREE);
+
+      // 4. West Sky Isle — Overlook Grove (x 3..11, y 15..22)
+      this.fillRect(3, 15, 11, 22, TILE.SKY_GRASS);
+      this.fillRect(4, 17, 9, 20, TILE.FLOOR);
+      this.setTile(4, 16, TILE.SKY_TREE);
+      this.setTile(10, 16, TILE.SKY_TREE);
+      this.setTile(4, 21, TILE.SKY_TREE);
+      this.setTile(10, 21, TILE.SKY_TREE);
+
+      // 5. South Sky Isle — Skyforge Arena (x 15..27, y 27..33)
+      this.fillRect(15, 27, 27, 33, TILE.SKY_GRASS);
+      this.fillRect(17, 28, 25, 32, TILE.FLOOR);
+      this.fillRect(20, 29, 22, 31, TILE.DAIS);
+      this.setTile(16, 28, TILE.SKY_TREE);
+      this.setTile(26, 28, TILE.SKY_TREE);
+      this.setTile(16, 32, TILE.SKY_TREE);
+      this.setTile(26, 32, TILE.SKY_TREE);
+
+      this.baseTiles = this.tiles.map((row) => row.slice());
+
+      // Props: Zonai Braziers, Crystals, Pots, Lore Tablets, and Sky Chests
+      const braziers = [
+        [18, 17], [24, 17], [18, 21], [24, 21],
+        [19, 8], [23, 8], [33, 16], [33, 20], [9, 17], [9, 20],
+        [18, 28], [24, 28], [18, 32], [24, 32]
+      ];
+      braziers.forEach(([x, y], idx) => {
+        this.props.push({
+          id: `sky_brazier_${idx}`,
+          type: "brazier",
+          x: (x + 0.5) * TILE_SIZE,
+          y: (y + 0.5) * TILE_SIZE,
+          lit: true,
+          gloomTint: false
+        });
+      });
+
+      const crystals = [[21, 15], [21, 10], [31, 18], [11, 18]];
+      crystals.forEach(([x, y], idx) => {
+        this.props.push({
+          id: `sky_crystal_${idx}`,
+          type: "crystal",
+          x: (x + 0.5) * TILE_SIZE,
+          y: (y + 0.5) * TILE_SIZE
+        });
+      });
+
+      const pots = [
+        [17, 17], [25, 17], [25, 22], [18, 6], [24, 6], [33, 18], [8, 18], [8, 19]
+      ];
+      pots.forEach(([x, y], idx) => {
+        this.props.push({
+          id: `sky_pot_${idx}`,
+          type: "pot",
+          x: (x + 0.5) * TILE_SIZE,
+          y: (y + 0.5) * TILE_SIZE,
+          broken: false
+        });
+      });
+
+      this.props.push({
+        id: "mural_sky_wings",
+        type: "tablet",
+        x: 21.5 * TILE_SIZE,
+        y: 16.5 * TILE_SIZE,
+        title: "Sky Temple Dispatch",
+        text: "Press [Space] to spread Zelda's Divine Wings and glide across the clouds to the North, East, and West Sky Islands!"
+      });
+      this.props.push({
+        id: "mural_sky_memories",
+        type: "tablet",
+        x: 21.5 * TILE_SIZE,
+        y: 8.5 * TILE_SIZE,
+        title: "Altar of Restored Memories",
+        text: "Your Tears of the Kingdom memories burn bright: Rauru's sacrifice, the Dragon's Tears, and Zelda's vow. Descend to Hyrule when ready to reclaim the 3 Master Sword pieces."
+      });
+      this.props.push({
+        id: "mural_sky_shards",
+        type: "tablet",
+        x: 34.0 * TILE_SIZE,
+        y: 15.5 * TILE_SIZE,
+        title: "Hyrule Shard Survey",
+        text: "Three celestial trails point far below: the 3 shattered fragments of the Master Sword fell across Hyrule's Deepwood, Eldin Caldera, and Gerudo Dunes."
+      });
+
+      this.props.push({
+        id: "chest_sky_center",
+        type: "chest",
+        x: 25.5 * TILE_SIZE,
+        y: 19.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Sky Supply Cache: 30 Rupees & 2 Hearty Apples!",
+        rewards: { rupees: 30, items: { hearty_apple: 2 } }
+      });
+      this.props.push({
+        id: "chest_sky_north",
+        type: "chest",
+        x: 21.5 * TILE_SIZE,
+        y: 5.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Shrine Relic: Fairy Tonic & 100 Rupees!",
+        rewards: { rupees: 100, items: { fairy_tonic: 1 } }
+      });
+      this.props.push({
+        id: "chest_sky_east",
+        type: "chest",
+        x: 37.5 * TILE_SIZE,
+        y: 18.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Forge Cache: Zonai Charge Elixir & +1 Heart Container!",
+        rewards: { rupees: 60, items: { energizing_elixir: 1 }, heartContainer: true }
+      });
+      this.props.push({
+        id: "chest_sky_west",
+        type: "chest",
+        x: 5.5 * TILE_SIZE,
+        y: 18.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Overlook Cache: 50 Rupees & Hearty Apples!",
+        rewards: { rupees: 50, items: { hearty_apple: 2 } }
+      });
+      this.props.push({
+        id: "chest_sky_south",
+        type: "chest",
+        x: 21.5 * TILE_SIZE,
+        y: 31.8 * TILE_SIZE,
+        opened: false,
+        rewardText: "Skyforge Vault: +1 Heart Container, Fairy Tonic & 100 Rupees!",
+        rewards: { rupees: 100, items: { fairy_tonic: 1 }, heartContainer: true }
+      });
+
+      // Shrine Blessing Pedestal on North Sky Isle (grants Stamina Vessel upgrade!)
+      this.props.push({
+        id: "sky_shrine_north",
+        type: "shrine",
+        x: 21.5 * TILE_SIZE,
+        y: 6.5 * TILE_SIZE,
+        used: false
+      });
+
+      // Hidden Korok Sparkle on West Overlook Isle
+      this.props.push({
+        id: "sky_korok_west",
+        type: "korok",
+        x: 6.5 * TILE_SIZE,
+        y: 16.5 * TILE_SIZE,
+        found: false
+      });
+
+      // Wind Updraft Geysers floating in the Sky Gaps (boost Stamina while gliding!)
+      const updrafts = [
+        [21.5, 12.8], [29.2, 18.5], [13.2, 18.5], [21.5, 25.5]
+      ];
+      updrafts.forEach(([ux, uy], idx) => {
+        this.props.push({
+          id: `updraft_${idx}`,
+          type: "updraft",
+          x: ux * TILE_SIZE,
+          y: uy * TILE_SIZE
+        });
+      });
+
+      // Breakable Zonaite / Gold Ore Veins
+      const ores = [[19, 22], [25, 15], [23, 5], [37, 15], [6, 20], [19, 30]];
+      ores.forEach(([ox, oy], idx) => {
+        this.props.push({
+          id: `sky_ore_${idx}`,
+          type: "ore",
+          x: (ox + 0.5) * TILE_SIZE,
+          y: (oy + 0.5) * TILE_SIZE,
+          broken: false
+        });
+      });
+    }
+
+    buildStartingCavern() {
+      this.region = "cavern";
+      this.tiles = Array.from({ length: this.height }, () =>
+        Array(this.width).fill(TILE.WALL)
+      );
+      this.props = [];
+      this.terraTimers.clear();
+
+      // 1. Awakening Chamber (South: x 11..31, y 24..33)
+      this.fillRect(11, 24, 31, 33, TILE.FLOOR);
+      // Corner chamfers for organic cavern feel
+      this.fillRect(11, 24, 12, 25, TILE.WALL);
+      this.fillRect(30, 24, 31, 25, TILE.WALL);
+      this.fillRect(11, 32, 12, 33, TILE.WALL);
+      this.fillRect(30, 32, 31, 33, TILE.WALL);
+
+      // Awakening Dais
+      this.fillRect(19, 28, 23, 30, TILE.DAIS);
+
+      // Western Training Nook inside Awakening Chamber
+      this.fillRect(12, 29, 14, 31, TILE.FLOOR);
+
+      // 2. Subterranean River separating Awakening Chamber & Central Mural Hall (y 22..23)
+      this.fillRect(11, 22, 31, 23, TILE.WATER);
+      // Abutment flagstones leading up to broken bridge
+      this.setTile(20, 24, TILE.DAIS);
+      this.setTile(21, 24, TILE.DAIS);
+      this.setTile(22, 24, TILE.DAIS);
+      // Keep one stone anchor on south & north bank, middle 2 rows of water wait for Terraform Bridge!
+      this.setTile(20, 21, TILE.DAIS);
+      this.setTile(21, 21, TILE.DAIS);
+      this.setTile(22, 21, TILE.DAIS);
+
+      // 3. Central Hall of Ancient Murals (x 13..29, y 14..21)
+      this.fillRect(13, 14, 29, 21, TILE.FLOOR);
+      this.fillRect(19, 17, 23, 19, TILE.DAIS);
+
+      // Decorative ancient stone pillars inside Central Hall
+      this.setTile(16, 16, TILE.PILLAR);
+      this.setTile(26, 16, TILE.PILLAR);
+
+      // 4. West Supply Grotto across a Chasm (x 5..10, y 16..20; chasm at x 11..12)
+      this.fillRect(5, 16, 10, 20, TILE.FLOOR);
+      this.fillRect(11, 16, 12, 20, TILE.CHASM);
+      // Entry path from central hall to chasm edge
+      this.fillRect(13, 17, 13, 19, TILE.FLOOR);
+
+      // 5. East Trial Alcove behind Cracked Boulders (x 31..38, y 15..21)
+      this.fillRect(31, 15, 38, 21, TILE.FLOOR);
+      this.fillRect(30, 17, 30, 19, TILE.FLOOR);
+      this.setTile(30, 17, TILE.CRACKED_ROCK);
+      this.setTile(30, 18, TILE.CRACKED_ROCK);
+      this.setTile(30, 19, TILE.CRACKED_ROCK);
+      this.fillRect(34, 17, 36, 19, TILE.DAIS);
+
+      // 6. Corridor North to Abyssal Threshold (x 19..23, y 12..13)
+      this.fillRect(19, 12, 23, 13, TILE.FLOOR);
+      this.gloomBarrierCoords = [
+        [19, 13], [20, 13], [21, 13], [22, 13], [23, 13]
+      ];
+
+      // 7. Abyssal Threshold / Opening Awakening & Ganondorf Arena (x 12..30, y 3..11)
+      this.fillRect(12, 3, 30, 11, TILE.FLOOR);
+      this.fillRect(12, 3, 13, 4, TILE.WALL);
+      this.fillRect(29, 3, 30, 4, TILE.WALL);
+      this.fillRect(18, 7, 24, 10, TILE.DAIS);
+
+      // Pre-existing Gloom patches near the north darkness
+      this.setTile(16, 5, TILE.GLOOM);
+      this.setTile(17, 5, TILE.GLOOM);
+      this.setTile(25, 5, TILE.GLOOM);
+      this.setTile(26, 5, TILE.GLOOM);
+      this.setTile(20, 4, TILE.GLOOM);
+      this.setTile(22, 4, TILE.GLOOM);
+
+      // North Trial Gate (sealed initially)
+      this.gateCoords = [[20, 2], [21, 2], [22, 2]];
+      for (const [gx, gy] of this.gateCoords) {
+        this.setTile(gx, gy, TILE.GATE);
+      }
+
+      // Store base copy for smart terraform reverting
+      this.baseTiles = this.tiles.map((row) => row.slice());
+
+      // Populate interactive props
+      // Braziers (light sources)
+      const brazierSpots = [
+        [18, 28], [24, 28], [18, 31], [24, 31],
+        [19, 24], [23, 24], [19, 21], [23, 21],
+        [15, 15], [27, 15], [15, 10], [27, 10],
+        [18, 4], [24, 4], [32, 16], [32, 20]
+      ];
+      brazierSpots.forEach(([x, y], idx) => {
+        this.props.push({
+          id: `brazier_${idx}`,
+          type: "brazier",
+          x: (x + 0.5) * TILE_SIZE,
+          y: (y + 0.5) * TILE_SIZE,
+          lit: true,
+          gloomTint: y <= 11
+        });
+      });
+
+      // Luminous Crystals
+      const crystalSpots = [
+        [13, 26], [29, 26], [29, 31], [14, 20], [28, 20], [7, 17], [37, 16]
+      ];
+      crystalSpots.forEach(([x, y], idx) => {
+        this.props.push({
+          id: `crystal_${idx}`,
+          type: "crystal",
+          x: (x + 0.5) * TILE_SIZE,
+          y: (y + 0.5) * TILE_SIZE
+        });
+      });
+
+      // Ancient Smashable Pots
+      const potSpots = [
+        [14, 6], [28, 6], [14, 10], [28, 10],
+        [14, 27], [15, 27], [28, 27], [28, 28],
+        [17, 25], [25, 25], [15, 20], [27, 20],
+        [14, 15], [28, 15], [33, 16], [33, 20]
+      ];
+      potSpots.forEach(([x, y], idx) => {
+        this.props.push({
+          id: `pot_${idx}`,
+          type: "pot",
+          x: (x + 0.5) * TILE_SIZE,
+          y: (y + 0.5) * TILE_SIZE,
+          broken: false
+        });
+      });
+
+      // Ancient Lore Murals / Signposts
+      this.props.push({
+        id: "mural_bridge",
+        type: "tablet",
+        x: 19.5 * TILE_SIZE,
+        y: 20.5 * TILE_SIZE,
+        title: "Earthshaper Inscription",
+        text: "Aim near the glowing river to the south and press [R] to raise an Ancient Stone Bridge across the water."
+      });
+      this.props.push({
+        id: "mural_gods",
+        type: "tablet",
+        x: 21.5 * TILE_SIZE,
+        y: 16.5 * TILE_SIZE,
+        title: "Mural of the Trails of Gods",
+        text: "Before Hyrule's age of stone, the Golden Goddesses carved subterranean Trials to test the Bearer of the Master Sword—commanding both Spirit Summons [Q] and Living Earth [R]."
+      });
+
+      // Treasure Chests
+      this.props.push({
+        id: "chest_awakening",
+        type: "chest",
+        x: 21.5 * TILE_SIZE,
+        y: 29.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Found 50 Rupees & 2 Hearty Apples!",
+        rewards: { rupees: 50, items: { hearty_apple: 2 } }
+      });
+      this.props.push({
+        id: "chest_west_grotto",
+        type: "chest",
+        x: 6.5 * TILE_SIZE,
+        y: 18.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Found a Zonai Charge Elixir & 40 Rupees!",
+        rewards: { rupees: 40, items: { energizing_elixir: 1 } }
+      });
+      this.props.push({
+        id: "chest_east_trial",
+        type: "chest",
+        x: 36.5 * TILE_SIZE,
+        y: 18.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Trial Cache: Fairy Tonic & 100 Rupees!",
+        rewards: { rupees: 100, items: { fairy_tonic: 1 } }
+      });
+
+      // Breakable Cavern Luminous Ore Veins
+      const cavernOres = [[15, 9], [27, 9], [16, 19], [26, 19], [37, 20], [7, 19]];
+      cavernOres.forEach(([ox, oy], idx) => {
+        this.props.push({
+          id: `cavern_ore_${idx}`,
+          type: "ore",
+          x: (ox + 0.5) * TILE_SIZE,
+          y: (oy + 0.5) * TILE_SIZE,
+          broken: false
+        });
+      });
+    }
+
+    setGloomBarriers(active) {
+      for (const [gx, gy] of this.gloomBarrierCoords) {
+        this.setTile(gx, gy, active ? TILE.GLOOM_BARRIER : TILE.FLOOR, active);
+      }
+    }
+
+    updateTimers(dt) {
+      for (const [k, v] of this.terraTimers.entries()) {
+        const next = v - dt * 3.4;
+        if (next <= 0) {
+          this.terraTimers.delete(k);
+        } else {
+          this.terraTimers.set(k, next);
+        }
+      }
+    }
+
+    tileCenter(tx, ty) {
+      return {
+        x: (tx + 0.5) * TILE_SIZE,
+        y: (ty + 0.5) * TILE_SIZE
+      };
+    }
+
+    worldToTile(wx, wy) {
+      return {
+        tx: Math.floor(wx / TILE_SIZE),
+        ty: Math.floor(wy / TILE_SIZE)
+      };
+    }
+
+    // Circle vs Tile-grid collision resolver
+    resolveCircleCollision(x, y, radius, allowAirborne = false) {
+      let rx = Math.max(TILE_SIZE + radius, Math.min((this.width - 1) * TILE_SIZE - radius, x));
+      let ry = Math.max(TILE_SIZE + radius, Math.min((this.height - 1) * TILE_SIZE - radius, y));
+      const minTx = Math.floor((rx - radius) / TILE_SIZE) - 1;
+      const maxTx = Math.floor((rx + radius) / TILE_SIZE) + 1;
+      const minTy = Math.floor((ry - radius) / TILE_SIZE) - 1;
+      const maxTy = Math.floor((ry + radius) / TILE_SIZE) + 1;
+
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        for (let tx = minTx; tx <= maxTx; tx++) {
+          const tile = this.getTile(tx, ty);
+          const blocks =
+            this.isSolid(tx, ty) ||
+            (!allowAirborne &&
+              (tile === TILE.WATER || tile === TILE.CHASM || tile === TILE.SKY_VOID));
+          if (!blocks) continue;
+
+          const left = tx * TILE_SIZE;
+          const right = left + TILE_SIZE;
+          const top = ty * TILE_SIZE;
+          const bottom = top + TILE_SIZE;
+
+          const closestX = Math.max(left, Math.min(rx, right));
+          const closestY = Math.max(top, Math.min(ry, bottom));
+          const dx = rx - closestX;
+          const dy = ry - closestY;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < radius * radius) {
+            const dist = Math.sqrt(distSq);
+            if (dist > 0.0001) {
+              const overlap = radius - dist;
+              rx += (dx / dist) * overlap;
+              ry += (dy / dist) * overlap;
+            } else {
+              rx += radius * 0.5;
+            }
+          }
+        }
+      }
+      return { x: rx, y: ry };
+    }
+
+    serializeTerraDiffs() {
+      const diffs = [];
+      for (let y = 0; y < this.height; y++) {
+        for (let x = 0; x < this.width; x++) {
+          if (this.tiles[y][x] !== this.baseTiles[y][x]) {
+            diffs.push([x, y, this.tiles[y][x]]);
+          }
+        }
+      }
+      return diffs;
+    }
+
+    applyTerraDiffs(diffs) {
+      if (!Array.isArray(diffs)) return;
+      for (const [x, y, t] of diffs) {
+        if (this.inBounds(x, y)) {
+          this.tiles[y][x] = t;
+        }
+      }
+    }
+  }
+
+  window.ZeldaMap = {
+    TILE,
+    TILE_SIZE,
+    CavernMap
+  };
+})();
