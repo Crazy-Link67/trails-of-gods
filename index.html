@@ -3,15 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Trails of Gods" />
   <title>The Legend of Zelda: Trails of Gods</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="game-shell">
+    <canvas id="gl-canvas"></canvas>
     <canvas id="game-canvas"></canvas>
 
     <!-- Top-level HUD controls hint bar (compact, bottom-right) -->
     <div id="hud-overlay" class="hidden">
+      <div id="compass-bar" aria-label="Compass and Location Tracker">
+        <canvas id="compass-canvas" width="520" height="44"></canvas>
+      </div>
+
       <div id="objective-banner" class="zelda-panel">
         <span class="objective-diamond">◆</span>
         <span id="objective-text">Speak with Zelda and the Sages</span>
@@ -47,11 +58,14 @@
         <span id="fly-control-hint" class="hidden"><kbd>Space</kbd> Fly/Glide</span>
         <span><kbd>LMB</kbd>/<kbd>J</kbd> Sword</span>
         <span><kbd>RMB</kbd>/<kbd>K</kbd> Shield</span>
-        <span><kbd>Q</kbd> Summon</span>
-        <span><kbd>R</kbd> Terraform</span>
+        <span id="summon-control-hint"><kbd>Q</kbd> Summon</span>
+        <span id="terra-control-hint"><kbd>R</kbd> Terraform</span>
+        <span><kbd>Mouse</kbd>/<kbd>Arrows</kbd> Look</span>
+        <span><kbd>C</kbd> 1P/3P View</span>
+        <span><kbd>V</kbd> 3D/2D</span>
         <span><kbd>H</kbd> Heal</span>
         <span><kbd>F</kbd> Talk/Use</span>
-        <span><kbd>E</kbd> Inventory &amp; Menu</span>
+        <span><kbd>E</kbd> Menu</span>
       </div>
     </div>
 
@@ -92,8 +106,8 @@
           <div class="menu-brand">
             <div class="triforce-mini" aria-hidden="true">▲<br/>▲ ▲</div>
             <div>
-              <h2 class="menu-title">TRAILS OF GODS</h2>
-              <p class="menu-subtitle">Adventurer's Satchel &amp; System</p>
+              <h2 class="menu-title">TRAILS OF GODS <span id="menu-version" class="version-pill">v0.9.1-pre</span></h2>
+              <p class="menu-subtitle">Adventurer's Satchel, Dungeons &amp; Online Co-op</p>
             </div>
           </div>
           <div class="menu-resources" id="menu-resources"></div>
@@ -103,8 +117,10 @@
         <nav class="menu-tabs" role="tablist">
           <button class="tab-btn active" data-tab="inventory" type="button">Inventory &amp; Sages</button>
           <button class="tab-btn" data-tab="powers" type="button">Summon &amp; Terraform</button>
-          <button class="tab-btn" data-tab="map" type="button">Cavern Map &amp; Quests</button>
-          <button class="tab-btn" data-tab="system" type="button">System &amp; Controls</button>
+          <button class="tab-btn" data-tab="map" type="button">Map &amp; Quests</button>
+          <button class="tab-btn" data-tab="online" type="button">🌐 Online &amp; Friends</button>
+          <button class="tab-btn" data-tab="saves" type="button">Saves &amp; Cloud</button>
+          <button class="tab-btn" data-tab="system" type="button">System &amp; Settings</button>
         </nav>
 
         <section class="menu-content">
@@ -112,10 +128,13 @@
           <div class="tab-pane active" id="tab-inventory">
             <div class="split-layout">
               <div class="pane-col">
-                <h3 class="section-heading">Weapons &amp; Relics</h3>
+                <h3 class="section-heading">Weapons, Relics &amp; Meals</h3>
                 <div class="item-grid" id="gear-grid"></div>
 
-                <h3 class="section-heading">Items &amp; Supplies (Click to Use)</h3>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <h3 class="section-heading" style="flex:1;margin-right:8px;">Meals, Ingredients &amp; Supplies</h3>
+                  <button id="btn-open-cook-menu" class="zelda-btn small primary" type="button">🍲 Open Cooking Pot</button>
+                </div>
                 <div class="item-grid" id="consumable-grid"></div>
               </div>
               <div class="pane-col">
@@ -169,19 +188,125 @@
             </div>
           </div>
 
-          <!-- Tab 4: System & Controls -->
+          <!-- Tab 4: Online Co-op Hosting, Browser & Friends -->
+          <div class="tab-pane" id="tab-online">
+            <div class="split-layout">
+              <div class="pane-col">
+                <h3 class="section-heading">Online Co-op Session &amp; Host Server</h3>
+                <div id="mp-session-banner" class="detail-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div>
+                      <strong id="mp-status-title" style="color:#4ff2c4;">Offline Solo</strong>
+                      <div id="mp-status-meta" class="muted">Host a server or join a friend's room code to beat Hyrule &amp; Ganondorf together!</div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                      <button id="btn-mp-copy-link" class="zelda-btn small hidden" type="button">📋 Copy Invite</button>
+                      <button id="btn-mp-leave" class="zelda-btn small danger hidden" type="button">Leave</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="mp-host-panel" class="coop-card">
+                  <div class="form-field">
+                    <label for="mp-room-name">Host Server Name</label>
+                    <input id="mp-room-name" type="text" placeholder="Hyrule Heroes Expedition" maxlength="36" />
+                  </div>
+                  <div class="coop-row" style="margin-bottom:10px;">
+                    <label style="font-size:12px;color:#b7c8d6;">Max Players:
+                      <select id="mp-max-players" style="background:#0a111a;color:#eef3f8;border:1px solid rgba(255,255,255,0.2);border-radius:5px;padding:3px 6px;">
+                        <option value="2">2 Players</option>
+                        <option value="4" selected>4 Players</option>
+                        <option value="6">6 Players</option>
+                        <option value="8">8 Players</option>
+                      </select>
+                    </label>
+                    <label class="checkbox-row" style="margin:0;">
+                      <input id="mp-public-chk" type="checkbox" checked />
+                      <span>Public Server</span>
+                    </label>
+                  </div>
+                  <button id="btn-mp-host" class="zelda-btn primary" type="button" style="width:100%;">🌐 Host Co-op Server</button>
+                </div>
+
+                <h3 class="section-heading">Join Room Code &amp; Server Browser</h3>
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <input id="mp-join-code" type="text" placeholder="Room Code (e.g. HYR84K)" maxlength="10" style="flex:1;padding:8px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.18);background:#080d14;color:#fff;text-transform:uppercase;" />
+                  <button id="btn-mp-join" class="zelda-btn small primary" type="button">Join Code</button>
+                  <button id="btn-mp-refresh-rooms" class="zelda-btn small" type="button">↻</button>
+                </div>
+                <div id="mp-rooms-list" class="save-slots-list"></div>
+              </div>
+
+              <div class="pane-col">
+                <h3 class="section-heading">Friends &amp; Friend Requests</h3>
+                <div style="display:flex;gap:6px;margin-bottom:10px;">
+                  <input id="friend-search-input" type="text" placeholder="Add @username or Hero ID" style="flex:1;padding:8px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.18);background:#080d14;color:#fff;" />
+                  <button id="btn-friend-add" class="zelda-btn small primary" type="button">Add Friend</button>
+                  <button id="btn-friends-refresh" class="zelda-btn small" type="button">↻</button>
+                </div>
+                <div id="mp-friend-requests"></div>
+                <div id="mp-friends-list"></div>
+
+                <h3 class="section-heading">Co-op Party Chat &amp; Peers</h3>
+                <div id="mp-chat-feed" class="chat-feed">Host or join a co-op room to chat &amp; fight alongside real players.</div>
+                <div style="display:flex;gap:6px;">
+                  <input id="mp-chat-input" type="text" placeholder="Say hello to your party..." maxlength="120" style="flex:1;padding:7px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.18);background:#080d14;color:#fff;" />
+                  <button id="btn-mp-chat-send" class="zelda-btn small" type="button">Send</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 5: Saves, Accounts & Cloud Sync -->
+          <div class="tab-pane" id="tab-saves">
+            <div class="split-layout">
+              <div class="pane-col">
+                <h3 class="section-heading">Hero Account &amp; Cloud Sync</h3>
+                <div class="detail-card account-card">
+                  <div class="account-card-row">
+                    <div>
+                      <div id="saves-account-name" class="account-name">Local Hero</div>
+                      <div id="saves-account-meta" class="muted">Device Storage Only</div>
+                    </div>
+                    <span id="saves-sync-badge" class="sync-badge">📱 Device</span>
+                  </div>
+                  <div class="account-actions-row">
+                    <button id="btn-open-account-modal" class="zelda-btn small primary" type="button">Account / Link Google</button>
+                    <button id="btn-sync-push" class="zelda-btn small" type="button">⬆️ Push Cloud</button>
+                    <button id="btn-sync-pull" class="zelda-btn small" type="button">⬇️ Pull Cloud</button>
+                  </div>
+                </div>
+
+                <h3 class="section-heading">Journey &amp; App Controls</h3>
+                <div class="system-actions">
+                  <button id="btn-saves-new-game" class="zelda-btn primary" type="button">New Game</button>
+                  <button id="btn-saves-continue" class="zelda-btn" type="button">Continue Game</button>
+                  <button id="btn-menu-install-pwa" class="zelda-btn" type="button">📲 Install PWA App</button>
+                  <button id="btn-saves-to-title" class="zelda-btn" type="button">Return to Title</button>
+                </div>
+                <p id="pwa-status-text" class="muted">PWA Offline Cache Ready · Works online &amp; offline.</p>
+              </div>
+
+              <div class="pane-col">
+                <h3 class="section-heading">Adventure Save Slots (Save · Load · Sync)</h3>
+                <div class="save-slots-list" id="save-slots-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 5: System & Toggle Settings -->
           <div class="tab-pane" id="tab-system">
             <div class="split-layout">
               <div class="pane-col">
-                <h3 class="section-heading">Game Management</h3>
+                <h3 class="section-heading">Game &amp; Menu Shortcuts</h3>
                 <div class="system-actions">
-                  <button id="btn-save-game" class="zelda-btn primary" type="button">Save Progress</button>
-                  <button id="btn-load-game" class="zelda-btn" type="button">Load Last Save</button>
-                  <button id="btn-restart-game" class="zelda-btn danger" type="button">Restart Awakening</button>
+                  <button id="btn-save-game" class="zelda-btn primary" type="button">Save Progress (Slot 1)</button>
+                  <button id="btn-load-game" class="zelda-btn" type="button">Load Game</button>
+                  <button id="btn-restart-game" class="zelda-btn danger" type="button">New Game (Reset)</button>
                   <button id="btn-return-title" class="zelda-btn" type="button">Return to Title Screen</button>
                 </div>
 
-                <h3 class="section-heading">Audio &amp; Display</h3>
+                <h3 class="section-heading">Toggle Settings &amp; Engine</h3>
                 <div class="setting-row">
                   <label for="volume-slider">Master Volume</label>
                   <input id="volume-slider" type="range" min="0" max="100" value="65" />
@@ -192,8 +317,36 @@
                   <input id="mute-toggle" type="checkbox" />
                 </div>
                 <div class="setting-row">
+                  <label for="mode-3d-toggle">3D WebGL Engine Graphics ([V])</label>
+                  <input id="mode-3d-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
+                  <label for="fp-view-toggle">First-Person Camera View ([C])</label>
+                  <input id="fp-view-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
                   <label for="grid-toggle">Show Terraform Target Ring</label>
                   <input id="grid-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
+                  <label for="autosync-toggle">Auto-Save &amp; Cloud Auto-Sync</label>
+                  <input id="autosync-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
+                  <label for="highdetail-toggle">Lush Grass &amp; Ultra 3D Foliage</label>
+                  <input id="highdetail-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
+                  <label for="minimap-toggle">Show Purah Pad Minimap HUD</label>
+                  <input id="minimap-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
+                  <label for="compass-toggle">Show Top Compass &amp; Tracker Bar</label>
+                  <input id="compass-toggle" type="checkbox" checked />
+                </div>
+                <div class="setting-row">
+                  <label for="dmg-toggle">Show Floating Combat Numbers</label>
+                  <input id="dmg-toggle" type="checkbox" checked />
                 </div>
               </div>
 
@@ -230,9 +383,8 @@
             <circle cx="60" cy="60" r="9" fill="rgba(79, 242, 196, 0.35)" stroke="#4ff2c4" stroke-width="2" />
           </svg>
         </div>
-        <div class="credits-studio">BUILT BY CRAZY-LINK PRODUCTIONS</div>
+        <div class="credits-studio">BUILT BY CRAZY-LINK PRODUCTIONS · <span id="credits-version" class="version-pill">v0.9.1-pre</span></div>
         <h2 class="credits-title">THE LEGEND OF ZELDA: TRAILS OF GODS</h2>
-        <div class="credits-dedication">This game is dedicated to <strong>Orion Mount</strong></div>
 
         <div class="credits-block">
           <div class="credits-heading">TRIBUTE &amp; CREDITS TO THE ORIGINAL BUILDERS</div>
@@ -253,6 +405,13 @@
     <!-- Title Screen -->
     <div id="title-screen" class="hidden">
       <div class="title-bg-glow"></div>
+      <div id="title-account-bar" class="title-account-bar zelda-panel">
+        <span id="title-version" class="version-pill">v0.9.1-pre</span>
+        <span id="title-account-pill" class="sync-badge">📱 Local Hero (Device)</span>
+        <button id="btn-title-account" class="zelda-btn small primary" type="button">Customize &amp; Cloud</button>
+        <button id="btn-install-pwa" class="zelda-btn small hidden" type="button">📲 Install App</button>
+      </div>
+
       <div class="title-content">
         <div class="crest-emblem" aria-hidden="true">
           <svg viewBox="0 0 120 110" width="96" height="88">
@@ -264,11 +423,14 @@
         </div>
         <div class="title-kicker">THE LEGEND OF ZELDA</div>
         <h1 class="game-title">TRAILS OF GODS</h1>
-        <p class="title-tagline">Awaken beneath Hyrule alongside Zelda and the Sages. Master the Sword, Summon Spirits, and Reshape the Earth against the returning Dark.</p>
+        <p class="title-tagline">Walk the Trails of Gods beneath Hyrule, across the Sky Islands, and into The Depths to end Ganondorf forever.</p>
 
         <div class="title-actions">
-          <button id="btn-new-game" class="zelda-btn primary large" type="button">Begin Awakening</button>
-          <button id="btn-continue-game" class="zelda-btn large hidden" type="button">Continue Journey</button>
+          <button id="btn-new-game" class="zelda-btn primary large" type="button">New Game</button>
+          <button id="btn-continue-game" class="zelda-btn large hidden" type="button">Continue Game</button>
+          <button id="btn-title-online" class="zelda-btn large" type="button">🌐 Online &amp; Host Co-op</button>
+          <button id="btn-title-load" class="zelda-btn large" type="button">Load Game / Saves</button>
+          <button id="btn-title-settings" class="zelda-btn large" type="button">Settings</button>
           <button id="btn-view-credits" class="zelda-btn large" type="button">Credits</button>
         </div>
 
@@ -281,7 +443,110 @@
           <span><kbd>R</kbd> Terraform</span>
           <span><kbd>E</kbd> Inventory &amp; Menu</span>
         </div>
-        <p class="title-footer-credit">Built by Crazy-Link Productions · Dedicated to Orion Mount · Tribute to Original Zelda Creators &amp; Nintendo Team</p>
+        <p class="title-footer-credit">Built by Crazy-Link Productions · Tribute to Original Zelda Creators &amp; Nintendo Team</p>
+      </div>
+    </div>
+
+    <!-- Account Linking & Cloud Configuration Modal -->
+    <div id="account-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Account and Cloud Linking">
+      <div class="menu-backdrop"></div>
+      <div class="account-window zelda-panel">
+        <header class="account-modal-head">
+          <div>
+            <h2 class="menu-title">ACCOUNTS &amp; CLOUD SYNC</h2>
+            <p class="menu-subtitle">Link your Hero Profile to Google, Device + Cloud Sync, or Device Only</p>
+          </div>
+          <button id="btn-close-account-modal" class="zelda-btn small" type="button">Close</button>
+        </header>
+
+        <div class="provider-tabs" role="tablist">
+          <button class="provider-btn active" data-provider="device" type="button">📱 Device Only</button>
+          <button class="provider-btn" data-provider="cloud" type="button">☁️ Device + Cloud</button>
+          <button class="provider-btn" data-provider="google" type="button">🔵 Google Account</button>
+        </div>
+
+        <div class="account-form-body">
+          <p id="provider-explain" class="muted" style="margin:0 0 10px;">
+            Device Only: saves strictly inside this browser/PWA on your device with no cloud uploads.
+          </p>
+
+          <div class="form-field">
+            <label for="account-name-input">Hero Display Name</label>
+            <input id="account-name-input" type="text" placeholder="e.g., Link" maxlength="32" />
+          </div>
+          <div class="form-field">
+            <label for="account-username-input">Unique @Username (for Friend Requests &amp; Co-op)</label>
+            <input id="account-username-input" type="text" placeholder="e.g., hero_of_time" maxlength="20" />
+          </div>
+          <div class="form-field">
+            <label for="account-title-input">Hero Title / Bio Badge</label>
+            <input id="account-title-input" type="text" placeholder="Champion of Hyrule" maxlength="40" />
+          </div>
+          <div class="form-field">
+            <label>Profile Crest Icon &amp; Hero Tunic Color</label>
+            <div id="avatar-picker" class="swatch-row" style="margin-bottom:6px;"></div>
+            <div id="tunic-picker" class="swatch-row"></div>
+          </div>
+
+          <div id="account-email-row" class="form-field hidden">
+            <label id="account-email-label" for="account-email-input">Cloud Account ID / Email</label>
+            <input id="account-email-input" type="email" placeholder="hero@gmail.com" />
+          </div>
+
+          <div id="google-oauth-box" class="google-oauth-box hidden">
+            <div id="google-gsi-btn"></div>
+            <p class="muted" style="margin:6px 0 0;">If you add a Google OAuth Client ID below, a verified Google Sign-In button renders above; otherwise linking uses your Google email directly with the Cloud Save server.</p>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="account-migrate-chk" type="checkbox" checked />
+            <span>Carry over current device save slots into this profile</span>
+          </label>
+
+          <details class="cloud-advanced">
+            <summary>Cloud Server &amp; Google Client ID Settings</summary>
+            <div class="form-field" style="margin-top:8px;">
+              <label for="cloud-api-url-input">Cloud Save Server URL (blank = same-origin /api)</label>
+              <input id="cloud-api-url-input" type="text" placeholder="http://localhost:8080" />
+            </div>
+            <div class="form-field">
+              <label for="google-client-id-input">Optional Google OAuth Client ID (for Sign-In with Google)</label>
+              <input id="google-client-id-input" type="text" placeholder="123456-abc.apps.googleusercontent.com" />
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button id="btn-test-cloud" class="zelda-btn small" type="button">Test Cloud Connection</button>
+              <span id="cloud-health-label" class="muted">Checking...</span>
+            </div>
+          </details>
+
+          <div class="account-modal-footer">
+            <button id="btn-link-account-submit" class="zelda-btn primary" type="button">Activate Profile &amp; Sync</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hyrule Cauldron Cooking Modal -->
+    <div id="cooking-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Hyrule Cooking Cauldron">
+      <div class="menu-backdrop"></div>
+      <div class="account-window zelda-panel">
+        <header class="account-modal-head">
+          <div>
+            <h2 class="menu-title">🍲 HYRULE COOKING CAULDRON</h2>
+            <p class="menu-subtitle">Combine up to 5 ingredients to prepare Tears of the Kingdom dishes</p>
+          </div>
+          <button id="btn-close-cooking" class="zelda-btn small" type="button">Close</button>
+        </header>
+        <div id="cook-slots" class="cook-slots-bar"></div>
+        <div id="cook-preview" class="detail-card" style="text-align:center;">
+          Pick ingredients below to simmer a restorative meal!
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;">
+          <button id="btn-cook-now" class="zelda-btn primary" type="button">🔥 Cook Meal!</button>
+          <button id="btn-cook-clear" class="zelda-btn small" type="button">Clear Pot</button>
+        </div>
+        <h3 class="section-heading">Your Ingredients &amp; Monster Parts</h3>
+        <div id="cook-ingredients-grid" class="item-grid"></div>
       </div>
     </div>
 
@@ -297,6 +562,11 @@
   <script defer src="src/abilities.js"></script>
   <script defer src="src/entities.js"></script>
   <script defer src="src/renderer.js"></script>
+  <script defer src="src/gl3d.js"></script>
+  <script defer src="src/rigs3d.js"></script>
+  <script defer src="src/renderer3d.js"></script>
+  <script defer src="src/cloud.js"></script>
+  <script defer src="src/multiplayer.js"></script>
   <script defer src="src/ui.js"></script>
   <script defer src="src/game.js"></script>
 </body>

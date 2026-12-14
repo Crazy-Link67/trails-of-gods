@@ -8,21 +8,24 @@
     constructor() {
       this.canvas = document.getElementById("game-canvas");
       this.ctx = this.canvas.getContext("2d");
+      this.renderer3d = window.ZeldaRenderer3D ? new window.ZeldaRenderer3D() : null;
+      this.use3D = Boolean(this.renderer3d && this.renderer3d.ready);
+      this.orbitDrag = { active: false, lastX: 0, lastY: 0 };
 
       this.map = new CavernMap();
       this.abilities = new window.ZeldaAbilities(this);
-      this.ui = new window.ZeldaUI(this);
 
       this.started = false;
       this.paused = false;
       this.time = 0;
+      this.lastDt = 0.016;
       this.showTerraGrid = true;
 
       this.keys = {};
       this.mouse = { screenX: 0, screenY: 0, worldX: 0, worldY: 0, hasMoved: false };
       this.attackHeld = false;
 
-      this.camera = { x: 21.5 * TILE_SIZE, y: 8.5 * TILE_SIZE, shake: 0 };
+      this.camera = { x: 21.5 * TILE_SIZE, y: 8.5 * TILE_SIZE, yaw: 0, pitch: -0.05, dist: 12.6, mode: "first", shake: 0 };
 
       this.link = Entities.createLink();
       this.sages = Entities.createSages();
@@ -46,11 +49,16 @@
       }));
 
       this.rupees = 20;
-      this.inventory = { hearty_apple: 2 };
+      this.inventory = { hearty_apple: 2, hylian_shroom: 1, courser_honey: 1 };
       this.activeVows = new Set(["zelda", "tulin", "sidon", "yunobo", "riju", "mineru"]);
       this.unlockedNewSages = new Set();
       this.unlockedTowers = new Set(["lookout"]);
       this.completedQuests = new Set();
+      this.collectedTraces = new Set();
+      this.completedShrines = new Set();
+      this.completedDungeons = new Set();
+      this.customPin = null;
+      this.hyruleReturnSnapshot = null;
 
       this.flags = {
         awakeningDone: false,
@@ -60,7 +68,10 @@
         eastChestOpened: false,
         skyAwakened: false,
         zeldaLost: false,
-        hyruleEntered: false
+        hyruleEntered: false,
+        finaleStarted: false,
+        gameCompleted: false,
+        dinPowerBoost: false
       };
 
       this.tutorial = {
@@ -84,12 +95,24 @@
       this.nearbyPrompt = null;
       this.nearbyInteract = null;
 
+      this.ui = new window.ZeldaUI(this);
       this.resizeCanvas();
+      this.applyCloudSettings();
       this.bindInput();
       this.ui.renderHotbar();
 
       this.lastTimestamp = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+
+      if (window.ZeldaCloud && window.ZeldaCloud.isCloudLinked()) {
+        window.ZeldaCloud.pullAllFromCloud().then(() => this.ui.refreshContinueButton());
+      }
+      if (window.ZeldaMultiplayer && window.ZeldaMultiplayer.pendingInviteCode) {
+        if (this.ui && this.ui.els.mpJoinCode) {
+          this.ui.els.mpJoinCode.value = window.ZeldaMultiplayer.pendingInviteCode;
+        }
+        setTimeout(() => this.showToast(`Co-op Invite Ready: Room ${window.ZeldaMultiplayer.pendingInviteCode} — Open Online & Host to Join!`), 800);
+      }
 
       setTimeout(() => {
         if (!this.started && this.ui.els.creditsScreen && !this.ui.els.creditsScreen.classList.contains("hidden")) {
@@ -109,12 +132,85 @@
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.viewW = w;
       this.viewH = h;
+      if (this.renderer3d) {
+        this.renderer3d.resize(w, h, dpr);
+      }
+      if (this.renderer3d && this.renderer3d.canvas) {
+        this.renderer3d.canvas.style.display = this.use3D ? "block" : "none";
+      }
+    }
+
+    applyCloudSettings() {
+      const c = window.ZeldaCloud;
+      if (!c) return;
+      const st = c.settings;
+      if (typeof st.volume === "number") window.ZeldaAudio.setVolume(st.volume / 100);
+      if (typeof st.muted === "boolean") window.ZeldaAudio.setMuted(st.muted);
+      if (typeof st.showTerraGrid === "boolean") this.showTerraGrid = st.showTerraGrid;
+      if (typeof st.firstPerson === "boolean") {
+        this.camera.mode = st.firstPerson ? "first" : "third";
+        this.camera.pitch = st.firstPerson ? -0.05 : 0.68;
+      }
+      if (typeof st.use3D === "boolean") this.set3DMode(st.use3D, true);
+      if (this.ui && this.ui.syncSettingsUI) this.ui.syncSettingsUI();
+    }
+
+    openPreGameMenu(tabId = "saves") {
+      this.releasePointerLock();
+      this.ui.showTitle(false);
+      this.ui.els.hudOverlay.classList.add("hidden");
+      this.paused = true;
+      this.ui.setPauseVisible(true);
+      this.ui.switchTab(tabId);
+    }
+
+    set3DMode(enabled, silent = false) {
+      if (enabled && (!this.renderer3d || !this.renderer3d.ready)) {
+        if (!silent) this.showToast("WebGL 3D is unavailable in this browser context.");
+        this.use3D = false;
+      } else {
+        this.use3D = Boolean(enabled);
+      }
+      if (this.renderer3d && this.renderer3d.canvas) {
+        this.renderer3d.canvas.style.display = this.use3D ? "block" : "none";
+      }
+      if (this.ui && this.ui.els.mode3dToggle) {
+        this.ui.els.mode3dToggle.checked = this.use3D;
+      }
+      if (window.ZeldaCloud && !silent) window.ZeldaCloud.saveSettings({ use3D: this.use3D });
+      if (!silent) this.showToast(this.use3D ? "3D WebGL Engine Active!" : "2D Classic Mode Active");
+    }
+
+    resetCamera3D(forceMode = null) {
+      if (forceMode === "first" || forceMode === "third") {
+        this.camera.mode = forceMode;
+      } else {
+        this.camera.mode = this.camera.mode === "first" ? "third" : "first";
+      }
+      if (this.camera.mode === "third") {
+        this.camera.pitch = 0.68;
+        this.camera.dist = this.map.region === "cavern" || this.map.region === "depth_finale" ? 11.8 : 13.4;
+        if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+        if (!forceMode) this.showToast("Third-Person 3D Camera");
+      } else {
+        this.camera.pitch = -0.05;
+        if (!forceMode) this.showToast("First-Person 3D View — Click screen for 360° Mouse Look!");
+      }
+      if (window.ZeldaCloud) window.ZeldaCloud.saveSettings({ firstPerson: this.camera.mode === "first" });
+      if (this.ui && this.ui.syncSettingsUI) this.ui.syncSettingsUI();
     }
 
     bindInput() {
       window.addEventListener("resize", () => this.resizeCanvas());
 
       window.addEventListener("keydown", (e) => {
+        if (this.ui && this.ui.isModalOpen()) {
+          if (e.code === "Escape") {
+            this.ui.closeAccountModal();
+            this.ui.closeCookingModal();
+          }
+          return;
+        }
         if (!this.started) {
           if (
             this.ui.els.creditsScreen &&
@@ -184,12 +280,28 @@
 
         // Z / X Cycle Terraform Mode
         if ((e.code === "KeyZ" || e.code === "KeyX") && !e.repeat) {
-          this.cycleTerraMode(e.code === "KeyX" ? 1 : -1);
+          if (this.hasSwordPowers()) {
+            this.cycleTerraMode(e.code === "KeyX" ? 1 : -1);
+          }
         }
 
         // H = Quick Heal (Hearty Apple or Fairy Tonic)
         if (e.code === "KeyH" && !e.repeat) {
           this.quickHeal();
+        }
+
+        // F5 = Quick Save Adventure
+        if (e.code === "F5" && !e.repeat) {
+          e.preventDefault();
+          this.saveGame();
+        }
+
+        // V = Toggle 3D WebGL / 2D Classic Mode; C = Reset 3D Camera
+        if (e.code === "KeyV" && !e.repeat) {
+          this.set3DMode(!this.use3D);
+        }
+        if (e.code === "KeyC" && !e.repeat) {
+          this.resetCamera3D();
         }
 
         // F = Talk / Open Chest / Read Mural / Pray at Shrine; Space = Fly/Glide (once Wings unlocked) or Interact
@@ -241,13 +353,42 @@
         this.mouse.screenX = e.clientX - rect.left;
         this.mouse.screenY = e.clientY - rect.top;
         this.mouse.hasMoved = true;
+        if (this.use3D && document.pointerLockElement === this.canvas && !this.paused && !this.dialogueActive) {
+          this.camera.yaw += e.movementX * 0.0024;
+          const minP = this.camera.mode === "first" ? -1.15 : 0.25;
+          const maxP = this.camera.mode === "first" ? 1.15 : 1.18;
+          const dirSign = this.camera.mode === "first" ? -1 : 1;
+          this.camera.pitch = Math.max(minP, Math.min(maxP, (this.camera.pitch ?? -0.05) + e.movementY * 0.0022 * dirSign));
+        } else if (this.orbitDrag.active && this.use3D) {
+          const dx = e.clientX - this.orbitDrag.lastX;
+          const dy = e.clientY - this.orbitDrag.lastY;
+          this.orbitDrag.lastX = e.clientX;
+          this.orbitDrag.lastY = e.clientY;
+          this.camera.yaw += dx * 0.008;
+          const minP = this.camera.mode === "first" ? -1.15 : 0.25;
+          const maxP = this.camera.mode === "first" ? 1.15 : 1.18;
+          const dirSign = this.camera.mode === "first" ? -1 : 1;
+          this.camera.pitch = Math.max(minP, Math.min(maxP, this.camera.pitch + dy * 0.006 * dirSign));
+        }
         this.updateMouseWorld();
       });
 
       this.canvas.addEventListener("mousedown", (e) => {
-        if (!this.started || this.paused) return;
+        if (!this.started || this.paused || (this.ui && this.ui.isModalOpen())) return;
         if (this.dialogueActive) {
           if (e.button === 0) this.advanceDialogue();
+          return;
+        }
+        if (this.use3D && this.camera.mode === "first" && document.pointerLockElement !== this.canvas && e.button === 0) {
+          if (this.canvas.requestPointerLock) {
+            try { this.canvas.requestPointerLock(); } catch (_) {}
+          }
+        }
+        if (e.button === 1 || (e.button === 0 && e.altKey)) {
+          e.preventDefault();
+          this.orbitDrag.active = true;
+          this.orbitDrag.lastX = e.clientX;
+          this.orbitDrag.lastY = e.clientY;
           return;
         }
         window.ZeldaAudio.ensureContext();
@@ -262,6 +403,9 @@
       });
 
       window.addEventListener("mouseup", (e) => {
+        if (this.orbitDrag.active && (e.button === 1 || e.button === 0)) {
+          this.orbitDrag.active = false;
+        }
         if (e.button === 0 && this.attackHeld) {
           this.attackHeld = false;
           if (this.started && !this.paused && !this.dialogueActive && this.link.spinCharge >= 0.55) {
@@ -273,15 +417,32 @@
         }
       });
 
+      this.canvas.addEventListener(
+        "wheel",
+        (e) => {
+          if (!this.started || !this.use3D) return;
+          e.preventDefault();
+          const cur = this.camera.dist ?? 12.6;
+          this.camera.dist = Math.max(6.5, Math.min(24.0, cur + e.deltaY * 0.009));
+        },
+        { passive: false }
+      );
+
       this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     }
 
+    hasSwordPowers() {
+      return Boolean(this.link && !this.link.swordBroken);
+    }
+
     selectSummon(id) {
+      if (!this.hasSwordPowers()) return;
       this.abilities.selectedSummon = id;
       this.ui.renderHotbar();
     }
 
     cycleTerraMode(dir = 1) {
+      if (!this.hasSwordPowers()) return;
       const modes = window.ZeldaData.TERRA_MODES;
       const idx = modes.findIndex((m) => m.id === this.abilities.selectedTerra);
       const next = (idx + dir + modes.length) % modes.length;
@@ -291,6 +452,21 @@
     }
 
     updateMouseWorld() {
+      if (this.use3D && this.renderer3d && this.renderer3d.ready && this.viewW && this.viewH) {
+        const hit = this.renderer3d.screenToWorldFloor(
+          this.mouse.screenX,
+          this.mouse.screenY,
+          this.viewW,
+          this.viewH,
+          this.link,
+          this.camera
+        );
+        if (hit) {
+          this.mouse.worldX = hit.x;
+          this.mouse.worldY = hit.y;
+          return;
+        }
+      }
       this.mouse.worldX = this.camera.x - this.viewW / 2 + this.mouse.screenX;
       this.mouse.worldY = this.camera.y - this.viewH / 2 + this.mouse.screenY;
     }
@@ -316,11 +492,16 @@
       this.floatingTexts = [];
       this.hitstopTimer = 0;
       this.rupees = 20;
-      this.inventory = { hearty_apple: 2 };
+      this.inventory = { hearty_apple: 2, hylian_shroom: 1, courser_honey: 1 };
       this.activeVows = new Set(["zelda", "tulin", "sidon", "yunobo", "riju", "mineru"]);
       this.unlockedNewSages = new Set();
       this.unlockedTowers = new Set(["lookout"]);
       this.completedQuests = new Set();
+      this.collectedTraces = new Set();
+      this.completedShrines = new Set();
+      this.completedDungeons = new Set();
+      this.customPin = null;
+      this.hyruleReturnSnapshot = null;
       this.flags = {
         awakeningDone: false,
         crossedRiver: false,
@@ -329,7 +510,10 @@
         eastChestOpened: false,
         skyAwakened: false,
         zeldaLost: false,
-        hyruleEntered: false
+        hyruleEntered: false,
+        finaleStarted: false,
+        gameCompleted: false,
+        dinPowerBoost: false
       };
       this.tutorial = {
         active: false,
@@ -349,6 +533,7 @@
       this.ui.setPauseVisible(false);
       this.ui.renderHotbar();
       this.ui.renderTutorial();
+      window.ZeldaAudio.setRegionMood("cavern");
 
       this.startDialogue(window.ZeldaData.CUTSCENES.opening_battle, true, () => {
         if (!this.flags.ganondorfAwakened) {
@@ -388,7 +573,14 @@
       this.showToast("Tutorial skipped — Ganondorf enters full duel speed!");
     }
 
+    releasePointerLock() {
+      if (document.pointerLockElement && document.exitPointerLock) {
+        try { document.exitPointerLock(); } catch (_) {}
+      }
+    }
+
     returnToTitle() {
+      this.releasePointerLock();
       this.started = false;
       this.paused = false;
       this.dialogueActive = false;
@@ -400,11 +592,18 @@
     }
 
     togglePause(force) {
+      if (!this.started) {
+        this.paused = false;
+        this.ui.setPauseVisible(false);
+        this.ui.showTitle(true);
+        return;
+      }
       this.paused = typeof force === "boolean" ? force : !this.paused;
       this.keys = {};
       this.attackHeld = false;
       this.link.shielding = false;
       if (this.paused) {
+        this.releasePointerLock();
         this.markTutorial("menu");
       }
       this.ui.setPauseVisible(this.paused);
@@ -412,6 +611,7 @@
     }
 
     startDialogue(lines, isCutscene = false, onComplete = null) {
+      this.releasePointerLock();
       this.dialogueQueue = lines;
       this.dialogueIndex = 0;
       this.dialogueCharCount = 0;
@@ -447,6 +647,9 @@
 
       if (scene === "cavern_break") {
         this.link.swordBroken = true;
+        this.summons = [];
+        this.ui.renderHotbar();
+        this.ui.updateHUD();
         this.camera.shake = 0.7;
         window.ZeldaAudio.terraform("quake");
         this.spawnBurst(this.link.x, this.link.y, "#4ff2c4", 28);
@@ -504,11 +707,18 @@
 
       this.camera.x = this.link.x;
       this.camera.y = this.link.y;
+      this.ui.renderHotbar();
+      this.ui.updateHUD();
+      window.ZeldaAudio.setRegionMood("sky_islands");
       window.ZeldaAudio.chestFanfare();
+      if (window.ZeldaCloud && window.ZeldaCloud.settings.autoCloudSync) {
+        this.saveGame("autosave", true);
+      }
     }
 
     recalcBatteryMax() {
-      this.link.maxEnergy = this.activeVows.has("purah") ? 140 : 100;
+      const traceBonus = this.collectedTraces && this.collectedTraces.has("god_trace_nayru") ? 35 : 0;
+      this.link.maxEnergy = (this.activeVows.has("purah") ? 140 : 100) + traceBonus;
       this.link.energy = Math.min(this.link.energy, this.link.maxEnergy);
     }
 
@@ -529,8 +739,9 @@
       this.unlockedTowers.add("lookout");
       this.recalcBatteryMax();
 
-      this.link.x = 120.5 * TILE_SIZE;
-      this.link.y = 121.5 * TILE_SIZE;
+      const lookout = (window.ZeldaWorld && window.ZeldaWorld.LANDMARKS && window.ZeldaWorld.LANDMARKS.lookout) || { tx: 180, ty: 180 };
+      this.link.x = (lookout.tx + 0.5) * TILE_SIZE;
+      this.link.y = (lookout.ty + 1.5) * TILE_SIZE;
       this.link.lastSafeX = this.link.x;
       this.link.lastSafeY = this.link.y;
       this.link.flying = false;
@@ -539,9 +750,13 @@
       this.camera.x = this.link.x;
       this.camera.y = this.link.y;
 
+      window.ZeldaAudio.setRegionMood("hyrule");
       window.ZeldaAudio.chestFanfare();
       this.spawnShockwave(this.link.x, this.link.y, 120, "#4ff2c4", 4);
       this.showToast("Descended to Lookout Landing! Explore Hyrule & Reforge the Master Sword!");
+      if (window.ZeldaCloud && window.ZeldaCloud.settings.autoCloudSync) {
+        this.saveGame("autosave", true);
+      }
     }
 
     warpToSkyIslands() {
@@ -563,6 +778,7 @@
       this.camera.x = this.link.x;
       this.camera.y = this.link.y;
 
+      window.ZeldaAudio.setRegionMood("sky_islands");
       window.ZeldaAudio.summon();
       this.spawnShockwave(this.link.x, this.link.y, 96, "#4ff2c4", 3);
       this.showToast("Warped to Great Sky Islands!");
@@ -591,15 +807,49 @@
     }
 
     getHyruleSubregionName() {
+      if (this.map.region === "depth_finale") return "DEPTHS · DEMON KING SANCTUM";
       const tx = this.link.x / TILE_SIZE;
       const ty = this.link.y / TILE_SIZE;
-      if (tx < 85 && ty < 95) return "GREAT HYRULE FOREST";
-      if (tx > 155 && ty < 95) return "ELDIN VOLCANO · GORON";
-      if (tx >= 92 && tx <= 148 && ty < 80) return "HYRULE CASTLE CHASM";
-      if (tx < 85 && ty > 150) return "GERUDO DESERT";
-      if (tx > 165 && ty > 140) return "ZORA'S DOMAIN · LANAYRU";
-      if (tx >= 132 && tx <= 170 && ty >= 145) return "KAKARIKO · NECLUDA";
+      if ((tx < 56 && ty < 96) || (ty < 42 && tx < 145)) return "HEBRA SNOW PEAKS";
+      if (tx < 76 && ty >= 72 && ty <= 185) return "RITO VILLAGE · HEBRA";
+      if (tx < 144 && ty < 146) return "GREAT HYRULE FOREST";
+      if (tx > 218 && ty < 145) return "ELDIN VOLCANO · GORON";
+      if (tx >= 148 && tx <= 212 && ty < 105) return "HYRULE CASTLE CHASM";
+      if (tx < 144 && ty > 214) return "GERUDO DESERT";
+      if (Math.hypot(tx - 318, ty - 208) < 28) return "MOUNT LANAYRU SNOW RIDGE";
+      if (tx > 224 && ty > 282) return "HATENO VILLAGE · NECLUDA";
+      if (tx > 245 && ty >= 210) return "ZORA'S DOMAIN · LANAYRU";
+      if (tx >= 198 && tx <= 255 && ty >= 220) return "KAKARIKO · NECLUDA";
       return "HYRULE FIELD · LOOKOUT";
+    }
+
+    diveToDepthsFinale() {
+      this.map = new CavernMap("depth_finale");
+      this.enemies = window.ZeldaWorld ? window.ZeldaWorld.createDepthsEnemies(this.map) : [];
+      this.sages = Entities.createSages().filter((s) => s.id !== "zelda");
+      this.summons = [];
+      this.projectiles = [];
+      this.pickups = [];
+      this.ganondorf = Entities.createGanondorf();
+      this.ganondorf.visible = false;
+      this.ganondorf.active = false;
+      this.flags.finaleStarted = false;
+
+      this.link.x = 21.5 * TILE_SIZE;
+      this.link.y = 37.5 * TILE_SIZE;
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+      this.camera.yaw = 0;
+
+      this.ui.renderHotbar();
+      this.ui.updateHUD();
+      window.ZeldaAudio.setRegionMood("depth_finale");
+      window.ZeldaAudio.ganondorfAppear();
+      this.startDialogue(window.ZeldaData.CUTSCENES.depths_entry, false);
     }
 
     advanceDialogue() {
@@ -661,12 +911,30 @@
 
     onGanondorfDefeated() {
       this.ganondorf.active = false;
-      this.flags.ganondorfDefeated = true;
       this.projectiles = [];
       this.tutorial.active = false;
       this.ui.renderTutorial();
 
-      // Clear remaining arena gloom minions
+      if (this.ganondorf.isFinaleForm || this.map.region === "depth_finale") {
+        this.ganondorf.visible = false;
+        this.flags.gameCompleted = true;
+        if (window.ZeldaMultiplayer) {
+          window.ZeldaMultiplayer.queueEvent("victory_sync", { hero: true });
+        }
+        this.spawnBurst(this.ganondorf.x, this.ganondorf.y, "#f4d57a", 56);
+        this.spawnShockwave(this.ganondorf.x, this.ganondorf.y, 210, "#4ff2c4", 5);
+        window.ZeldaAudio.chestFanfare();
+        this.startDialogue(window.ZeldaData.CUTSCENES.victory_finale, true, () => {
+          this.cinematicScene = null;
+          this.cinematicTimer = 0;
+          this.diveToHyrule();
+          this.rupees += 500;
+          this.showToast("VICTORY! Princess Zelda Saved! Enjoy Free-Roam Hyrule (+500 Rupees)!");
+        });
+        return;
+      }
+
+      this.flags.ganondorfDefeated = true;
       for (const e of this.enemies) {
         if (e.y < 13 * TILE_SIZE && e.hp > 0) {
           e.hp = 0;
@@ -689,6 +957,7 @@
         this.link.swordBroken = true;
         this.flags.zeldaLost = true;
         this.ui.renderHotbar();
+        this.ui.updateHUD();
         this.showToast("Sky Islands Reached! Press [Space] to Fly with your Wings!");
       });
     }
@@ -717,11 +986,18 @@
         }
       }
 
-      link.hp = Math.max(0, link.hp - amount);
+      const mitigated = Math.max(1, amount - (link.armorLevel || 0));
+      let rem = mitigated;
+      if ((link.bonusHp || 0) > 0) {
+        const usedBonus = Math.min(link.bonusHp, rem);
+        link.bonusHp -= usedBonus;
+        rem -= usedBonus;
+      }
+      link.hp = Math.max(0, link.hp - rem);
       link.invulnTimer = 0.85;
-      this.camera.shake = Math.max(this.camera.shake, 0.35);
+      this.camera.shake = Math.max(this.camera.shake, 0.38);
       window.ZeldaAudio.hurtLink();
-      this.spawnBurst(link.x, link.y, "#ff3b5c", 10);
+      this.spawnBurst(link.x, link.y, "#ff3b5c", 12);
 
       if (knockback > 0) {
         const ang = Math.atan2(link.y - srcY, link.x - srcX);
@@ -739,40 +1015,114 @@
           this.showToast("Fairy Tonic automatically revived Link!");
           window.ZeldaAudio.chestFanfare();
         } else {
-          // Graceful Zelda revival so player never loses progress unfairly
-          link.hp = link.maxHp;
-          link.energy = link.maxEnergy;
-          if (this.flags.ganondorfAwakened && !this.flags.ganondorfDefeated) {
-            link.x = 21.5 * TILE_SIZE;
-            link.y = 11.2 * TILE_SIZE;
-            this.ganondorf.hp = this.ganondorf.maxHp;
-            this.ganondorf.x = 21.5 * TILE_SIZE;
-            this.ganondorf.y = 5.6 * TILE_SIZE;
-            this.ganondorf.state = "stalk";
-          } else if (this.map.region === "sky_islands") {
-            link.x = 21.5 * TILE_SIZE;
-            link.y = 19.2 * TILE_SIZE;
-            link.flying = false;
-            link.flyZ = 0;
-          } else {
-            link.x = 21.5 * TILE_SIZE;
-            link.y = 9.4 * TILE_SIZE;
-          }
-          this.showToast("Zelda's Light restored Link! Rise again, hero.");
-          window.ZeldaAudio.pickupHeart();
+          this.triggerGameOver();
         }
       }
     }
 
-    damageEnemy(e, amount, angle, knockback = 180, stun = 0) {
-      e.hp -= amount;
+    triggerGameOver() {
+      this.releasePointerLock();
+      window.ZeldaAudio.ganondorfAppear();
+      const hasSave =
+        (window.ZeldaCloud && window.ZeldaCloud.hasAnySave()) ||
+        (() => {
+          try {
+            return Boolean(localStorage.getItem(window.ZeldaData.SAVE_KEY));
+          } catch (_) {
+            return false;
+          }
+        })();
+      const choices = [
+        {
+          label: "Rise at Safe Sanctuary (Half Hearts)",
+          action: () => {
+            this.endDialogue();
+            this.link.hp = Math.max(4, Math.ceil(this.link.maxHp * 0.5 / 2) * 2);
+            this.link.energy = this.link.maxEnergy;
+            this.link.flying = false;
+            this.link.flyZ = 0;
+            this.projectiles = [];
+            if (this.map.region === "cavern") {
+              this.link.x = 21.5 * TILE_SIZE;
+              this.link.y = 11.2 * TILE_SIZE;
+              if (this.flags.ganondorfAwakened && !this.flags.ganondorfDefeated) {
+                this.ganondorf.hp = this.ganondorf.maxHp;
+                this.ganondorf.x = 21.5 * TILE_SIZE;
+                this.ganondorf.y = 5.6 * TILE_SIZE;
+                this.ganondorf.state = "stalk";
+              }
+            } else if (this.map.region === "depth_finale") {
+              this.link.x = 21.5 * TILE_SIZE;
+              this.link.y = 37.5 * TILE_SIZE;
+              this.flags.finaleStarted = false;
+              this.ganondorf.active = false;
+              this.ganondorf.visible = false;
+            } else if (this.map.region === "sky_islands") {
+              this.link.x = 21.5 * TILE_SIZE;
+              this.link.y = 19.2 * TILE_SIZE;
+            } else if (this.map.region === "shrine_trial") {
+              this.link.x = 13.5 * TILE_SIZE;
+              this.link.y = 22.8 * TILE_SIZE;
+            } else if (String(this.map.region).startsWith("dungeon_")) {
+              this.link.x = 21.5 * TILE_SIZE;
+              this.link.y = 37.5 * TILE_SIZE;
+            } else {
+              const lookout = (window.ZeldaWorld && window.ZeldaWorld.LANDMARKS && window.ZeldaWorld.LANDMARKS.lookout) || { tx: 180, ty: 180 };
+              this.link.x = (lookout.tx + 0.5) * TILE_SIZE;
+              this.link.y = (lookout.ty + 1.5) * TILE_SIZE;
+            }
+            this.link.lastSafeX = this.link.x;
+            this.link.lastSafeY = this.link.y;
+            this.showToast("Restored at Sanctuary with Half Hearts!");
+          }
+        }
+      ];
+      if (hasSave) {
+        choices.push({
+          label: "Load Last Saved Adventure",
+          action: () => {
+            this.endDialogue();
+            this.loadGameAsync(false);
+          }
+        });
+      }
+      this.startDialogue(
+        [
+          {
+            speakerId: "narrator",
+            name: "YOU FELL IN BATTLE",
+            role: "Game Over",
+            glyph: "💀",
+            color: "#ff3b5c",
+            text: "Gloom overwhelmed Link. Choose how to continue your trail (tip: buy Fairy Tonics from village shops for auto-revival!):",
+            choices
+          }
+        ],
+        false
+      );
+    }
+
+    damageEnemy(e, amount, angle, knockback = 180, stun = 0, ignoreArmor = false) {
+      let dmg = amount;
+      if (e.armored && !ignoreArmor && e.stunTimer <= 0) {
+        dmg = Math.max(0.8, amount * 0.55);
+      } else if (e.kind === "like_like" && !e.armored) {
+        dmg *= 1.65;
+      }
+      if ((e.kind === "lynel" || e.kind === "gloom_spawn") && this.collectedTraces && this.collectedTraces.size >= 4) {
+        dmg *= 1.25;
+      }
+      e.hp -= dmg;
       e.hitFlash = 0.14;
       e.vx = Math.cos(angle) * knockback;
       e.vy = Math.sin(angle) * knockback;
       if (stun > 0) e.stunTimer = Math.max(e.stunTimer, stun);
       this.spawnBurst(e.x, e.y, "#ff5c7c", 8);
-      this.spawnFloatingText(e.x, e.y - 18, `-${Math.round(amount * 10) / 10}`, "#ffd885");
+      this.spawnFloatingText(e.x, e.y - 18, `-${Math.round(dmg * 10) / 10}`, e.armored && !ignoreArmor && e.stunTimer <= 0 ? "#b8c8d8" : "#ffd885");
       window.ZeldaAudio.hitEnemy();
+      if (window.ZeldaMultiplayer) {
+        window.ZeldaMultiplayer.queueEvent("hit_enemy", { enemyId: e.id, dmg, region: this.map.region });
+      }
 
       if (e.hp <= 0) {
         const burstColor =
@@ -782,21 +1132,37 @@
             ? "#80f28b"
             : "#ff3b5c";
         this.spawnBurst(e.x, e.y, burstColor, e.kind === "shard_boss" ? 34 : 22);
-        if (e.kind === "shard_boss") {
+        if (e.kind === "shard_boss" || e.kind === "lynel") {
           this.spawnShockwave(e.x, e.y, 120, "#f4d57a", 4);
-          this.pickups.push({ kind: "rupee", x: e.x - 12, y: e.y, value: 30 });
-          this.pickups.push({ kind: "heart", x: e.x + 12, y: e.y });
-          this.showToast(`Defeated ${e.bossName || "Shard Guardian"}! Claim the Master Sword Shard nearby!`);
+          this.pickups.push({ kind: "rupee", x: e.x - 14, y: e.y, value: e.kind === "lynel" ? 50 : 30 });
+          this.pickups.push({ kind: "heart_container", x: e.x + 14, y: e.y });
+          this.inventory.golden_apple = (this.inventory.golden_apple || 0) + 1;
+          if (e.id && e.id.startsWith("boss_temple_")) {
+            this.completedDungeons.add(this.map.region);
+            this.showToast(`Temple Cleared! Defeated ${e.bossName}! +1 Golden Apple & Heart Container!`);
+          } else {
+            this.showToast(`Defeated ${e.bossName || "Guardian"}! Claim the Heart Container & Golden Apple!`);
+          }
+        } else if (e.kind === "gloom_spawn") {
+          this.spawnShockwave(e.x, e.y, 110, "#4ff2c4", 3);
+          this.pickups.push({ kind: "rupee", x: e.x - 10, y: e.y, value: 35 });
+          this.pickups.push({ kind: "heart", x: e.x + 10, y: e.y });
+          this.inventory.sunshroom = (this.inventory.sunshroom || 0) + 1;
+          this.showToast("Banished the Gloom Hands Spawn! +1 Sunshroom");
         } else if (e.kind === "captain_construct") {
           this.pickups.push({ kind: "rupee", x: e.x - 10, y: e.y, value: 20 });
           this.pickups.push({ kind: "heart", x: e.x + 10, y: e.y });
-          this.showToast("Defeated the Captain Construct!");
-        } else if (e.kind === "evermean") {
-          this.pickups.push({ kind: Math.random() < 0.45 ? "heart" : "rupee", x: e.x, y: e.y, value: 10 });
-        } else if (Math.random() < 0.5) {
-          this.pickups.push({ kind: "heart", x: e.x, y: e.y });
+          this.inventory.monster_horn = (this.inventory.monster_horn || 0) + 1;
+          this.showToast("Defeated the Captain Construct! +1 Horn");
         } else {
-          this.pickups.push({ kind: "rupee", x: e.x, y: e.y, value: 5 });
+          this.pickups.push({ kind: Math.random() < 0.45 ? "heart" : "rupee", x: e.x, y: e.y, value: 8 });
+          if (Math.random() < 0.55) {
+            const dropPool = ["monster_horn", "hylian_shroom", "mighty_banana", "endura_carrot", "rock_roast", "sunshroom"];
+            const dropId = dropPool[Math.floor(Math.random() * dropPool.length)];
+            this.inventory[dropId] = (this.inventory[dropId] || 0) + 1;
+            const dName = window.ZeldaData.ITEMS[dropId] ? window.ZeldaData.ITEMS[dropId].name : dropId;
+            this.spawnFloatingText(e.x, e.y - 30, `+1 ${dName}`, "#80f28b");
+          }
         }
         this.link.energy = Math.min(this.link.maxEnergy, this.link.energy + 18);
       }
@@ -805,7 +1171,10 @@
     damageGanondorf(amount, angle, knockback = 120, isReflectedOrb = false) {
       const g = this.ganondorf;
       if (!g || !g.active || g.hp <= 0) return;
-      g.hp = Math.max(0, g.hp - amount);
+      const traceCount = this.collectedTraces ? this.collectedTraces.size : 0;
+      const finalMult = g.isFinaleForm ? (traceCount >= 4 ? 1.35 : 1 + traceCount * 0.06) : 1;
+      const hitDmg = amount * finalMult;
+      g.hp = Math.max(0, g.hp - hitDmg);
       g.hitFlash = 0.16;
       g.vx = Math.cos(angle) * knockback;
       g.vy = Math.sin(angle) * knockback;
@@ -813,12 +1182,15 @@
         g.stunTimer = 1.25;
         this.hitstopTimer = 0.05;
         this.spawnShockwave(g.x, g.y, 92, "#4ff2c4", 4);
-        this.spawnFloatingText(g.x, g.y - 38, `VOLLEY HIT! -${amount}`, "#4ff2c4");
+        this.spawnFloatingText(g.x, g.y - 38, `VOLLEY HIT! -${Math.round(hitDmg * 10) / 10}`, "#4ff2c4");
       } else {
-        this.spawnFloatingText(g.x, g.y - 34, `-${Math.round(amount * 10) / 10}`, "#ffd885");
+        this.spawnFloatingText(g.x, g.y - 34, `-${Math.round(hitDmg * 10) / 10}`, traceCount >= 4 && g.isFinaleForm ? "#fff29a" : "#ffd885");
       }
       this.spawnBurst(g.x, g.y, "#ff3b5c", 14);
       window.ZeldaAudio.hitEnemy();
+      if (window.ZeldaMultiplayer) {
+        window.ZeldaMultiplayer.queueEvent("hit_ganondorf", { dmg: hitDmg, region: this.map.region });
+      }
 
       if (g.hp <= 0) {
         this.onGanondorfDefeated();
@@ -839,19 +1211,45 @@
       }
     }
 
+    cookSelectedIngredients(ingIds) {
+      if (!Array.isArray(ingIds) || ingIds.length === 0) return null;
+      const meal = window.ZeldaData.cookIngredients(ingIds);
+      if (!meal) return null;
+      for (const id of ingIds) {
+        if ((this.inventory[id] || 0) <= 0) {
+          this.showToast("Missing required ingredient!");
+          return null;
+        }
+      }
+      for (const id of ingIds) {
+        this.inventory[id] = Math.max(0, (this.inventory[id] || 0) - 1);
+      }
+      this.inventory[meal.id] = (this.inventory[meal.id] || 0) + 1;
+      try { window.ZeldaAudio.cookingFanfare(); } catch (_) {}
+      this.spawnBurst(this.link.x, this.link.y, "#ffe066", 26);
+      this.spawnFloatingText(this.link.x, this.link.y - 28, `Cooked ${meal.name}!`, "#ffe066");
+      this.showToast(`Cooked ${meal.icon} ${meal.name}! Stored in your Satchel.`);
+      return meal;
+    }
+
     useConsumable(id) {
       const qty = this.inventory[id] || 0;
       const item = window.ZeldaData.ITEMS[id];
       if (qty <= 0 || !item) return;
 
-      if (item.healHearts && this.link.hp >= this.link.maxHp && !item.restoreEnergy) {
+      const needsHp = item.healHearts && this.link.hp < this.link.maxHp;
+      const hasExtraBuff = Boolean(item.bonusHearts || item.attackBuffSec || item.speedBuffSec || item.restoreEnergy || item.restoreStamina);
+      if (item.healHearts && !needsHp && !hasExtraBuff) {
         this.showToast("Hearts are already full!");
         return;
       }
 
       this.inventory[id] = qty - 1;
       if (item.healHearts) {
-        this.link.hp = Math.min(this.link.maxHp, this.link.hp + item.healHearts * 4);
+        this.link.hp = Math.min(this.link.maxHp, this.link.hp + (item.healHearts >= 90 ? this.link.maxHp : item.healHearts * 4));
+      }
+      if (item.bonusHearts) {
+        this.link.bonusHp = Math.max(this.link.bonusHp || 0, item.bonusHearts * 4);
       }
       if (item.restoreEnergy) {
         this.link.energy = Math.min(this.link.maxEnergy, this.link.energy + item.restoreEnergy);
@@ -860,8 +1258,166 @@
         this.link.stamina = this.link.maxStamina;
         this.link.exhausted = false;
       }
-      window.ZeldaAudio.pickupHeart();
-      this.showToast(`Used ${item.name}!`);
+      if (item.attackBuffSec) {
+        this.link.attackBuffTimer = Math.max(this.link.attackBuffTimer || 0, item.attackBuffSec);
+        this.spawnFloatingText(this.link.x, this.link.y - 36, "⚔️ Attack Up!", "#ff9b42");
+      }
+      if (item.speedBuffSec) {
+        this.link.speedBuffTimer = Math.max(this.link.speedBuffTimer || 0, item.speedBuffSec);
+        this.spawnFloatingText(this.link.x, this.link.y - 36, "💨 Speed Up!", "#4ff2c4");
+      }
+      try { window.ZeldaAudio.pickupHeart(); } catch (_) {}
+      this.showToast(`Used ${item.icon || ""} ${item.name}!`);
+    }
+
+    saveHyruleSnapshotForInterior() {
+      if (this.map.region !== "hyrule") return;
+      this.hyruleReturnSnapshot = {
+        x: this.link.x,
+        y: this.link.y,
+        terraDiffs: this.map.serializeTerraDiffs(),
+        openedChests: this.map.props.filter((p) => p.type === "chest" && p.opened).map((p) => p.id),
+        usedShrines: this.map.props.filter((p) => p.type === "shrine" && p.used).map((p) => p.id),
+        collectedShards: this.map.props.filter((p) => p.type === "sword_shard" && p.collected).map((p) => p.id),
+        collectedGeoglyphs: this.map.props.filter((p) => p.type === "geoglyph" && p.collected).map((p) => p.id)
+      };
+    }
+
+    enterShrineTrial(shrineId) {
+      this.saveHyruleSnapshotForInterior();
+      this.map = new CavernMap("shrine_trial", { shrineId });
+      this.enemies = window.ZeldaWorld.createShrineEnemies(this.map);
+      this.sages = [];
+      this.summons = [];
+      this.projectiles = [];
+      this.pickups = [];
+      this.link.x = 13.5 * TILE_SIZE;
+      this.link.y = 22.8 * TILE_SIZE;
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+      try { window.ZeldaAudio.shrineChime(); } catch (_) {}
+      this.showToast("Entered Zonai Shrine of Light Trial! Activate the 2 Rune Switches!");
+    }
+
+    enterTempleDungeon(prop) {
+      this.saveHyruleSnapshotForInterior();
+      this.map = new CavernMap(prop.dungeonKey, { title: prop.title });
+      this.enemies = window.ZeldaWorld.createDungeonEnemies(this.map, prop.dungeonKey);
+      this.sages = [];
+      this.summons = [];
+      this.projectiles = [];
+      this.pickups = [];
+      this.link.x = 21.5 * TILE_SIZE;
+      this.link.y = 37.5 * TILE_SIZE;
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+      try { window.ZeldaAudio.shrineChime(); } catch (_) {}
+      this.showToast(`Entered ${prop.title}! Flip 3 Temple Switches to unlock the Sanctum Boss!`);
+    }
+
+    exitInteriorToHyrule() {
+      const snap = this.hyruleReturnSnapshot;
+      this.map = new CavernMap("hyrule");
+      this.enemies = window.ZeldaWorld.createHyruleEnemies(this.map);
+      this.sages = [];
+      this.summons = [];
+      this.projectiles = [];
+      this.pickups = [];
+      if (snap) {
+        this.map.applyTerraDiffs(snap.terraDiffs);
+        const op = new Set(snap.openedChests || []);
+        const sh = new Set(snap.usedShrines || []);
+        const sd = new Set(snap.collectedShards || []);
+        const gg = new Set(snap.collectedGeoglyphs || []);
+        for (const p of this.map.props) {
+          if (p.type === "chest" && op.has(p.id)) p.opened = true;
+          if (p.type === "shrine" && (sh.has(p.id) || this.completedShrines.has(p.id))) p.used = true;
+          if (p.type === "sword_shard" && sd.has(p.id)) p.collected = true;
+          if (p.type === "geoglyph" && gg.has(p.id)) p.collected = true;
+          if (p.type === "god_trace" && this.collectedTraces.has(p.id)) p.collected = true;
+        }
+        this.link.x = snap.x;
+        this.link.y = snap.y + TILE_SIZE * 0.7;
+      } else {
+        const lm = window.ZeldaWorld.LANDMARKS.lookout;
+        this.link.x = (lm.tx + 0.5) * TILE_SIZE;
+        this.link.y = (lm.ty + 1.5) * TILE_SIZE;
+      }
+      this.link.lastSafeX = this.link.x;
+      this.link.lastSafeY = this.link.y;
+      this.link.flying = false;
+      this.link.flyZ = 0;
+      this.camera.x = this.link.x;
+      this.camera.y = this.link.y;
+      try { window.ZeldaAudio.setRegionMood("hyrule"); } catch (_) {}
+      this.showToast("Returned to Hyrule Open World!");
+    }
+
+    activateDungeonSwitch(sw, fromRemote = false) {
+      if (!sw || sw.activated) return;
+      sw.activated = true;
+      try { window.ZeldaAudio.summon(); } catch (_) {}
+      this.spawnBurst(sw.x, sw.y, "#4ff2c4", 24);
+      this.spawnShockwave(sw.x, sw.y, 90, "#4ff2c4", 3);
+      if (!fromRemote && window.ZeldaMultiplayer) {
+        window.ZeldaMultiplayer.queueEvent("switch_flip", { switchId: sw.id });
+      }
+      const switches = this.map.props.filter((p) => p.type === "dungeon_switch");
+      const doneCnt = switches.filter((p) => p.activated).length;
+      if (doneCnt >= switches.length) {
+        this.map.setGatesOpen(true);
+        try { window.ZeldaAudio.chestFanfare(); } catch (_) {}
+        this.showToast("All Rune Switches Activated! Inner Sanctum Gate Unlocked!");
+      } else {
+        this.showToast(`Activated ${sw.label || "Rune Switch"} (${doneCnt}/${switches.length})!`);
+      }
+    }
+
+    claimShrineBlessing(altar) {
+      if (altar.claimed) {
+        this.exitInteriorToHyrule();
+        return;
+      }
+      altar.claimed = true;
+      if (altar.shrineId) this.completedShrines.add(altar.shrineId);
+      this.link.lightBlessings = (this.link.lightBlessings || 0) + 1;
+      this.link.maxStamina += 25;
+      this.link.stamina = this.link.maxStamina;
+      this.link.maxHp += 4;
+      this.link.hp = this.link.maxHp;
+      this.link.energy = this.link.maxEnergy;
+      try { window.ZeldaAudio.chestFanfare(); } catch (_) {}
+      this.spawnBurst(altar.x, altar.y, "#56f275", 36);
+      this.startDialogue(
+        [
+          {
+            speakerId: "rauru",
+            name: "Light of Blessing",
+            role: "Goddess Shrine Cleared",
+            glyph: "✨",
+            color: "#56f275",
+            text: "You conquered this Shrine of Light! Link receives +1 Light of Blessing, +1 Heart Container, and +25 Max Stamina!",
+            choices: [
+              {
+                label: "🌟 Return to Hyrule Outside Shrine",
+                action: () => {
+                  this.endDialogue();
+                  this.exitInteriorToHyrule();
+                }
+              }
+            ]
+          }
+        ],
+        false
+      );
     }
 
     updateProximityInteractables() {
@@ -897,25 +1453,93 @@
           return;
         }
         if (p.type === "shrine" && d < 56) {
-          this.nearbyPrompt = p.used ? "[F] Rest at Goddess Shrine" : "[F] Claim Stamina Vessel";
+          this.nearbyPrompt = p.used || this.completedShrines.has(p.id)
+            ? "[F] Rest at Goddess Shrine"
+            : "[F] Enter Shrine of Light Trial";
           this.nearbyInteract = () => {
             this.link.hp = this.link.maxHp;
             this.link.energy = this.link.maxEnergy;
             this.link.stamina = this.link.maxStamina;
-            if (!p.used) {
-              p.used = true;
-              this.link.maxStamina += 30;
-              this.link.stamina = this.link.maxStamina;
-              window.ZeldaAudio.chestFanfare();
-              this.spawnBurst(p.x, p.y, "#56f275", 26);
-              this.spawnShockwave(p.x, p.y, 90, "#56f275", 3.5);
-              this.showToast("Goddess Blessing: Max Stamina Increased (+30) & Hearts Restored!");
+            if (!p.used && !this.completedShrines.has(p.id)) {
+              this.startDialogue(
+                [
+                  {
+                    speakerId: "rauru",
+                    name: "Shrine of Light",
+                    role: "Ancient Zonai Trial",
+                    glyph: "⛩️",
+                    color: "#56f275",
+                    text: "A radiant Zonai Shrine stands before you. Step inside to conquer its trial and claim a Light of Blessing (+1 Heart Container & +25 Stamina)?",
+                    choices: [
+                      {
+                        label: "⛩️ Enter Shrine Trial",
+                        action: () => {
+                          this.endDialogue();
+                          this.enterShrineTrial(p.id);
+                        }
+                      },
+                      { label: "Rest Outside Only", action: () => this.endDialogue() }
+                    ]
+                  }
+                ],
+                false
+              );
             } else {
               window.ZeldaAudio.pickupHeart();
               this.spawnBurst(p.x, p.y, "#4ff2c4", 16);
               this.showToast("Hearts & Energy Restored at the Shrine!");
             }
           };
+          return;
+        }
+        if (p.type === "cooking_pot" && d < 56) {
+          this.nearbyPrompt = "[F] Cook at Hyrule Cauldron";
+          this.nearbyInteract = () => this.ui.openCookingModal();
+          return;
+        }
+        if (p.type === "dungeon_entrance" && d < 64) {
+          const cleared = this.completedDungeons && this.completedDungeons.has(p.dungeonKey);
+          this.nearbyPrompt = `[F] Enter ${p.title}${cleared ? " (Cleared)" : ""}`;
+          this.nearbyInteract = () => {
+            this.startDialogue(
+              [
+                {
+                  speakerId: "rauru",
+                  name: p.title,
+                  role: "Elemental Hyrule Temple",
+                  glyph: "🏛️",
+                  color: p.color || "#f4d57a",
+                  text: `Ancient energy surges inside ${p.title}. Solve its Rune Switch locks, defeat the Temple Guardian Boss, and claim rare spoils!`,
+                  choices: [
+                    {
+                      label: `🏛️ Enter ${p.title}`,
+                      action: () => {
+                        this.endDialogue();
+                        this.enterTempleDungeon(p);
+                      }
+                    },
+                    { label: "Step Back", action: () => this.endDialogue() }
+                  ]
+                }
+              ],
+              false
+            );
+          };
+          return;
+        }
+        if (p.type === "dungeon_switch" && !p.activated && d < 56) {
+          this.nearbyPrompt = `[F] / Sword: Activate ${p.label || "Rune Switch"}`;
+          this.nearbyInteract = () => this.activateDungeonSwitch(p);
+          return;
+        }
+        if (p.type === "blessing_altar" && d < 58) {
+          this.nearbyPrompt = "[F] Claim Light of Blessing";
+          this.nearbyInteract = () => this.claimShrineBlessing(p);
+          return;
+        }
+        if (p.type === "dungeon_exit_portal" && d < 62) {
+          this.nearbyPrompt = "[F] Return Outside to Hyrule";
+          this.nearbyInteract = () => this.exitInteriorToHyrule();
           return;
         }
         if (p.type === "korok" && !p.found && d < 50) {
@@ -1036,12 +1660,14 @@
             this.spawnShockwave(p.x, p.y, 130, "#4ff2c4", 4);
             if (this.link.swordShards >= 3) {
               this.link.swordBroken = false;
-              this.showToast("All 3 Shards Recovered — Master Sword Reforged!");
+              this.ui.renderHotbar();
+              this.ui.updateHUD();
+              this.showToast("All 3 Shards Recovered — Master Sword, Summon & Terraform Restored!");
               this.startDialogue(
                 [
                   {
                     speakerId: "rauru",
-                    text: `Link! You recovered ${p.shardName}! All three sacred fragments unite in radiant light — the Master Sword is reforged! Return to Hyrule Castle Chasm north of Lookout Landing when ready to save Princess Zelda.`
+                    text: `Link! You recovered ${p.shardName}! All three sacred fragments unite in radiant light — the Master Sword is reforged, restoring your Summon [Q] and Terraform [R] powers! Return to Hyrule Castle Chasm north of Lookout Landing when ready to save Princess Zelda.`
                   }
                 ],
                 false
@@ -1053,6 +1679,131 @@
                   {
                     speakerId: "rauru",
                     text: `You reclaimed ${p.shardName} (${this.link.swordShards}/3). Seek the remaining shards across Hyrule's wilderness.`
+                  }
+                ],
+                false
+              );
+            }
+            return;
+          };
+          return;
+        }
+        if (p.type === "geoglyph" && !p.collected && d < 64) {
+          this.nearbyPrompt = `[F] Touch ${p.title}`;
+          this.nearbyInteract = () => {
+            p.collected = true;
+            if (p.reward === "heart") {
+              this.link.maxHp += 4;
+              this.link.hp = this.link.maxHp;
+              this.spawnFloatingText(link.x, link.y - 24, "+1 Heart Container!", "#ff5e7d");
+            } else {
+              this.link.maxStamina += 25;
+              this.link.stamina = this.link.maxStamina;
+              this.spawnFloatingText(link.x, link.y - 24, "+25 Max Stamina!", "#42e88b");
+            }
+            window.ZeldaAudio.chestFanfare();
+            this.spawnBurst(p.x, p.y, "#f4d57a", 34);
+            this.spawnShockwave(p.x, p.y, 130, "#f4d57a", 4);
+            this.ui.updateHUD();
+            this.startDialogue(
+              [
+                {
+                  speakerId: "zelda",
+                  name: p.title,
+                  role: "Dragon's Tear Memory",
+                  glyph: "💧",
+                  color: "#f4d57a",
+                  text: p.text
+                }
+              ],
+              false
+            );
+          };
+          return;
+        }
+        if (p.type === "god_trace" && !p.collected && d < 66) {
+          this.nearbyPrompt = `[F] Awaken ${p.title}`;
+          this.nearbyInteract = () => {
+            p.collected = true;
+            this.collectedTraces.add(p.id);
+            if (p.id === "god_trace_farore") {
+              this.link.maxStamina += 30;
+              this.link.stamina = this.link.maxStamina;
+            } else if (p.id === "god_trace_din") {
+              this.flags.dinPowerBoost = true;
+            } else if (p.id === "god_trace_nayru") {
+              this.recalcBatteryMax();
+              this.link.energy = this.link.maxEnergy;
+            } else if (p.id === "god_trace_rauru") {
+              this.link.maxHp += 4;
+              this.link.hp = this.link.maxHp;
+            }
+            window.ZeldaAudio.chestFanfare();
+            this.spawnBurst(p.x, p.y, p.color || "#f4d57a", 38);
+            this.spawnShockwave(p.x, p.y, 145, p.color || "#f4d57a", 4);
+            this.spawnFloatingText(link.x, link.y - 26, p.rewardText, p.color || "#f4d57a");
+            this.ui.updateHUD();
+            const count = this.collectedTraces.size;
+            this.showToast(
+              count >= 4
+                ? "ALL 4 TRACES OF GODS UNITED! Tri-Goddess True Strike Awakened against Ganondorf!"
+                : `Trace of Gods (${count}/4): ${p.rewardText}`
+            );
+            this.startDialogue(
+              [
+                {
+                  speakerId: "rauru",
+                  name: p.title,
+                  role: `Traces of Gods (${count}/4)`,
+                  glyph: "🔺",
+                  color: p.color || "#f4d57a",
+                  text: count >= 4
+                    ? `${p.text} All four Traces of Gods now blaze as one! Descend into Hyrule Castle Chasm and destroy Demon King Ganondorf once and for all!`
+                    : `${p.text} (${count}/4 Sacred Traces awakened across Hyrule.)`
+                }
+              ],
+              false
+            );
+          };
+          return;
+        }
+        if (p.type === "depths_portal" && d < 76) {
+          this.nearbyPrompt = "[F] Hyrule Castle Chasm (Final Sanctum)";
+          this.nearbyInteract = () => {
+            const ready = !this.link.swordBroken && this.link.swordShards >= 3;
+            const tc = this.collectedTraces ? this.collectedTraces.size : 0;
+            if (ready) {
+              const warning = tc >= 4
+                ? "The reforged Master Sword AND all 4 Traces of Gods blaze together! Descend into The Depths Sanctum to destroy Ganondorf once and for all and rescue Zelda!"
+                : `The Master Sword is reforged (${tc}/4 Traces of Gods awakened). Awakening all 4 Traces grants Tri-Goddess True Strike against Ganondorf—descend now or seek more Traces first?`;
+              this.startDialogue(
+                [
+                  {
+                    speakerId: "rauru",
+                    text: warning,
+                    choices: [
+                      {
+                        label: "⚔️ Dive into The Depths (End Ganondorf Forever)",
+                        action: () => {
+                          this.endDialogue();
+                          this.diveToDepthsFinale();
+                        }
+                      },
+                      {
+                        label: "Explore Hyrule & Gather More Traces",
+                        action: () => this.endDialogue()
+                      }
+                    ]
+                  }
+                ],
+                false
+              );
+            } else {
+              this.startDialogue(
+                [
+                  {
+                    speakerId: "rauru",
+                    text: `Intense Gloom surges from Hyrule Castle Chasm. Reclaim and reforge all 3 Master Sword Shards before descending (${this.link.swordShards}/3 recovered).`
                   }
                 ],
                 false
@@ -1077,10 +1828,16 @@
         if (closestNpc) {
           this.nearbyPrompt = closestNpc.shop
             ? `[F] Browse ${closestNpc.name}'s Shop`
+            : closestNpc.armorForge
+            ? `[F] Upgrade Armor (${closestNpc.name})`
             : `[F] Speak with ${closestNpc.name}`;
           this.nearbyInteract = () => {
             if (closestNpc.shop) {
               this.openShopDialogue(closestNpc);
+              return;
+            }
+            if (closestNpc.armorForge) {
+              this.openArmorForge(closestNpc);
               return;
             }
             if (closestNpc.questId && !this.completedQuests.has(closestNpc.questId)) {
@@ -1096,15 +1853,31 @@
               if (closestNpc.questId === "hestu_grove") {
                 this.inventory.korok_seed = (this.inventory.korok_seed || 0) + 2;
                 this.rupees += 30;
+              } else if (closestNpc.questId === "hateno_school") {
+                this.inventory.fairy_tonic = (this.inventory.fairy_tonic || 0) + 1;
+                this.rupees += 40;
+              } else if (closestNpc.questId === "rito_gale") {
+                this.link.maxStamina += 30;
+                this.link.stamina = this.link.maxStamina;
+                this.rupees += 60;
+              } else if (closestNpc.questId === "penn_gazette") {
+                this.inventory.energizing_elixir = (this.inventory.energizing_elixir || 0) + 1;
+                this.rupees += 40;
               }
               this.recalcBatteryMax();
               window.ZeldaAudio.chestFanfare();
               this.spawnBurst(closestNpc.x, closestNpc.y, closestNpc.color || "#4ff2c4", 24);
-              this.showToast(
-                closestNpc.unlockSage
-                  ? `New Sage Vow Unlocked: ${closestNpc.name}! Check [E] Inventory -> Sages!`
-                  : `Quest Reward from ${closestNpc.name}: +2 Sky Korok Seeds & +30 Rupees!`
-              );
+              let rewardToast = `Quest Complete (${closestNpc.name}): +1 Elixir & +40 Rupees!`;
+              if (closestNpc.unlockSage) {
+                rewardToast = `New Sage Vow Unlocked: ${closestNpc.name}! Check [E] Inventory -> Sages!`;
+              } else if (closestNpc.questId === "hestu_grove") {
+                rewardToast = "Quest Reward from Hestu: +2 Sky Korok Seeds & +30 Rupees!";
+              } else if (closestNpc.questId === "hateno_school") {
+                rewardToast = "Reward from Symin: +1 Fairy Tonic & +40 Rupees!";
+              } else if (closestNpc.questId === "rito_gale") {
+                rewardToast = "Rito Talisman: +30 Max Stamina & +60 Rupees!";
+              }
+              this.showToast(rewardToast);
             }
             this.startDialogue(
               [
@@ -1125,14 +1898,42 @@
       }
 
       // Check Hyrule Castle Chasm (in Hyrule Open World)
-      if (this.map.region === "hyrule" && Math.hypot(link.x - 120.5 * TILE_SIZE, link.y - 45.5 * TILE_SIZE) < 76) {
+      const chasmLm = (window.ZeldaWorld && window.ZeldaWorld.LANDMARKS && window.ZeldaWorld.LANDMARKS.chasm) || { tx: 180, ty: 68 };
+      if (this.map.region === "hyrule" && Math.hypot(link.x - (chasmLm.tx + 0.5) * TILE_SIZE, link.y - (chasmLm.ty + 0.5) * TILE_SIZE) < 8.5 * TILE_SIZE) {
         this.nearbyPrompt = "[F] Inspect Hyrule Castle Chasm";
         this.nearbyInteract = () => {
           const ready = !this.link.swordBroken && this.link.swordShards >= 3;
-          const msg = ready
-            ? "The reforged Master Sword resonates fiercely over Hyrule Castle Chasm! Zelda's light awaits in the next chapter — stay tuned!"
-            : `Dark Gloom surges up from the Chasm. Reforge all 3 Master Sword Shards first (${this.link.swordShards}/3 recovered).`;
-          this.startDialogue([{ speakerId: "rauru", text: msg }], false);
+          if (ready) {
+            this.startDialogue(
+              [
+                {
+                  speakerId: "rauru",
+                  text: "The reforged Master Sword resonates fiercely over Hyrule Castle Chasm! Dive into The Depths Sanctum to save Princess Zelda?",
+                  choices: [
+                    {
+                      label: "⚔️ Dive into The Depths (Final Battle)",
+                      action: () => {
+                        this.endDialogue();
+                        this.diveToDepthsFinale();
+                      }
+                    },
+                    { label: "Stay in Hyrule", action: () => this.endDialogue() }
+                  ]
+                }
+              ],
+              false
+            );
+          } else {
+            this.startDialogue(
+              [
+                {
+                  speakerId: "rauru",
+                  text: `Dark Gloom surges up from the Chasm. Reforge all 3 Master Sword Shards first (${this.link.swordShards}/3 recovered).`
+                }
+              ],
+              false
+            );
+          }
         };
         return;
       }
@@ -1214,12 +2015,68 @@
       );
     }
 
+    openArmorForge(npc) {
+      const lv = this.link.armorLevel || 0;
+      const costs = [50, 90, 140];
+      const choices = [];
+      if (lv < 3) {
+        const cost = costs[lv];
+        choices.push({
+          label: `🛡️ Upgrade Champion's Tunic Lv ${lv + 1} (${cost}💎 · -${lv + 1} Damage Taken)`,
+          action: () => {
+            if (this.rupees < cost) {
+              this.showToast(`Need ${cost} Rupees!`);
+              window.ZeldaAudio.hurtLink();
+              return;
+            }
+            this.rupees -= cost;
+            this.link.armorLevel = lv + 1;
+            window.ZeldaAudio.chestFanfare();
+            this.spawnBurst(this.link.x, this.link.y, "#4ff2c4", 26);
+            this.showToast(`Champion's Tunic Tempered to Level ${this.link.armorLevel}!`);
+            this.openArmorForge(npc);
+          }
+        });
+      }
+      choices.push({
+        label: "Leave Armor Forge",
+        action: () => this.endDialogue()
+      });
+
+      const statusText =
+        lv >= 3
+          ? "Your Champion's Tunic is forged to maximum Divine Perfection (Lv 3, -3 incoming damage)!"
+          : `[Current Tunic Lv ${lv}/3 · ${this.rupees}💎] ${npc.text}`;
+
+      this.startDialogue(
+        [
+          {
+            speakerId: npc.id,
+            name: npc.name,
+            role: `${npc.role} · Defense Lv ${lv}`,
+            glyph: npc.glyph,
+            color: npc.color,
+            text: statusText,
+            choices
+          }
+        ],
+        false
+      );
+    }
+
     getCurrentObjective() {
+      const tc = this.collectedTraces ? this.collectedTraces.size : 0;
+      if (this.flags.gameCompleted) {
+        return "Trails of Gods Fulfilled! Ganondorf Vanquished Forever — Enjoy Free-Roam Hyrule!";
+      }
+      if (this.map.region === "depth_finale") {
+        return "The Depths Sanctum — Shatter Ganondorf's Secret Stone Once and For All!";
+      }
       if (this.map.region === "hyrule" || this.flags.hyruleEntered) {
-        if (this.link.swordShards < 3) {
-          return `Explore Hyrule — Recover Master Sword Shards (${this.link.swordShards}/3) & Recruit New Sages`;
+        if (this.link.swordShards < 3 || tc < 4) {
+          return `Trails of Gods — Shards (${this.link.swordShards}/3) · Traces of Gods (${tc}/4)`;
         }
-        return "Master Sword Reforged! Inspect Hyrule Castle Chasm & Prepare to Save Zelda!";
+        return "Sword Reforged & All 4 Traces United! Dive Hyrule Castle Chasm to End Ganondorf!";
       }
       if (this.flags.skyAwakened) {
         return `Explore Sky Islands & Dive South Portal to Hyrule (${this.link.swordShards}/3 Shards)`;
@@ -1231,6 +2088,7 @@
     }
 
     getQuestEntries() {
+      const tc = this.collectedTraces ? this.collectedTraces.size : 0;
       const quests = [
         {
           title: "Clash at the Awakening Sanctum",
@@ -1244,11 +2102,19 @@
         }
       ];
       if (this.flags.skyAwakened || this.flags.hyruleEntered) {
+        const tearCount = this.map.region === "hyrule"
+          ? this.map.props.filter((p) => p.type === "geoglyph" && p.collected).length
+          : 0;
         quests.push(
           {
-            title: "Save Princess Zelda",
-            desc: "Zelda fell into the chasm tossing you the Divine Wings. Reforge the Master Sword and inspect Hyrule Castle Chasm.",
-            done: false
+            title: "Save Princess Zelda & End Ganondorf Forever",
+            desc: "Reforge all 3 Master Sword Shards, unite the Traces of Gods, dive into Hyrule Castle Chasm, and shatter the Demon King forever.",
+            done: Boolean(this.flags.gameCompleted)
+          },
+          {
+            title: `Follow the Traces of Gods (${tc}/4 Relics)`,
+            desc: "Seek the ancient Altars of Farore (Deepwood), Din (Eldin), Nayru (Lanayru), and Rauru & Sonia (Kakariko Highlands) to unlock Tri-Goddess True Strike.",
+            done: tc >= 4
           },
           {
             title: `Reforge the Master Sword (${this.link.swordShards}/3 Shards)`,
@@ -1281,36 +2147,83 @@
             done: this.completedQuests.has("zora_waters")
           },
           {
-            title: `Activate Skyview Towers (${this.unlockedTowers.size}/6)`,
-            desc: "Unlock Towers across Hyrule Field, Kakariko, Deepwood, Goron City, Zora's Domain, and Gerudo Town for Fast Travel.",
-            done: this.unlockedTowers.size >= 6
+            title: "Chief Teba's Rito Wing Trial",
+            desc: "Visit Rito Village in northwest Hyrule to earn Teba's Stamina Talisman (+30 Max Stamina & 60 Rupees).",
+            done: this.completedQuests.has("rito_gale")
+          },
+          {
+            title: "Hateno Village & Armor Forge",
+            desc: "Meet Symin & Grantéson in southeast Hateno Village to inspect Geoglyph lore and upgrade your Champion's Tunic.",
+            done: this.completedQuests.has("hateno_school")
+          },
+          {
+            title: "Dragon's Tear Memories (Geoglyphs)",
+            desc: `Discover glowing Geoglyphs across Hyrule Field, Eldin, Lanayru, and Gerudo${this.map.region === "hyrule" ? ` (${tearCount}/4 here)` : ""}.`,
+            done: this.map.region === "hyrule" && tearCount >= 4
+          },
+          {
+            title: `Activate Skyview Towers (${this.unlockedTowers.size}/8)`,
+            desc: "Unlock all 8 Skyview Towers (Lookout, Kakariko, Deepwood, Goron, Zora, Gerudo, Hateno, Rito) for Fast Travel.",
+            done: this.unlockedTowers.size >= 8
+          },
+          {
+            title: `Conquer Shrines of Light (${this.completedShrines ? this.completedShrines.size : 0}/8)`,
+            desc: "Enter glowing Zonai Shrines across Hyrule, strike the Rune Switches, and claim Light Blessings for permanent Max Hearts.",
+            done: Boolean(this.completedShrines && this.completedShrines.size >= 8)
+          },
+          {
+            title: `Clear Elemental Temples (${this.completedDungeons ? this.completedDungeons.size : 0}/4)`,
+            desc: "Brave the Wind (Rito), Fire (Death Mt), Lightning (Gerudo), and Forest (Deepwood) Temples to weaken Ganondorf's Depths army.",
+            done: Boolean(this.completedDungeons && this.completedDungeons.size >= 4)
+          },
+          {
+            title: "Master Hyrule Cooking & Co-op",
+            desc: "Use glowing Cooking Pots [F] or the Cook button in Menu [E] to craft Attack Up, Speed Up, and Extra Heart dishes.",
+            done: Boolean(this.inventory && Object.keys(this.inventory).some((k) => k.startsWith("dish_")))
           }
         );
       }
       return quests;
     }
 
-    saveGame() {
+    saveGame(slotId = "slot_1", silent = false) {
+      if (!this.started) {
+        if (!silent) this.showToast("Start or Continue an adventure first before saving!");
+        return false;
+      }
       const payload = {
         mapRegion: this.map.region,
+        mapSize: this.map.width,
+        interiorMeta: this.map.interiorMeta || null,
+        hyruleReturnSnapshot: this.hyruleReturnSnapshot || null,
+        customPin: this.customPin || null,
         link: {
           x: this.link.x,
           y: this.link.y,
           hp: this.link.hp,
           maxHp: this.link.maxHp,
+          bonusHp: this.link.bonusHp || 0,
+          lightBlessings: this.link.lightBlessings || 0,
+          attackBuffTimer: this.link.attackBuffTimer || 0,
+          speedBuffTimer: this.link.speedBuffTimer || 0,
           energy: this.link.energy,
           stamina: this.link.stamina,
           maxStamina: this.link.maxStamina,
           wingsUnlocked: this.link.wingsUnlocked,
           swordBroken: this.link.swordBroken,
-          swordShards: this.link.swordShards
+          swordShards: this.link.swordShards,
+          armorLevel: this.link.armorLevel || 0
         },
+        cameraMode: this.camera.mode,
         rupees: this.rupees,
         inventory: this.inventory,
         activeVows: Array.from(this.activeVows),
         unlockedNewSages: Array.from(this.unlockedNewSages),
         unlockedTowers: Array.from(this.unlockedTowers),
         completedQuests: Array.from(this.completedQuests),
+        collectedTraces: Array.from(this.collectedTraces || []),
+        completedShrines: Array.from(this.completedShrines || []),
+        completedDungeons: Array.from(this.completedDungeons || []),
         flags: this.flags,
         tutorial: {
           active: this.tutorial.active,
@@ -1325,47 +2238,127 @@
         usedShrines: this.map.props.filter((p) => p.type === "shrine" && p.used).map((p) => p.id),
         foundKoroks: this.map.props.filter((p) => p.type === "korok" && p.found).map((p) => p.id),
         collectedShards: this.map.props.filter((p) => p.type === "sword_shard" && p.collected).map((p) => p.id),
-        defeatedBossIds: this.enemies.filter((e) => e.hp <= 0 && (e.kind === "shard_boss" || e.kind === "captain_construct")).map((e) => e.id)
+        collectedGeoglyphs: this.map.props.filter((p) => p.type === "geoglyph" && p.collected).map((p) => p.id),
+        defeatedBossIds: this.enemies.filter((e) => e.hp <= 0 && (e.kind === "shard_boss" || e.kind === "lynel" || e.kind === "gloom_spawn" || e.kind === "captain_construct" || e.id.startsWith("fin_"))).map((e) => e.id)
       };
-      localStorage.setItem(window.ZeldaData.SAVE_KEY, JSON.stringify(payload));
+      if (window.ZeldaCloud) {
+        window.ZeldaCloud.saveSlot(slotId, payload);
+      } else {
+        localStorage.setItem(window.ZeldaData.SAVE_KEY, JSON.stringify(payload));
+      }
       this.ui.refreshContinueButton();
-      this.showToast("Adventure Saved!");
+      if (!silent) {
+        const cloudTxt = window.ZeldaCloud && window.ZeldaCloud.isCloudLinked() ? " & Cloud Synced" : "";
+        this.showToast(`Saved (${slotId.replace("_", " ").toUpperCase()})${cloudTxt}!`);
+      }
+      return true;
     }
 
-    loadGame(fromTitle = false) {
-      const raw = localStorage.getItem(window.ZeldaData.SAVE_KEY);
-      if (!raw) {
-        this.showToast("No saved journey found.");
-        return false;
+    async loadGameAsync(fromTitle = false, slotId = null) {
+      if (window.ZeldaCloud) {
+        let targetId = slotId;
+        if (!targetId) {
+          const best = window.ZeldaCloud.getLatestSlot();
+          targetId = best ? best.slot : "slot_1";
+        }
+        const res = await window.ZeldaCloud.loadSlotFromCloudOrLocal(targetId);
+        if (res.ok && res.data) {
+          return this.applyLoadedPayload(res.data, fromTitle);
+        }
       }
+      return this.loadGame(fromTitle, slotId);
+    }
+
+    loadGame(fromTitle = false, slotId = null) {
+      let data = null;
+      if (window.ZeldaCloud) {
+        if (slotId) {
+          data = window.ZeldaCloud.loadSlotData(slotId);
+        } else {
+          const latest = window.ZeldaCloud.getLatestSlot();
+          data = latest ? latest.data : null;
+        }
+      }
+      if (!data) {
+        const raw = localStorage.getItem(window.ZeldaData.SAVE_KEY);
+        if (!raw) {
+          this.showToast("No saved journey found.");
+          return false;
+        }
+        try {
+          data = JSON.parse(raw);
+        } catch (_) {
+          this.showToast("Saved data could not be parsed.");
+          return false;
+        }
+      }
+      return this.applyLoadedPayload(data, fromTitle);
+    }
+
+    applyLoadedPayload(data, fromTitle = false) {
       try {
-        const data = JSON.parse(raw);
         if (fromTitle) {
           window.ZeldaAudio.ensureContext();
           window.ZeldaAudio.startAmbient();
         }
         const region = data.mapRegion || "cavern";
-        this.map = new CavernMap(region);
-        this.map.applyTerraDiffs(data.terraDiffs);
+        this.map = new CavernMap(region, data.interiorMeta || undefined);
+        const savedSize = data.mapSize || (region === "hyrule" ? 240 : this.map.width);
+        if (savedSize === this.map.width) {
+          this.map.applyTerraDiffs(data.terraDiffs);
+        }
         this.link = Entities.createLink();
         this.link.wakingTimer = 0;
-        this.link.x = data.link.x;
-        this.link.y = data.link.y;
-        this.link.lastSafeX = data.link.x;
-        this.link.lastSafeY = data.link.y;
+        let loadX = data.link.x;
+        let loadY = data.link.y;
+        if (region === "hyrule" && savedSize !== this.map.width && savedSize > 0) {
+          const coordScale = this.map.width / savedSize;
+          loadX *= coordScale;
+          loadY *= coordScale;
+        }
+        const checkTx = Math.floor(loadX / TILE_SIZE);
+        const checkTy = Math.floor(loadY / TILE_SIZE);
+        if (!this.map.inBounds(checkTx, checkTy) || !this.map.isWalkableForLink(checkTx, checkTy)) {
+          const lookout = (window.ZeldaWorld && window.ZeldaWorld.LANDMARKS && window.ZeldaWorld.LANDMARKS.lookout) || { tx: 180, ty: 180 };
+          loadX = region === "hyrule" ? (lookout.tx + 0.5) * TILE_SIZE : region === "shrine_trial" ? 13.5 * TILE_SIZE : String(region).startsWith("dungeon_") ? 21.5 * TILE_SIZE : 21.5 * TILE_SIZE;
+          loadY = region === "hyrule" ? (lookout.ty + 1.5) * TILE_SIZE : region === "shrine_trial" ? 22.8 * TILE_SIZE : String(region).startsWith("dungeon_") ? 37.5 * TILE_SIZE : 25.5 * TILE_SIZE;
+        }
+        this.link.x = loadX;
+        this.link.y = loadY;
+        this.link.lastSafeX = loadX;
+        this.link.lastSafeY = loadY;
         this.link.hp = data.link.hp;
         this.link.maxHp = data.link.maxHp;
+        this.link.bonusHp = data.link.bonusHp || 0;
+        this.link.lightBlessings = data.link.lightBlessings || 0;
+        this.link.attackBuffTimer = data.link.attackBuffTimer || 0;
+        this.link.speedBuffTimer = data.link.speedBuffTimer || 0;
         this.link.energy = data.link.energy;
         this.link.maxStamina = data.link.maxStamina || 100;
         this.link.stamina = data.link.stamina ?? this.link.maxStamina;
         this.link.wingsUnlocked = Boolean(data.link.wingsUnlocked);
         this.link.swordBroken = Boolean(data.link.swordBroken);
         this.link.swordShards = data.link.swordShards || 0;
+        this.link.armorLevel = data.link.armorLevel || 0;
+        if (data.cameraMode === "first" || data.cameraMode === "third") {
+          this.resetCamera3D(data.cameraMode);
+        }
 
-        this.sages = region === "cavern" ? Entities.createSages() : [];
+        this.sages =
+          region === "cavern"
+            ? Entities.createSages()
+            : region === "depth_finale"
+            ? Entities.createSages().filter((s) => s.id !== "zelda")
+            : [];
         this.enemies =
           region === "hyrule" && window.ZeldaWorld
             ? window.ZeldaWorld.createHyruleEnemies(this.map)
+            : region === "depth_finale" && window.ZeldaWorld
+            ? window.ZeldaWorld.createDepthsEnemies(this.map)
+            : region === "shrine_trial" && window.ZeldaWorld
+            ? window.ZeldaWorld.createShrineEnemies(this.map)
+            : String(region).startsWith("dungeon_") && window.ZeldaWorld
+            ? window.ZeldaWorld.createDungeonEnemies(this.map, region)
             : region === "sky_islands"
             ? Entities.createSkyEnemies()
             : Entities.createInitialEnemies();
@@ -1386,8 +2379,18 @@
         this.unlockedNewSages = new Set(data.unlockedNewSages || []);
         this.unlockedTowers = new Set(data.unlockedTowers || ["lookout"]);
         this.completedQuests = new Set(data.completedQuests || []);
+        this.collectedTraces = new Set(data.collectedTraces || []);
+        this.completedShrines = new Set(data.completedShrines || []);
+        this.completedDungeons = new Set(data.completedDungeons || []);
+        this.hyruleReturnSnapshot = data.hyruleReturnSnapshot || null;
+        this.customPin = data.customPin || null;
         this.recalcBatteryMax();
         this.flags = { ...this.flags, ...(data.flags || {}) };
+        if (region === "hyrule") {
+          for (const p of this.map.props) {
+            if (p.type === "shrine" && this.completedShrines.has(p.id)) p.used = true;
+          }
+        }
         if (data.tutorial) {
           this.tutorial = {
             active: Boolean(data.tutorial.active),
@@ -1404,6 +2407,7 @@
         const shrines = new Set(data.usedShrines || []);
         const koroks = new Set(data.foundKoroks || []);
         const shards = new Set(data.collectedShards || []);
+        const geoglyphs = new Set(data.collectedGeoglyphs || []);
         for (const p of this.map.props) {
           if (p.type === "chest" && opened.has(p.id)) p.opened = true;
           if (p.type === "pot" && broken.has(p.id)) p.broken = true;
@@ -1411,6 +2415,17 @@
           if (p.type === "shrine" && shrines.has(p.id)) p.used = true;
           if (p.type === "korok" && koroks.has(p.id)) p.found = true;
           if (p.type === "sword_shard" && shards.has(p.id)) p.collected = true;
+          if (p.type === "geoglyph" && geoglyphs.has(p.id)) p.collected = true;
+          if (p.type === "god_trace" && this.collectedTraces.has(p.id)) p.collected = true;
+        }
+        if (region === "depth_finale" && this.flags.finaleStarted && !this.flags.gameCompleted) {
+          this.ganondorf.visible = true;
+          this.ganondorf.active = true;
+          this.ganondorf.isFinaleForm = true;
+          this.ganondorf.hp = 130;
+          this.ganondorf.maxHp = 130;
+          this.ganondorf.x = 21.5 * TILE_SIZE;
+          this.ganondorf.y = 5.4 * TILE_SIZE;
         }
         if (this.map.towers) {
           for (const tw of this.map.towers) {
@@ -1455,7 +2470,9 @@
         this.dialogueActive = false;
         this.ui.showTitle(false);
         this.ui.renderHotbar();
+        this.ui.updateHUD();
         this.ui.renderTutorial();
+        window.ZeldaAudio.setRegionMood(region);
         this.showToast("Loaded Saved Journey!");
         return true;
       } catch (err) {
@@ -1496,6 +2513,7 @@
     }
 
     spawnFloatingText(x, y, text, color = "#ffffff") {
+      if (window.ZeldaCloud && window.ZeldaCloud.settings.showDamageNumbers === false) return;
       this.floatingTexts.push({
         x,
         y,
@@ -1609,6 +2627,50 @@
         if (ft.life <= 0) this.floatingTexts.splice(i, 1);
       }
 
+      // Trigger Act IV Secret-Stone Ganondorf Final Battle in The Depths Sanctum
+      if (this.map.region === "depth_finale" && !this.flags.finaleStarted && !this.flags.gameCompleted && this.link.y < 14.2 * TILE_SIZE) {
+        this.flags.finaleStarted = true;
+        this.ganondorf.visible = true;
+        this.ganondorf.active = true;
+        this.ganondorf.isFinaleForm = true;
+        this.ganondorf.hp = 130;
+        this.ganondorf.maxHp = 130;
+        this.ganondorf.x = 21.5 * TILE_SIZE;
+        this.ganondorf.y = 5.4 * TILE_SIZE;
+        this.ganondorf.state = "stalk";
+        this.ganondorf.stateTimer = 0.8;
+        this.spawnBurst(this.ganondorf.x, this.ganondorf.y, "#ff3b5c", 48);
+        this.spawnShockwave(this.ganondorf.x, this.ganondorf.y, 190, "#ff3b5c", 5);
+        window.ZeldaAudio.ganondorfAppear();
+        this.startDialogue(
+          [
+            {
+              speakerId: "ganondorf",
+              name: "Demon King Ganondorf",
+              role: "Secret Stone Unleashed",
+              glyph: "🜂",
+              color: "#ff3b5c",
+              text: "So you reforged that wretched blade and descended into my sanctum! Witness the true power of the Secret Stone — Princess Zelda belongs to darkness!"
+            }
+          ],
+          false
+        );
+      }
+
+      // Smooth 3D Camera Orbit/Pitch with Arrow Keys
+      if (this.use3D && this.started && !this.paused && !this.dialogueActive) {
+        const minPitch = this.camera.mode === "first" ? -1.15 : 0.35;
+        const maxPitch = this.camera.mode === "first" ? 1.15 : 1.18;
+        if (this.keys["ArrowLeft"]) this.camera.yaw = (this.camera.yaw || 0) - 2.2 * dt;
+        if (this.keys["ArrowRight"]) this.camera.yaw = (this.camera.yaw || 0) + 2.2 * dt;
+        if (this.keys["ArrowUp"]) {
+          this.camera.pitch = Math.min(maxPitch, (this.camera.pitch ?? -0.05) + 1.35 * dt);
+        }
+        if (this.keys["ArrowDown"]) {
+          this.camera.pitch = Math.max(minPitch, (this.camera.pitch ?? -0.05) - 1.35 * dt);
+        }
+      }
+
       // Smooth camera tracking (focus toward Ganondorf during boss intro)
       let camTargetX = this.link.x;
       let camTargetY = this.link.y;
@@ -1620,6 +2682,10 @@
       this.camera.y += (camTargetY - this.camera.y) * Math.min(1, dt * 7);
       this.updateMouseWorld();
 
+      if (window.ZeldaMultiplayer) {
+        window.ZeldaMultiplayer.update(dt, this);
+      }
+
       if (this.started) {
         this.ui.updateHUD();
       }
@@ -1628,9 +2694,20 @@
     loop(ts) {
       const dt = Math.min(0.05, (ts - this.lastTimestamp) / 1000);
       this.lastTimestamp = ts;
+      this.lastDt = dt;
 
       this.update(dt);
-      window.ZeldaRenderer.drawWorld(this.ctx, this, this.viewW, this.viewH);
+      const rendered3D =
+        this.use3D &&
+        this.renderer3d &&
+        this.renderer3d.ready &&
+        this.renderer3d.renderScene(this, this.ctx, this.viewW, this.viewH, dt);
+      if (!rendered3D) {
+        window.ZeldaRenderer.drawWorld(this.ctx, this, this.viewW, this.viewH);
+      }
+      if (this.started && !this.paused && !this.dialogueActive && this.ui && this.ui.els.compassCanvas && (!window.ZeldaCloud || window.ZeldaCloud.settings.showCompass !== false)) {
+        window.ZeldaRenderer.drawCompassTracker(this.ui.els.compassCanvas, this);
+      }
 
       requestAnimationFrame((nextTs) => this.loop(nextTs));
     }

@@ -45,6 +45,7 @@
     }
 
     getTerraformTarget() {
+      if (!this.game.hasSwordPowers()) return null;
       const pt = this.getAimPoint(this.TERRA_RANGE);
       const { tx, ty } = this.game.map.worldToTile(pt.x, pt.y);
       if (!this.game.map.inBounds(tx, ty)) return null;
@@ -61,6 +62,8 @@
           tile === TILE.SAND ||
           tile === TILE.ROAD ||
           tile === TILE.VOLCANIC ||
+          tile === TILE.SNOW ||
+          tile === TILE.HIGHLAND ||
           tile === TILE.WATER ||
           tile === TILE.LAVA ||
           tile === TILE.CHASM ||
@@ -78,6 +81,8 @@
           tile === TILE.SAND ||
           tile === TILE.ROAD ||
           tile === TILE.VOLCANIC ||
+          tile === TILE.SNOW ||
+          tile === TILE.HIGHLAND ||
           tile === TILE.BRIDGE ||
           tile === TILE.PILLAR;
       } else if (mode === "bridge") {
@@ -116,6 +121,11 @@
     castSummon() {
       const game = this.game;
       const link = game.link;
+      if (!game.hasSwordPowers()) {
+        game.spawnFloatingText(link.x, link.y - 26, "Summon sealed — Master Sword lost!", "#ff708c");
+        game.showToast("Summon is lost with the Master Sword! Reforge all 3 Shards to restore it.");
+        return false;
+      }
       const def = this.getSummonDef();
       const cost = this.getCost(def.cost);
       if (link.energy < cost) {
@@ -177,6 +187,11 @@
     castTerraform() {
       const game = this.game;
       const link = game.link;
+      if (!game.hasSwordPowers()) {
+        game.spawnFloatingText(link.x, link.y - 26, "Terraform sealed — Master Sword lost!", "#ff708c");
+        game.showToast("Terraform is lost with the Master Sword! Reforge all 3 Shards to restore it.");
+        return false;
+      }
       const def = this.getTerraDef();
       const cost = this.getCost(def.cost);
       const target = this.getTerraformTarget();
@@ -265,6 +280,8 @@
           tile === TILE.SAND ||
           tile === TILE.ROAD ||
           tile === TILE.VOLCANIC ||
+          tile === TILE.SNOW ||
+          tile === TILE.HIGHLAND ||
           tile === TILE.BRIDGE)
       ) {
         if (this.entityOverlapsTile(tx, ty)) {

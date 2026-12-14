@@ -101,6 +101,7 @@
 
       filter.type = "lowpass";
       filter.frequency.value = 210;
+      this.ambientFilter = filter;
 
       g.gain.value = 0.045;
       this.ambientGain = g;
@@ -111,6 +112,21 @@
       g.connect(this.masterGain);
       osc1.start();
       osc2.start();
+    },
+
+    setRegionMood(region) {
+      if (!this.ctx || !this.ambientFilter) return;
+      const freq = region === "sky_islands" ? 390 : region === "hyrule" ? 310 : 205;
+      this.ambientFilter.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.45);
+    },
+
+    footstep() {
+      this.noise(0.045, 520 + Math.random() * 180, 0.035);
+    },
+
+    land() {
+      this.noise(0.11, 340, 0.10);
+      this.tone(160, 82, 0.12, "sine", 0.08);
     },
 
     swordSlash(comboStep = 0) {
@@ -206,6 +222,20 @@
       } else {
         this.tone(783.99, 523.25, 0.12, "sine", 0.09);
       }
+    },
+
+    cookingFanfare() {
+      const notes = [523.25, 587.33, 659.25, 783.99, 659.25, 1046.5];
+      notes.forEach((n, idx) => {
+        this.tone(n, n * 1.02, idx === notes.length - 1 ? 0.42 : 0.09, "triangle", 0.16, idx * 0.09);
+      });
+      this.noise(0.28, 1900, 0.08);
+    },
+
+    shrineChime() {
+      this.tone(587.33, 587.33, 0.25, "sine", 0.14);
+      this.tone(880, 880, 0.28, "sine", 0.13, 0.09);
+      this.tone(1174.66, 1174.66, 0.45, "triangle", 0.15, 0.18);
     }
   };
 

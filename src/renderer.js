@@ -260,21 +260,41 @@
             }
             if (tile === TILE.TREE) {
               const sway = Math.sin(t * 2 + tx) * 1.8;
+              const isSnow = (tx < 85 && ty < 175 && (ty < 42 || ty > 88)) || Math.hypot(tx - 318, ty - 208) < 28;
+              const isSakura = Math.hypot(tx - 226, ty - 252) < 55;
+              const isPalm = tx < 144 && ty > 214;
               ctx.fillStyle = "rgba(0,0,0,0.32)";
               ctx.beginPath();
               ctx.ellipse(px + TILE_SIZE / 2, py + TILE_SIZE - 7, 15, 7, 0, 0, Math.PI * 2);
               ctx.fill();
               ctx.fillStyle = "#5b3b23";
               ctx.fillRect(px + 18, py + 17, 8, 19);
-              ctx.fillStyle = "#1b562b";
+              ctx.fillStyle = isSnow ? "#234f42" : isSakura ? "#e48aaa" : isPalm ? "#2c783c" : "#1b562b";
               ctx.beginPath();
               ctx.arc(px + 22 + sway, py + 11, 16, 0, Math.PI * 2);
               ctx.fill();
-              ctx.fillStyle = "#2b7a3f";
+              ctx.fillStyle = isSnow ? "#dce9f5" : isSakura ? "#ffc8dd" : isPalm ? "#3c944d" : "#2b7a3f";
               ctx.beginPath();
               ctx.arc(px + 18 + sway, py + 7, 10, 0, Math.PI * 2);
               ctx.fill();
             }
+            continue;
+          }
+
+          if (tile === TILE.SNOW) {
+            ctx.fillStyle = hash % 3 === 0 ? "#e6f2fc" : "#d8e7f4";
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            if (hash % 6 === 0) {
+              ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+              ctx.fillRect(px + 8, py + 12 + (hash % 10), 10, 2);
+            }
+            continue;
+          }
+
+          if (tile === TILE.HIGHLAND) {
+            const isCanyon = tx < 144 && ty > 214;
+            ctx.fillStyle = isCanyon ? (hash % 2 === 0 ? "#9e5c3e" : "#8c4e32") : (hash % 2 === 0 ? "#5a724a" : "#4d6340");
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
             continue;
           }
 
@@ -722,6 +742,104 @@
           ctx.fillRect(p.x - 5, p.y - 6, 5, 5);
           ctx.fillRect(p.x + 2, p.y - 2, 4, 5);
           ctx.fillRect(p.x - 4, p.y + 2, 4, 4);
+        } else if (p.type === "god_trace") {
+          const glow = Math.sin(t * 3.8 + p.x) * 0.25 + 0.75;
+          ctx.save();
+          ctx.strokeStyle = p.collected ? "rgba(79, 242, 196, 0.55)" : p.color || "#f4d57a";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = p.collected ? "rgba(79, 242, 196, 0.4)" : `rgba(244, 213, 122, ${glow})`;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - 13);
+          ctx.lineTo(p.x + 12, p.y + 8);
+          ctx.lineTo(p.x - 12, p.y + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (p.type === "geoglyph") {
+          const glow = Math.sin(t * 3.5 + p.x) * 0.25 + 0.75;
+          ctx.save();
+          ctx.strokeStyle = p.collected ? "rgba(79, 242, 196, 0.55)" : `rgba(244, 213, 122, ${glow})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 18, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = p.collected ? "rgba(79, 242, 196, 0.45)" : "#fff4b8";
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - 10);
+          ctx.quadraticCurveTo(p.x + 7, p.y + 3, p.x, p.y + 9);
+          ctx.quadraticCurveTo(p.x - 7, p.y + 3, p.x, p.y - 10);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.type === "depths_portal") {
+          const pulse = Math.sin(t * 4.2) * 0.3 + 0.7;
+          ctx.save();
+          ctx.fillStyle = "rgba(8, 3, 12, 0.85)";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(255, 59, 92, ${pulse})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.type === "cooking_pot") {
+          ctx.fillStyle = "#2b2f38";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ff8c2a";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 8 + Math.sin(t * 10) * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#f4d57a";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.type === "dungeon_entrance") {
+          ctx.save();
+          ctx.strokeStyle = p.color || "#4ff2c4";
+          ctx.lineWidth = 3.5;
+          ctx.strokeRect(p.x - 18, p.y - 18, 36, 36);
+          ctx.fillStyle = "rgba(8, 18, 28, 0.85)";
+          ctx.fillRect(p.x - 14, p.y - 14, 28, 28);
+          ctx.fillStyle = p.color || "#4ff2c4";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 7 + Math.sin(t * 4) * 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.type === "dungeon_switch") {
+          ctx.fillStyle = p.activated ? "#4ff2c4" : "#ff9b38";
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - 12);
+          ctx.lineTo(p.x + 11, p.y);
+          ctx.lineTo(p.x, p.y + 12);
+          ctx.lineTo(p.x - 11, p.y);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.type === "blessing_altar" || p.type === "dungeon_exit_portal") {
+          ctx.strokeStyle = "#4ff2c4";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      if (window.ZeldaMultiplayer) {
+        for (const rp of window.ZeldaMultiplayer.getVisiblePeers(game.map.region)) {
+          ctx.fillStyle = rp.tunicColor || "#2eb872";
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#4ff2c4";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.font = "700 11px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#cffcf1";
+          ctx.fillText(`${rp.avatarIcon || "🗡️"} ${rp.displayName || "Ally"}`, rp.x, rp.y - 17);
         }
       }
 
@@ -1419,6 +1537,46 @@
         ctx.fill();
         ctx.fillStyle = "#57ffe0";
         ctx.fillRect(-7, -6 + hover, 14, 5);
+      } else if (e.kind === "moblin") {
+        const bob = Math.sin(time * 7 + e.x) * 1.8;
+        ctx.fillStyle = flash ? "#ffffff" : "#9b5038";
+        ctx.beginPath(); ctx.ellipse(0, 2 + bob, 14, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffaa38"; ctx.fillRect(-5, -9 + bob, 3, 3); ctx.fillRect(2, -9 + bob, 3, 3);
+      } else if (e.kind === "horriblin") {
+        ctx.fillStyle = flash ? "#ffffff" : "#5e5068";
+        ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#c49d72"; ctx.fillRect(-2, -14, 4, 8);
+        ctx.fillStyle = "#ffe058"; ctx.fillRect(-4, -4, 3, 2); ctx.fillRect(1, -4, 3, 2);
+      } else if (e.kind === "aerocuda") {
+        const flap = Math.sin(time * 12 + e.x) * 7;
+        ctx.fillStyle = flash ? "#ffffff" : "#485478";
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(-22, -8 + flap); ctx.lineTo(-10, 6);
+        ctx.moveTo(0, 0); ctx.lineTo(22, -8 + flap); ctx.lineTo(10, 6);
+        ctx.fill();
+        ctx.fillStyle = "#6b7ea8"; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+      } else if (e.kind === "like_like") {
+        ctx.fillStyle = flash ? "#ffffff" : "#8a5c4b";
+        ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+        if ((e.vulnerableTimer || 0) > 0) {
+          ctx.fillStyle = "#ffaa22";
+          ctx.beginPath(); ctx.arc(0, -2, 7, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (e.kind === "gloom_spawn") {
+        ctx.fillStyle = "rgba(180, 10, 48, 0.45)";
+        ctx.beginPath(); ctx.arc(0, 2, 22, 0, Math.PI * 2); ctx.fill();
+        for (let h = 0; h < 5; h++) {
+          const ha = -1.2 + h * 0.6 + Math.sin(time * 6 + h) * 0.15;
+          ctx.strokeStyle = "#3a0616"; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(Math.sin(ha) * 16, -12 - Math.cos(ha) * 6); ctx.stroke();
+          ctx.fillStyle = "#ffe058"; ctx.beginPath(); ctx.arc(Math.sin(ha) * 16, -12 - Math.cos(ha) * 6, 3, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (e.kind === "lynel") {
+        ctx.fillStyle = flash ? "#ffffff" : "#2d282e";
+        ctx.beginPath(); ctx.ellipse(0, 4, 18, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e8e4ec";
+        ctx.beginPath(); ctx.arc(0, -8, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff4020"; ctx.fillRect(-5, -10, 3, 3); ctx.fillRect(2, -10, 3, 3);
       } else if (e.kind === "soldier_construct") {
         const hover = Math.sin(time * 5 + e.x) * 2;
         ctx.fillStyle = flash ? "#ffffff" : "#446257";
@@ -2069,9 +2227,10 @@
       ctx.save();
 
       // 1. TOP-LEFT TOTK STATUS CLUSTER (Hearts, Zonai Battery Cells, On-Screen Stamina Ring, Resources & Sage Vows)
-      const totalHearts = Math.ceil(link.maxHp / 4);
-      const heartCols = Math.min(8, totalHearts);
-      const heartRows = Math.ceil(totalHearts / 8);
+      const extraHearts = Math.ceil((link.bonusHp || 0) / 4);
+      const totalDrawHearts = totalHearts + extraHearts;
+      const heartCols = Math.min(10, totalDrawHearts);
+      const heartRows = Math.ceil(totalDrawHearts / 10);
       const panelW = Math.max(276, 36 + heartCols * 24);
       const panelH = 88 + (heartRows - 1) * 22;
 
@@ -2083,12 +2242,21 @@
       ctx.stroke();
 
       for (let i = 0; i < totalHearts; i++) {
-        const col = i % 8;
-        const row = Math.floor(i / 8);
+        const col = i % 10;
+        const row = Math.floor(i / 10);
         const hx = 34 + col * 24;
         const hy = 31 + row * 22;
         const quarters = Math.max(0, Math.min(4, link.hp - i * 4));
         this.drawHeartIcon(ctx, hx, hy, quarters / 4, link.hp === link.maxHp);
+      }
+      for (let g = 0; g < extraHearts; g++) {
+        const idx = totalHearts + g;
+        const col = idx % 10;
+        const row = Math.floor(idx / 10);
+        const hx = 34 + col * 24;
+        const hy = 31 + row * 22;
+        const q = Math.max(0, Math.min(4, (link.bonusHp || 0) - g * 4));
+        this.drawHeartIcon(ctx, hx, hy, q / 4, false, "#ffe14d");
       }
 
       const rowY = 50 + (heartRows - 1) * 22;
@@ -2190,8 +2358,24 @@
         ctx.stroke();
       }
 
-      // Context interaction prompt near Link
-      if (game.nearbyPrompt && !game.dialogueActive && !game.paused) {
+      // Screen-space low-heart & damage vignette feedback
+      const hurtFlash = link.invulnTimer > 0.52 ? (link.invulnTimer - 0.52) / 0.33 : 0;
+      const lowHpPulse = link.hp <= 4 && link.hp > 0 ? 0.18 + Math.sin(game.time * 5.5) * 0.1 : 0;
+      const vigAlpha = Math.min(0.45, Math.max(hurtFlash * 0.42, lowHpPulse));
+      if (vigAlpha > 0.02) {
+        const vig = ctx.createRadialGradient(
+          width * 0.5, height * 0.5, Math.min(width, height) * 0.34,
+          width * 0.5, height * 0.5, Math.max(width, height) * 0.72
+        );
+        vig.addColorStop(0, "rgba(255, 25, 60, 0)");
+        vig.addColorStop(1, `rgba(215, 20, 52, ${vigAlpha})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // Context interaction prompt near Link (3D mode draws projected prompt via renderer3d)
+      const in3D = Boolean(game.use3D && game.renderer3d && game.renderer3d.ready);
+      if (!in3D && game.nearbyPrompt && !game.dialogueActive && !game.paused) {
         const px = width / 2 + (link.x - game.camera.x);
         const py = height / 2 + (link.y - game.camera.y) - 42 - link.flyZ;
         ctx.font = "600 12px Segoe UI, sans-serif";
@@ -2208,7 +2392,9 @@
       }
 
       // 2. BOTTOM-RIGHT TOTK PURAH PAD MINIMAP + COMPASS + SENSOR + COORDINATES
-      this.drawMiniMap(ctx, game, width - 170, height - 186, 152, 152);
+      if (!window.ZeldaCloud || window.ZeldaCloud.settings.showMinimap !== false) {
+        this.drawMiniMap(ctx, game, width - 170, height - 186, 152, 152);
+      }
 
       ctx.restore();
     },
@@ -2228,6 +2414,9 @@
       ctx.fill();
       let regionLabel = "DEPTHS · SANCTUM";
       if (map.region === "sky_islands") regionLabel = "SKY · GREAT SKY ISLANDS";
+      else if (map.region === "depth_finale") regionLabel = "DEPTHS · FINAL SANCTUM";
+      else if (map.region === "shrine_trial") regionLabel = "ZONAI SHRINE OF LIGHT";
+      else if (map.region && map.region.startsWith("dungeon_")) regionLabel = map.meta?.title || "HYRULE TEMPLE";
       else if (map.region === "hyrule") regionLabel = game.getHyruleSubregionName();
       ctx.fillStyle = map.region === "sky_islands" || map.region === "hyrule" ? "#f4d57a" : "#4ff2c4";
       ctx.fillText(regionLabel, cx, y - 9);
@@ -2280,10 +2469,21 @@
       let nearSecret = false;
       const sensorDist = game.activeVows.has("purah") ? 420 : 250;
       for (const p of map.props) {
-        if ((p.type === "chest" && !p.opened) || (p.type === "shrine" && !p.used) || (p.type === "sword_shard" && !p.collected)) {
+        if ((p.type === "chest" && !p.opened) || (p.type === "shrine" && !p.used) || (p.type === "sword_shard" && !p.collected) || (p.type === "geoglyph" && !p.collected) || (p.type === "god_trace" && !p.collected) || p.type === "depths_portal") {
           const mx = ox + (p.x / TILE_SIZE - sx) * cw;
           const my = oy + (p.y / TILE_SIZE - sy) * ch;
-          ctx.fillStyle = p.type === "sword_shard" ? "#ffffff" : p.type === "shrine" ? "#56f275" : "#58b8ff";
+          ctx.fillStyle =
+            p.type === "sword_shard"
+              ? "#ffffff"
+              : p.type === "god_trace"
+              ? (p.color || "#ffe066")
+              : p.type === "shrine"
+              ? "#56f275"
+              : p.type === "geoglyph"
+              ? "#f4d57a"
+              : p.type === "depths_portal"
+              ? "#ff3b5c"
+              : "#58b8ff";
           ctx.fillRect(mx - 2, my - 2, 4, 4);
           if (Math.hypot(p.x - game.link.x, p.y - game.link.y) < sensorDist) nearSecret = true;
         }
@@ -2312,6 +2512,13 @@
           5,
           5
         );
+      }
+
+      if (window.ZeldaMultiplayer) {
+        ctx.fillStyle = "#56f2c8";
+        for (const rp of window.ZeldaMultiplayer.getVisiblePeers(map.region)) {
+          ctx.fillRect(ox + (rp.x / TILE_SIZE - sx) * cw - 2.5, oy + (rp.y / TILE_SIZE - sy) * ch - 2.5, 5, 5);
+        }
       }
 
       // Directional Link arrow on minimap
@@ -2345,8 +2552,50 @@
       ctx.fillText("W", cx - r + 7, cy + 3);
       ctx.fillText("E", cx + r - 7, cy + 3);
 
+      // Compass rim waypoint pointer toward closest uncollected Master Sword Shard or Sky Portal
+      let navTarget = null;
+      let navDist = Infinity;
+      let navColor = "#ffffff";
+      for (const p of map.props) {
+        if (
+          (p.type === "sword_shard" && !p.collected) ||
+          (p.type === "god_trace" && !p.collected) ||
+          (map.region === "sky_islands" && p.type === "dive_portal") ||
+          (map.region === "hyrule" && !game.link.swordBroken && game.link.swordShards >= 3 && p.type === "depths_portal")
+        ) {
+          const d = Math.hypot(p.x - game.link.x, p.y - game.link.y);
+          if (d < navDist) {
+            navDist = d;
+            navTarget = p;
+            navColor = p.type === "dive_portal" ? "#4ff2c4" : p.type === "depths_portal" ? "#ff3b5c" : p.type === "god_trace" ? "#ffe066" : "#fff5b8";
+          }
+        }
+      }
+      if (navTarget && navDist > 75) {
+        const ang = Math.atan2(navTarget.y - game.link.y, navTarget.x - game.link.x);
+        ctx.save();
+        ctx.translate(cx + Math.cos(ang) * (r + 1), cy + Math.sin(ang) * (r + 1));
+        ctx.rotate(ang);
+        ctx.fillStyle = navColor;
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-3, -4);
+        ctx.lineTo(-3, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Purah Pad Proximity Sensor Indicator (left of minimap)
       const sensorPulse = nearSecret ? Math.sin(game.time * 8) * 0.5 + 0.5 : 0;
+      if (nearSecret) {
+        const ringP = (game.time * 1.6) % 1;
+        ctx.strokeStyle = `rgba(79, 242, 196, ${(1 - ringP) * 0.65})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(x - 16, cy + 44, 13 + ringP * 11, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = "rgba(9, 15, 22, 0.85)";
       ctx.strokeStyle = nearSecret ? "#4ff2c4" : "rgba(228, 195, 109, 0.35)";
       ctx.lineWidth = 1.4;
@@ -2360,7 +2609,7 @@
       ctx.fill();
 
       // TotK Live X / Y / Z Coordinates under minimap
-      const refCenter = map.region === "hyrule" ? 120 : 21.5;
+      const refCenter = map.region === "hyrule" ? Math.floor(map.width / 2) : 21.5;
       const coordX = Math.round((linkTx - refCenter) * 12);
       const coordY = Math.round((refCenter - linkTy) * 12);
       const coordZ =
@@ -2379,7 +2628,7 @@
       ctx.restore();
     },
 
-    drawHeartIcon(ctx, x, y, fillRatio, fullGlow) {
+    drawHeartIcon(ctx, x, y, fillRatio, fullGlow, fillOverride = null) {
       ctx.save();
       ctx.translate(x, y);
       ctx.beginPath();
@@ -2396,16 +2645,123 @@
       if (fillRatio > 0) {
         ctx.save();
         ctx.clip();
-        ctx.fillStyle = "#ff3b5c";
+        ctx.fillStyle = fillOverride || "#ff3b5c";
         ctx.fillRect(-10, -9, 20 * fillRatio, 18);
-        ctx.fillStyle = "rgba(255, 195, 210, 0.45)";
+        ctx.fillStyle = fillOverride ? "rgba(255, 252, 220, 0.55)" : "rgba(255, 195, 210, 0.45)";
         ctx.fillRect(-6, -6, 3, 3);
         ctx.restore();
       }
-      ctx.strokeStyle = fullGlow ? "#f7de79" : "#9c5362";
+      ctx.strokeStyle = fillOverride ? "#fff4a8" : fullGlow ? "#f7de79" : "#9c5362";
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
+    },
+
+    drawCompassTracker(canvas, game) {
+      if (!canvas || !game || !game.link || !game.map) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const camYaw = game.use3D
+        ? (game.camera.yaw || 0)
+        : (game.link.facingAngle + Math.PI * 0.5);
+      const wrapPi = (a) => {
+        let r = a;
+        while (r > Math.PI) r -= Math.PI * 2;
+        while (r < -Math.PI) r += Math.PI * 2;
+        return r;
+      };
+      const fovHalf = 1.32; // ~75 deg half-span each side
+      const angToX = (ang) => {
+        const diff = wrapPi(ang - camYaw);
+        if (Math.abs(diff) > fovHalf) return null;
+        return w * 0.5 + (diff / fovHalf) * (w * 0.47);
+      };
+
+      // Ticks & Cardinal Headings
+      const cardinals = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+      ctx.textAlign = "center";
+      for (let deg = 0; deg < 360; deg += 15) {
+        const rad = (deg * Math.PI) / 180;
+        const x = angToX(rad);
+        if (x === null) continue;
+        const lbl = cardinals[deg];
+        ctx.strokeStyle = lbl ? "rgba(228, 195, 109, 0.72)" : "rgba(255, 255, 255, 0.22)";
+        ctx.lineWidth = lbl ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(x, lbl ? 2 : 5);
+        ctx.lineTo(x, lbl ? 9 : 10);
+        ctx.stroke();
+        if (lbl) {
+          ctx.font = deg % 90 === 0 ? "800 11px Cinzel, serif" : "700 9.5px Segoe UI, sans-serif";
+          ctx.fillStyle = deg === 0 ? "#ff8a8a" : deg % 90 === 0 ? "#f4d57a" : "#98aab8";
+          ctx.fillText(lbl, x, 20);
+        }
+      }
+
+      // Collect live landmarks & targets inside current region
+      const lx = game.link.x;
+      const ly = game.link.y;
+      const pins = [];
+
+      if (game.customPin && game.customPin.region === game.map.region) {
+        pins.push({ x: game.customPin.x, y: game.customPin.y, icon: "⭐", col: "#ffe46b", pri: 10 });
+      }
+      for (const p of game.map.props) {
+        if (p.type === "sword_shard" && !p.collected) pins.push({ x: p.x, y: p.y, icon: "🗡️", col: "#4ff2c4", pri: 8 });
+        else if (p.type === "god_trace" && !p.collected) pins.push({ x: p.x, y: p.y, icon: "🔺", col: p.color || "#f4d57a", pri: 8 });
+        else if (p.type === "dungeon_entrance") pins.push({ x: p.x, y: p.y, icon: "🏛️", col: p.color || "#ff9e44", pri: 7 });
+        else if (p.type === "shrine" && !p.used) pins.push({ x: p.x, y: p.y, icon: "⛩️", col: "#56f275", pri: 6 });
+        else if (p.type === "cooking_pot") pins.push({ x: p.x, y: p.y, icon: "🍲", col: "#ffb44d", pri: 4 });
+        else if (p.type === "depths_portal" || p.type === "dive_portal" || p.type === "blessing_altar" || p.type === "dungeon_exit_portal") {
+          pins.push({ x: p.x, y: p.y, icon: p.type === "depths_portal" ? "🕳️" : "✨", col: "#ff6e88", pri: 7 });
+        }
+      }
+      if (game.map.towers) {
+        for (const tw of game.map.towers) {
+          pins.push({ x: tw.x, y: tw.y, icon: "🗼", col: game.unlockedTowers.has(tw.id) ? "#4ff2c4" : "#ff9b42", pri: 5 });
+        }
+      }
+      if (window.ZeldaMultiplayer) {
+        for (const rp of window.ZeldaMultiplayer.getVisiblePeers(game.map.region)) {
+          pins.push({ x: rp.x, y: rp.y, icon: rp.avatarIcon || "🟢", col: "#4ff2c4", pri: 9 });
+        }
+      }
+
+      // Draw closest/highest priority pins within visibility/radar range
+      const pxPerM = TILE_SIZE / 2.2;
+      pins.sort((a, b) => {
+        if (b.pri !== a.pri) return b.pri - a.pri;
+        return Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly);
+      });
+      const shown = [];
+      for (const pin of pins) {
+        const dist = Math.hypot(pin.x - lx, pin.y - ly);
+        if (pin.pri <= 6 && dist > 1650 && shown.length > 6) continue;
+        const ang = Math.atan2(pin.x - lx, -(pin.y - ly));
+        const px = angToX(ang);
+        if (px === null) continue;
+        if (shown.some((sx) => Math.abs(sx - px) < 26)) continue;
+        shown.push(px);
+        const meters = Math.round(dist / pxPerM);
+        ctx.font = "13px Segoe UI Emoji, Segoe UI, sans-serif";
+        ctx.fillText(pin.icon, px, 31);
+        ctx.font = "700 8.5px Consolas, monospace";
+        ctx.fillStyle = pin.col;
+        ctx.fillText(`${meters}m`, px, 41);
+        if (shown.length >= 11) break;
+      }
+
+      // Center Reference Needle
+      ctx.fillStyle = "#4ff2c4";
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, 11);
+      ctx.lineTo(w * 0.5 - 4, 3);
+      ctx.lineTo(w * 0.5 + 4, 3);
+      ctx.closePath();
+      ctx.fill();
     },
 
     roundRect(ctx, x, y, w, h, r) {

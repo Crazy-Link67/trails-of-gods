@@ -44,6 +44,11 @@
       flyZ: 0,
       swordBroken: false,
       swordShards: 0,
+      armorLevel: 0,
+      bonusHp: 0,
+      attackBuffTimer: 0,
+      speedBuffTimer: 0,
+      lightBlessings: 0,
       lastSafeX: 21.5 * TILE_SIZE,
       lastSafeY: 9.4 * TILE_SIZE
     };
@@ -127,6 +132,49 @@
           dmg: 3,
           hitFlash: 0,
           stunTimer: 0,
+          windupTimer: 0,
+          attackCooldown: 0,
+          flies: false
+        });
+      } else if (kind === "horriblin") {
+        list.push({
+          id: `e_${list.length}`,
+          kind,
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          radius: 14,
+          hp: 15,
+          maxHp: 15,
+          speed: 112,
+          dmg: 4,
+          hitFlash: 0,
+          stunTimer: 0,
+          windupTimer: 0,
+          attackCooldown: 0,
+          flies: false
+        });
+      } else if (kind === "like_like") {
+        list.push({
+          id: `e_${list.length}`,
+          kind,
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          hp: 18,
+          maxHp: 18,
+          speed: 28,
+          dmg: 4,
+          armored: true,
+          rangedKind: "fireball",
+          fireRate: 2.9,
+          fireTimer: 1.8,
+          hitFlash: 0,
+          stunTimer: 0,
+          windupTimer: 0,
           attackCooldown: 0,
           flies: false
         });
@@ -137,9 +185,11 @@
     spawn("chuchu", 17, 18);
     spawn("chuchu", 25, 18);
     spawn("keese", 21, 15);
+    spawn("horriblin", 14, 18);
 
     // East Trial Alcove guardians
     spawn("bokoblin", 34, 16);
+    spawn("like_like", 35, 18);
     spawn("bokoblin", 34, 20);
     spawn("keese", 36, 18);
 
@@ -151,21 +201,23 @@
     const spawnSky = (kind, tx, ty) => {
       const x = (tx + 0.5) * TILE_SIZE;
       const y = (ty + 0.5) * TILE_SIZE;
-      if (kind === "keese") {
+      if (kind === "keese" || kind === "aerocuda") {
+        const isAero = kind === "aerocuda";
         list.push({
           id: `sky_${list.length}`,
-          kind: "keese",
+          kind,
           x,
           y,
           vx: 0,
           vy: 0,
-          radius: 11,
-          hp: 3,
-          maxHp: 3,
-          speed: 120,
-          dmg: 2,
+          radius: isAero ? 14 : 11,
+          hp: isAero ? 11 : 3,
+          maxHp: isAero ? 11 : 3,
+          speed: isAero ? 145 : 120,
+          dmg: isAero ? 3 : 2,
           hitFlash: 0,
           stunTimer: 0,
+          windupTimer: 0,
           attackCooldown: 0,
           flies: true
         });
@@ -199,8 +251,9 @@
     spawnSky("soldier_construct", 33, 19);
 
     // West Overlook Isle
-    spawnSky("keese", 7, 17);
+    spawnSky("aerocuda", 7, 17);
     spawnSky("soldier_construct", 7, 19);
+    spawnSky("aerocuda", 35, 18);
 
     // South Skyforge Mini-Boss: Captain Construct
     list.push({
@@ -231,8 +284,8 @@
       vx: 0,
       vy: 0,
       radius: 20,
-      hp: 46,
-      maxHp: 46,
+      hp: 72,
+      maxHp: 72,
       visible: false,
       active: false,
       facingAngle: Math.PI / 2,
@@ -242,8 +295,39 @@
       dashGhosts: [],
       hitFlash: 0,
       stunTimer: 0,
-      waveCount: 0
+      waveCount: 0,
+      isFinaleForm: false
     };
+  }
+
+  function getMoveInputVector(game) {
+    let rawX = 0;
+    let rawY = 0;
+    if (game.keys["KeyW"] || (!game.use3D && game.keys["ArrowUp"])) rawY -= 1;
+    if (game.keys["KeyS"] || (!game.use3D && game.keys["ArrowDown"])) rawY += 1;
+    if (game.keys["KeyA"] || (!game.use3D && game.keys["ArrowLeft"])) rawX -= 1;
+    if (game.keys["KeyD"] || (!game.use3D && game.keys["ArrowRight"])) rawX += 1;
+
+    if (rawX === 0 && rawY === 0) return { mx: 0, my: 0, moving: false };
+    const len = Math.hypot(rawX, rawY);
+    rawX /= len;
+    rawY /= len;
+
+    if (game.use3D && game.camera && game.camera.yaw) {
+      // Transform input relative to 3D camera yaw (W = forward along view)
+      const cy = Math.cos(game.camera.yaw);
+      const sy = Math.sin(game.camera.yaw);
+      const fwdX = sy;
+      const fwdY = -cy;
+      const rightX = cy;
+      const rightY = sy;
+      const fwdAmt = -rawY;
+      const mx = rightX * rawX + fwdX * fwdAmt;
+      const my = rightY * rawX + fwdY * fwdAmt;
+      const wlen = Math.hypot(mx, my) || 1;
+      return { mx: mx / wlen, my: my / wlen, moving: true };
+    }
+    return { mx: rawX, my: rawY, moving: true };
   }
 
   function updateLink(game, dt) {
@@ -268,8 +352,10 @@
       if (link.dashGhosts[i].alpha <= 0) link.dashGhosts.splice(i, 1);
     }
 
-    // Aim toward mouse if mouse has moved
-    if (game.mouse.hasMoved) {
+    // Aim straight along First-Person view yaw, or toward mouse in Top/3rd-person!
+    if (game.use3D && game.camera && game.camera.mode === "first") {
+      link.facingAngle = (game.camera.yaw || 0) - Math.PI * 0.5;
+    } else if (game.mouse.hasMoved) {
       link.facingAngle = Math.atan2(game.mouse.worldY - link.y, game.mouse.worldX - link.x);
     }
 
@@ -289,22 +375,10 @@
       link.sidonHealTimer = 0;
     }
 
-    // Movement input (WASD + Arrows fallback)
-    let mx = 0;
-    let my = 0;
-    if (game.keys["KeyW"] || game.keys["ArrowUp"]) my -= 1;
-    if (game.keys["KeyS"] || game.keys["ArrowDown"]) my += 1;
-    if (game.keys["KeyA"] || game.keys["ArrowLeft"]) mx -= 1;
-    if (game.keys["KeyD"] || game.keys["ArrowRight"]) mx += 1;
-
-    const moving = mx !== 0 || my !== 0;
-    if (moving) {
-      const len = Math.hypot(mx, my);
-      mx /= len;
-      my /= len;
-      if (!game.mouse.hasMoved) {
-        link.facingAngle = Math.atan2(my, mx);
-      }
+    // Movement input (camera-relative WASD in 3D; WASD + Arrows fallback in 2D)
+    const { mx, my, moving } = getMoveInputVector(game);
+    if (moving && !game.mouse.hasMoved) {
+      link.facingAngle = Math.atan2(my, mx);
     }
 
     const prevX = link.x;
@@ -359,6 +433,9 @@
 
         let speedBase = game.activeVows.has("tulin") ? 228 : 206;
         if (game.activeVows.has("paya")) speedBase += 22;
+        if ((link.speedBuffTimer || 0) > 0) speedBase *= 1.24;
+        link.speedBuffTimer = Math.max(0, (link.speedBuffTimer || 0) - dt);
+        link.attackBuffTimer = Math.max(0, (link.attackBuffTimer || 0) - dt);
         const speed = link.shielding ? speedBase * 0.58 : link.spinCharge > 0.2 ? speedBase * 0.72 : speedBase;
         if (moving) {
           link.x += mx * speed * dt;
@@ -405,7 +482,12 @@
     const movedStep = Math.hypot(link.x - prevX, link.y - prevY);
     link.isMoving = movedStep > 0.35;
     if (link.isMoving) {
+      const prevStepIdx = Math.floor((link.walkPhase || 0) / Math.PI);
       link.walkPhase += dt * 13;
+      const nextStepIdx = Math.floor(link.walkPhase / Math.PI);
+      if (!link.flying && nextStepIdx !== prevStepIdx) {
+        window.ZeldaAudio.footstep();
+      }
     }
     if (movedStep > 0) {
       link.distanceMoved = (link.distanceMoved || 0) + movedStep;
@@ -482,14 +564,9 @@
       return;
     }
 
-    let mx = 0;
-    let my = 0;
-    if (game.keys["KeyW"] || game.keys["ArrowUp"]) my -= 1;
-    if (game.keys["KeyS"] || game.keys["ArrowDown"]) my += 1;
-    if (game.keys["KeyA"] || game.keys["ArrowLeft"]) mx -= 1;
-    if (game.keys["KeyD"] || game.keys["ArrowRight"]) mx += 1;
+    const { mx, my, moving } = getMoveInputVector(game);
 
-    link.dashAngle = mx !== 0 || my !== 0 ? Math.atan2(my, mx) : link.facingAngle;
+    link.dashAngle = moving ? Math.atan2(my, mx) : link.facingAngle;
     link.stamina -= cost;
     if (link.stamina <= 1) link.exhausted = true;
     link.dashTimer = 0.17;
@@ -547,7 +624,9 @@
     const isSpin = link.isSpinAttack;
     const reach = isSpin ? 66 : link.swordBroken ? 45 : 56;
     const baseDmg = isSpin ? (game.activeVows.has("riju") ? 5 : 4) : link.comboStep === 0 ? 3 : 2;
-    const dmg = game.activeVows.has("yunobo") ? baseDmg * 1.25 : baseDmg;
+    let dmg = game.activeVows.has("yunobo") ? baseDmg * 1.25 : baseDmg;
+    if (game.flags && game.flags.dinPowerBoost) dmg *= 1.2;
+    if ((link.attackBuffTimer || 0) > 0) dmg *= 1.35;
 
     const inSwordArc = (tx, ty, extraRadius = 0) => {
       const dx = tx - link.x;
@@ -569,14 +648,19 @@
         game.spawnBurst(p.x, p.y, "#c28658", 12);
         window.ZeldaAudio.hitEnemy();
         const roll = Math.random();
-        if (roll < 0.14) {
-          game.inventory.hearty_apple = (game.inventory.hearty_apple || 0) + 1;
-          game.spawnFloatingText(p.x, p.y - 16, "+1 Hearty Apple", "#ff8a8a");
-        } else if (roll < 0.5) {
+        if (roll < 0.28) {
+          const potFoods = ["hearty_apple", "hylian_shroom", "courser_honey", "endura_carrot", "mighty_banana", "sunshroom"];
+          const fid = potFoods[Math.floor(Math.random() * potFoods.length)];
+          game.inventory[fid] = (game.inventory[fid] || 0) + 1;
+          const fn = window.ZeldaData.ITEMS[fid] ? window.ZeldaData.ITEMS[fid].name : fid;
+          game.spawnFloatingText(p.x, p.y - 16, `+1 ${fn}`, "#80f28b");
+        } else if (roll < 0.56) {
           game.pickups.push({ kind: "heart", x: p.x, y: p.y });
         } else {
           game.pickups.push({ kind: "rupee", x: p.x, y: p.y, value: Math.random() < 0.35 ? 5 : 1 });
         }
+      } else if (p.type === "dungeon_switch" && !p.activated && inSwordArc(p.x, p.y, 16)) {
+        if (game.activateDungeonSwitch) game.activateDungeonSwitch(p);
       } else if (p.type === "ore" && !p.broken && inSwordArc(p.x, p.y, 12)) {
         p.broken = true;
         game.spawnBurst(p.x, p.y, "#4ff2c4", 18);
@@ -617,7 +701,7 @@
       if (e.hp <= 0 || link.hitTargetsThisSwing.has(e.id)) continue;
       if (inSwordArc(e.x, e.y, e.radius)) {
         link.hitTargetsThisSwing.add(e.id);
-        game.damageEnemy(e, dmg, Math.atan2(e.y - link.y, e.x - link.x), 210);
+        game.damageEnemy(e, dmg, Math.atan2(e.y - link.y, e.x - link.x), 210, 0, isSpin);
       }
     }
 
@@ -706,6 +790,7 @@
       }
 
       if (s.swingTimer > 0) s.swingTimer = Math.max(0, s.swingTimer - dt);
+      s.isMoving = false;
 
       // Construct or Spirit Wolf AI
       s.cooldown -= dt;
@@ -717,11 +802,14 @@
         if (dist > 34) {
           s.x += Math.cos(ang) * speed * dt;
           s.y += Math.sin(ang) * speed * dt;
+          s.vx = Math.cos(ang) * speed;
+          s.vy = Math.sin(ang) * speed;
+          s.isMoving = true;
         }
         if (s.cooldown <= 0) {
           if (s.kind === "construct" && dist <= 220) {
             s.cooldown = 0.95;
-            s.swingTimer = 0.25;
+            s.swingTimer = 0.28;
             if (dist <= 48) {
               if (target === game.ganondorf) game.damageGanondorf(2.2 * s.attackBoost, ang, 70);
               else game.damageEnemy(target, 2.5 * s.attackBoost, ang, 140);
@@ -739,7 +827,7 @@
             }
           } else if (s.kind === "wolf" && dist <= 52) {
             s.cooldown = 0.65;
-            s.swingTimer = 0.24;
+            s.swingTimer = 0.26;
             if (target === game.ganondorf) game.damageGanondorf(2.0 * s.attackBoost, ang, 90);
             else game.damageEnemy(target, 2.2 * s.attackBoost, ang, 175);
             game.spawnBurst(target.x, target.y, "#7dd4ff", 7);
@@ -750,9 +838,16 @@
         const dLink = Math.hypot(game.link.x - s.x, game.link.y - s.y);
         if (dLink > 68) {
           const ang = Math.atan2(game.link.y - s.y, game.link.x - s.x);
+          s.facingAngle = ang;
           const speed = s.kind === "wolf" ? 165 : 115;
           s.x += Math.cos(ang) * speed * dt;
           s.y += Math.sin(ang) * speed * dt;
+          s.vx = Math.cos(ang) * speed;
+          s.vy = Math.sin(ang) * speed;
+          s.isMoving = true;
+        } else {
+          s.vx = (s.vx || 0) * 0.8;
+          s.vy = (s.vy || 0) * 0.8;
         }
       }
 
@@ -801,7 +896,7 @@
 
     for (const e of game.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - bomb.x, e.y - bomb.y) < 95) {
-        game.damageEnemy(e, dmg, Math.atan2(e.y - bomb.y, e.x - bomb.x), 240, 0.8);
+        game.damageEnemy(e, dmg, Math.atan2(e.y - bomb.y, e.x - bomb.x), 240, 0.8, true);
       }
     }
     if (game.ganondorf && game.ganondorf.visible && game.ganondorf.active) {
@@ -812,18 +907,37 @@
   }
 
   function updateEnemies(game, dt) {
-    for (const e of game.enemies) {
+    for (let idx = 0; idx < game.enemies.length; idx++) {
+      const e = game.enemies[idx];
       if (e.hp <= 0) continue;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackCooldown > 0) e.attackCooldown -= dt;
+      if (e.castTimer > 0) e.castTimer = Math.max(0, e.castTimer - dt);
+      e.isMoving = false;
+      e.moveSpeed = 0;
+
+      // Like Like alternating shell/vulnerable pearl weak-spot cycle
+      if (e.kind === "like_like") {
+        e.cycleTimer = (e.cycleTimer ?? (e.x * 0.01) % 3) + dt;
+        const mod = e.cycleTimer % 4.2;
+        if (mod > 2.3) {
+          e.armored = false;
+          e.vulnerableTimer = Math.max(0.05, 4.2 - mod);
+        } else {
+          e.armored = true;
+          e.vulnerableTimer = 0;
+        }
+      }
 
       // Evermean ambush tree awakening when Link approaches or hits it!
       if (e.kind === "evermean" && e.disguised) {
         const dLink = Math.hypot(game.link.x - e.x, game.link.y - e.y);
         if (dLink < 135 || e.hp < e.maxHp) {
           e.disguised = false;
+          e.facingAngle = Math.atan2(game.link.y - e.y, game.link.x - e.x);
           e.stunTimer = 0.35;
-          game.spawnBurst(e.x, e.y, "#4ea854", 16);
+          game.spawnBurst(e.x, e.y, "#4ea854", 18);
+          game.spawnShockwave(e.x, e.y, 76, "#56f275", 3);
           game.spawnFloatingText(e.x, e.y - 26, "Evermean Ambush!", "#ff5b7e");
           window.ZeldaAudio.hitEnemy();
         }
@@ -832,6 +946,7 @@
 
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
+        e.windupTimer = 0;
         e.x += e.vx * dt;
         e.y += e.vy * dt;
         e.vx *= 0.85;
@@ -855,20 +970,103 @@
         }
       }
 
-      if (bestDist < 310) {
+      if (bestDist < 360) {
         const ang = Math.atan2(target.y - e.y, target.x - e.x);
-        e.x += Math.cos(ang) * e.speed * dt;
-        e.y += Math.sin(ang) * e.speed * dt;
+        e.facingAngle = ang;
 
-        if (bestDist < e.radius + (target.radius || 13) + 4 && e.attackCooldown <= 0) {
-          e.attackCooldown = 1.0;
-          if (target === game.link) {
-            game.damageLink(e.dmg, e.x, e.y, 180);
-          } else {
-            target.life -= 2.5;
-            game.spawnBurst(target.x, target.y, "#ff4d6d", 6);
+        // Soft separation from adjacent enemies so packs flank cleanly instead of overlapping
+        let sepX = 0, sepY = 0;
+        for (let j = 0; j < game.enemies.length; j++) {
+          if (j === idx) continue;
+          const o = game.enemies[j];
+          if (o.hp <= 0) continue;
+          const dx = e.x - o.x, dy = e.y - o.y;
+          const minD = e.radius + o.radius + 6;
+          if (Math.abs(dx) < minD && Math.abs(dy) < minD) {
+            const d = Math.hypot(dx, dy);
+            if (d > 0.1 && d < minD) {
+              const push = (minD - d) / minD;
+              sepX += (dx / d) * push * 88;
+              sepY += (dy / d) * push * 88;
+            }
           }
         }
+
+        // Handle active melee wind-up telegraph before impact!
+        if ((e.windupTimer || 0) > 0) {
+          e.windupTimer -= dt;
+          if (e.windupTimer <= 0) {
+            const strikeDur = e.kind === "lizalfos" || e.kind === "shard_boss" || e.kind === "lynel" ? 0.85 : 1.0;
+            e.attackDuration = strikeDur;
+            e.attackCooldown = strikeDur;
+            const hitReach = e.radius + (target.radius || 13) + 22;
+            if (bestDist <= hitReach) {
+              if (target === game.link) {
+                game.damageLink(e.dmg, e.x, e.y, e.kind === "lynel" || e.kind === "moblin" ? 235 : 195);
+              } else {
+                target.life -= 2.8;
+                game.spawnBurst(target.x, target.y, "#ff4d6d", 6);
+              }
+            }
+          }
+        } else {
+          const strafe =
+            (e.kind === "lizalfos" || e.kind === "aerocuda" || e.kind === "lynel" || e.elite) && bestDist < 150
+              ? Math.sin(game.time * 2.5 + e.x) * 0.5
+              : 0;
+          const minHold = e.radius + (target.radius || 13) + 2;
+          if ((bestDist > minHold || strafe !== 0) && e.speed > 0) {
+            e.x += (Math.cos(ang + strafe) * e.speed + sepX) * dt;
+            e.y += (Math.sin(ang + strafe) * e.speed + sepY) * dt;
+            if (e.speed > 40) {
+              e.isMoving = true;
+              e.moveSpeed = e.speed;
+            }
+          } else if (sepX !== 0 || sepY !== 0) {
+            e.x += sepX * dt * 0.5;
+            e.y += sepY * dt * 0.5;
+          }
+
+          if (bestDist < e.radius + (target.radius || 13) + 10 && e.attackCooldown <= 0) {
+            e.windupTimer =
+              e.kind === "moblin" || e.kind === "lynel" || e.kind === "shard_boss" ? 0.36 : 0.24;
+          }
+        }
+
+        // Ranged projectiles (Lizalfos water-bolts, Like Like fireballs when open, Lynel/Shard Boss blasts!)
+        if (e.rangedKind && e.fireRate > 0) {
+          const canShoot = e.kind !== "like_like" || (e.vulnerableTimer || 0) > 0;
+          if (canShoot) {
+            e.fireTimer = (e.fireTimer ?? 1.2) - dt;
+            if (e.fireTimer <= 0 && bestDist > 64 && bestDist < 340) {
+              e.fireTimer = e.fireRate;
+              e.castTimer = 0.45;
+              const projSpd = e.kind === "shard_boss" || e.kind === "lynel" ? 250 : 210;
+              const shots =
+                e.kind === "lynel" || e.id === "boss_gerudo" || (e.kind === "shard_boss" && e.hp < e.maxHp * 0.5)
+                  ? [-0.20, 0, 0.20]
+                  : [0];
+              for (const sp of shots) {
+                const pa = ang + sp;
+                game.projectiles.push({
+                  kind: e.rangedKind,
+                  fromPlayer: false,
+                  reflected: false,
+                  x: e.x + Math.cos(pa) * (e.radius + 8),
+                  y: e.y + Math.sin(pa) * (e.radius + 8),
+                  vx: Math.cos(pa) * projSpd,
+                  vy: Math.sin(pa) * projSpd,
+                  dmg: Math.max(2, e.dmg - 1),
+                  life: 2.6
+                });
+              }
+            }
+          }
+        }
+      } else if (e.kind !== "evermean") {
+        // Natural ambient scanning/patrol outside combat
+        if (e.facingAngle === undefined) e.facingAngle = Math.sin(e.x) * Math.PI;
+        else e.facingAngle += Math.sin(game.time * 0.7 + e.x * 0.03) * 0.28 * dt;
       }
 
       e.x += e.vx * dt;
@@ -918,7 +1116,8 @@
     g.stateTimer -= dt;
 
     if (g.state === "stalk") {
-      const speed = inTutorial ? 66 : 104;
+      const fury = g.hp < g.maxHp * (g.isFinaleForm ? 0.6 : 0.5);
+      const speed = inTutorial ? 74 : fury ? 136 : 112;
       if (dist > 75) {
         g.x += Math.cos(angleToLink) * speed * dt;
         g.y += Math.sin(angleToLink) * speed * dt;
@@ -927,16 +1126,15 @@
         const roll = Math.random();
         if (roll < 0.44) {
           g.state = "telegraph_dash";
-          g.stateTimer = inTutorial ? 0.95 : 0.65;
+          g.stateTimer = inTutorial ? 0.85 : fury ? 0.48 : 0.62;
           g.dashAngle = angleToLink;
         } else if (roll < 0.82) {
           g.state = "cast_orbs";
-          g.stateTimer = inTutorial ? 1.1 : 0.8;
-          // Fire Gloom Orbs (deflectable with Master Sword!)
-          const count = !inTutorial && g.hp < g.maxHp * 0.5 ? 2 : 1;
-          const orbSpeed = inTutorial ? 190 : 245;
+          g.stateTimer = inTutorial ? 1.0 : fury ? 0.62 : 0.78;
+          const count = !inTutorial && fury ? 3 : !inTutorial ? 2 : 1;
+          const orbSpeed = inTutorial ? 195 : fury ? 280 : 250;
           for (let i = 0; i < count; i++) {
-            const spread = count === 1 ? 0 : (i === 0 ? -0.18 : 0.18);
+            const spread = count === 1 ? 0 : count === 2 ? (i === 0 ? -0.18 : 0.18) : (i - 1) * 0.22;
             const a = angleToLink + spread;
             game.projectiles.push({
               kind: "gloom_orb",
@@ -946,7 +1144,7 @@
               y: g.y + Math.sin(a) * 24,
               vx: Math.cos(a) * orbSpeed,
               vy: Math.sin(a) * orbSpeed,
-              dmg: 3,
+              dmg: g.isFinaleForm ? 5 : 4,
               life: 3.5
             });
           }
@@ -1068,7 +1266,7 @@
         let hit = false;
         for (const e of game.enemies) {
           if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 10) {
-            game.damageEnemy(e, p.dmg, Math.atan2(p.vy, p.vx), 130);
+            game.damageEnemy(e, p.dmg, Math.atan2(p.vy, p.vx), 130, p.kind === "gloom_orb" ? 1.0 : 0, p.kind === "gloom_orb");
             hit = true;
             break;
           }
@@ -1102,7 +1300,7 @@
     if (!link.wingsUnlocked || link.wakingTimer > 0) return false;
     if (link.flying) {
       link.flying = false;
-      window.ZeldaAudio.dash();
+      window.ZeldaAudio.land();
       return false;
     }
     if (link.exhausted || link.stamina < 8) {

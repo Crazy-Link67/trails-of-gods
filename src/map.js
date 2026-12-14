@@ -21,16 +21,19 @@
     ROAD: 16,
     FOREST_GRASS: 17,
     VOLCANIC: 18,
-    TREE: 19
+    TREE: 19,
+    SNOW: 20,
+    HIGHLAND: 21
   };
 
   const TILE_SIZE = 44;
 
   class CavernMap {
-    constructor(region = "cavern") {
+    constructor(region = "cavern", meta = null) {
       this.width = 42;
       this.height = 36;
       this.region = region;
+      this.meta = meta || {};
       this.tiles = [];
       this.baseTiles = [];
       this.terraTimers = new Map();
@@ -41,11 +44,18 @@
       this.gateCoords = [];
       this.minimapCanvas = null;
       this.minimapCtx = null;
+      this.terraRevision = 0;
 
       if (region === "sky_islands") {
         this.buildSkyIslands();
       } else if (region === "hyrule") {
         window.ZeldaWorld.buildHyruleOverworld(this);
+      } else if (region === "depth_finale") {
+        window.ZeldaWorld.buildDepthsFinale(this);
+      } else if (region === "shrine_trial") {
+        window.ZeldaWorld.buildShrineTrial(this, this.meta);
+      } else if (region.startsWith("dungeon_")) {
+        window.ZeldaWorld.buildTempleDungeon(this, region, this.meta);
       } else {
         this.buildStartingCavern();
       }
@@ -70,6 +80,7 @@
     setTile(tx, ty, type, animate = false) {
       if (!this.inBounds(tx, ty)) return;
       this.tiles[ty][tx] = type;
+      this.terraRevision += 1;
       if (animate) {
         this.terraTimers.set(this.key(tx, ty), 1.0);
       }
@@ -100,7 +111,9 @@
         t === TILE.SAND ||
         t === TILE.ROAD ||
         t === TILE.FOREST_GRASS ||
-        t === TILE.VOLCANIC
+        t === TILE.VOLCANIC ||
+        t === TILE.SNOW ||
+        t === TILE.HIGHLAND
       );
     }
 
@@ -342,6 +355,12 @@
         x: 21.5 * TILE_SIZE,
         y: 23.2 * TILE_SIZE
       });
+      this.props.push({
+        id: "sky_cooking_pot",
+        type: "cooking_pot",
+        x: 18.5 * TILE_SIZE,
+        y: 19.5 * TILE_SIZE
+      });
     }
 
     buildStartingCavern() {
@@ -543,6 +562,12 @@
       }
     }
 
+    setGatesOpen(open) {
+      for (const [gx, gy] of this.gateCoords) {
+        this.setTile(gx, gy, open ? TILE.DAIS : TILE.GATE, true);
+      }
+    }
+
     updateTimers(dt) {
       for (const [k, v] of this.terraTimers.entries()) {
         const next = v - dt * 3.4;
@@ -649,6 +674,8 @@
         case TILE.SAND: return "#c4a35a";
         case TILE.ROAD: return "#7b6d5a";
         case TILE.VOLCANIC: return "#3a2b2b";
+        case TILE.SNOW: return "#dce9f5";
+        case TILE.HIGHLAND: return "#7a7768";
         case TILE.GLOOM:
         case TILE.GLOOM_BARRIER: return "#961b39";
         case TILE.PILLAR: return "#7a8da1";

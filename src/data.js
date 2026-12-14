@@ -2,7 +2,20 @@
   "use strict";
 
   const ZeldaData = {
+    APP_VERSION: "v0.9.1-pre",
+    BUILD_NAME: "Build 2026.12 · Online + Dungeons Alpha",
     SAVE_KEY: "zelda_trails_of_gods_save_v1",
+
+    HERO_AVATARS: ["🗡️", "🛡️", "🧝", "🦅", "🔥", "💧", "⚡", "👑", "🌌", "🦊"],
+    TUNIC_COLORS: [
+      { id: "champion", name: "Champion Blue", hex: "#238be0" },
+      { id: "hero_green", name: "Heroic Green", hex: "#2ea864" },
+      { id: "royal_crimson", name: "Gerudo Crimson", hex: "#d64550" },
+      { id: "gold_amber", name: "Zonai Amber", hex: "#d99b26" },
+      { id: "violet_sheikah", name: "Sheikah Violet", hex: "#8558e0" },
+      { id: "zora_teal", name: "Zora Teal", hex: "#1db9c4" },
+      { id: "dark_link", name: "Shadow Charcoal", hex: "#2e3545" }
+    ],
 
     ITEMS: {
       master_sword: {
@@ -54,6 +67,34 @@
         category: "gear",
         desc: "Allows Link to bend stone, raise bridges over chasms or gloom, erect pillars, and shatter boulders with [R]."
       },
+      god_trace_din: {
+        id: "god_trace_din",
+        name: "Trace of Din (Ember Seal)",
+        icon: "🔥",
+        category: "gear",
+        desc: "Sacred Trace of the Goddess of Power recovered at Eldin Caldera. Amplifies Master Sword strikes (+20% attack) to crack Ganondorf's Secret Stone."
+      },
+      god_trace_nayru: {
+        id: "god_trace_nayru",
+        name: "Trace of Nayru (Oracle Seal)",
+        icon: "💠",
+        category: "gear",
+        desc: "Sacred Trace of the Goddess of Wisdom from Lanayru Waters. Expands Max Divine Energy Battery (+35) and deepens Summon resonance."
+      },
+      god_trace_farore: {
+        id: "god_trace_farore",
+        name: "Trace of Farore (Gale Seal)",
+        icon: "🍃",
+        category: "gear",
+        desc: "Sacred Trace of the Goddess of Courage from Deepwood-Rito Ridge. Boosts Max Stamina (+30) and movement endurance along the Trails of Gods."
+      },
+      god_trace_rauru: {
+        id: "god_trace_rauru",
+        name: "Trace of Rauru & Sonia",
+        icon: "☀️",
+        category: "gear",
+        desc: "Ancient Light & Time Trace hidden near Kakariko Ring Ruins. Awards +1 Heart Container and unites the Goddess Unity Crest against Ganondorf."
+      },
       hearty_apple: {
         id: "hearty_apple",
         name: "Hearty Cavern Apple",
@@ -88,11 +129,182 @@
         healHearts: 3,
         restoreStamina: 60,
         desc: "A fragrant golden seed gifted by a hidden Korok. Restores 3 Hearts and 60 Stamina."
+      },
+      // Cookable Culinary Ingredients (found in Pots, Chests, Shops & Monster Drops)
+      hylian_shroom: {
+        id: "hylian_shroom",
+        name: "Hylian Shroom",
+        icon: "🍄",
+        category: "ingredient",
+        healHearts: 1,
+        cookPower: "heart",
+        desc: "Hardy mushroom found across Hyrule woods. Cook in a Cauldron to amplify healing."
+      },
+      endura_carrot: {
+        id: "endura_carrot",
+        name: "Endura Carrot",
+        icon: "🥕",
+        category: "ingredient",
+        healHearts: 2,
+        cookPower: "stamina",
+        desc: "Prized golden carrot from mountain slopes. Cooking restores full Stamina and grants Stamina surge."
+      },
+      courser_honey: {
+        id: "courser_honey",
+        name: "Courser Bee Honey",
+        icon: "🍯",
+        category: "ingredient",
+        healHearts: 2,
+        cookPower: "energy",
+        desc: "Sweet wild honey packed with natural vigor. Restores Divine Battery & Stamina when cooked."
+      },
+      mighty_banana: {
+        id: "mighty_banana",
+        name: "Mighty Bananas",
+        icon: "🍌",
+        category: "ingredient",
+        healHearts: 1,
+        cookPower: "attack",
+        desc: "Savory tropical fruit that infuses meals with ferocious Mighty Attack-Up strength."
+      },
+      rock_roast: {
+        id: "rock_roast",
+        name: "Eldin Rock Roast",
+        icon: "🥩",
+        category: "ingredient",
+        healHearts: 2,
+        cookPower: "attack",
+        desc: "Charred volcanic cut loved by Gorons. Grants fierce Attack-Up potency in cooked feasts."
+      },
+      golden_apple: {
+        id: "golden_apple",
+        name: "Golden Apple",
+        icon: "🍏",
+        category: "ingredient",
+        healHearts: 4,
+        cookPower: "critical_hearty",
+        desc: "Radiant Sky & Shrine orchard apple! Guarantees a Critical Hearty cook with extra golden Hearts."
+      },
+      sunshroom: {
+        id: "sunshroom",
+        name: "Sunshroom",
+        icon: "🌞",
+        category: "ingredient",
+        healHearts: 1,
+        cookPower: "gloom_cure",
+        desc: "Warm glowing fungus that cleanses Depths Gloom corruption when simmered."
+      },
+      monster_horn: {
+        id: "monster_horn",
+        name: "Bokoblin / Construct Horn",
+        icon: "🦷",
+        category: "ingredient",
+        cookPower: "elixir",
+        desc: "Alchemical monster part ideal for brewing Zonai Elixirs and Attack potions."
+      },
+      // Crafted ToTK Gourmet Meals & Elixirs
+      simmered_fruit: {
+        id: "simmered_fruit",
+        name: "Simmered Wild Fruit",
+        icon: "🍲",
+        category: "consumable",
+        healHearts: 6,
+        desc: "Sweet steaming medley of Hyrule apples and herbs. Restores 6 full Hearts."
+      },
+      enduring_skewer: {
+        id: "enduring_skewer",
+        name: "Enduring Shroom Skewer",
+        icon: "🍢",
+        category: "consumable",
+        healHearts: 5,
+        restoreStamina: 150,
+        desc: "Sizzling trail skewer! Restores 5 Hearts and completely refills Stamina."
+      },
+      mighty_stir_fry: {
+        id: "mighty_stir_fry",
+        name: "Mighty Hero Stir-Fry",
+        icon: "🍛",
+        category: "consumable",
+        healHearts: 6,
+        attackBuffSec: 35,
+        desc: "Savory power dish! Restores 6 Hearts and grants +35% Sword Damage for 35 seconds."
+      },
+      hearty_feast: {
+        id: "hearty_feast",
+        name: "Hearty Royal Feast",
+        icon: "🥘",
+        category: "consumable",
+        healHearts: 99,
+        bonusHearts: 3,
+        desc: "Prepared with rare Golden Fruit! Fully heals all Hearts plus +3 Temporary Golden Hearts."
+      },
+      sunny_elixir: {
+        id: "sunny_elixir",
+        name: "Sunny Goddess Elixir",
+        icon: "🏺",
+        category: "consumable",
+        healHearts: 7,
+        restoreEnergy: 80,
+        speedBuffSec: 25,
+        desc: "Warm alchemical brew! Restores 7 Hearts, +80 Battery Energy, and boosts sprint speed for 25s."
+      },
+      energizing_crepe: {
+        id: "energizing_crepe",
+        name: "Courser Honey Crepe",
+        icon: "🥞",
+        category: "consumable",
+        healHearts: 5,
+        restoreStamina: 140,
+        restoreEnergy: 90,
+        desc: "Golden honey delicacy! Restores 5 Hearts, full Stamina, and +90 Divine Energy."
+      },
+      dubious_food: {
+        id: "dubious_food",
+        name: "Dubious Concoction",
+        icon: "🫧",
+        category: "consumable",
+        healHearts: 2,
+        desc: "Too strange a mix... still restores 2 Hearts in a pinch!"
       }
+    },
+
+    cookIngredients(ingIds) {
+      if (!Array.isArray(ingIds) || ingIds.length === 0) return null;
+      const items = ingIds.map((id) => ZeldaData.ITEMS[id]).filter(Boolean);
+      if (items.length === 0) return null;
+      const counts = {};
+      items.forEach((it) => {
+        const pw = it.cookPower || (it.id === "hearty_apple" ? "heart" : "heart");
+        counts[pw] = (counts[pw] || 0) + 1;
+      });
+      if (counts.critical_hearty >= 1 || items.length >= 5 && counts.heart >= 4) {
+        return ZeldaData.ITEMS.hearty_feast;
+      }
+      if (counts.attack >= 1 && (counts.elixir || counts.heart || items.length >= 2)) {
+        return ZeldaData.ITEMS.mighty_stir_fry;
+      }
+      if (counts.energy >= 1 && (counts.stamina || items.length >= 2)) {
+        return ZeldaData.ITEMS.energizing_crepe;
+      }
+      if (counts.gloom_cure >= 1 || counts.elixir >= 2) {
+        return ZeldaData.ITEMS.sunny_elixir;
+      }
+      if (counts.stamina >= 1) {
+        return ZeldaData.ITEMS.enduring_skewer;
+      }
+      if (counts.elixir >= 1 && items.length === 1) {
+        return ZeldaData.ITEMS.dubious_food;
+      }
+      return ZeldaData.ITEMS.simmered_fruit;
     },
 
     SHOP_ITEMS: [
       { id: "hearty_apple", price: 25 },
+      { id: "hylian_shroom", price: 18 },
+      { id: "endura_carrot", price: 32 },
+      { id: "courser_honey", price: 30 },
+      { id: "mighty_banana", price: 28 },
+      { id: "golden_apple", price: 65 },
       { id: "energizing_elixir", price: 50 },
       { id: "fairy_tonic", price: 65 }
     ],
@@ -364,7 +576,7 @@
       opening_battle: [
         {
           speakerId: "zelda",
-          text: "Link... thank goodness! You're finally waking up! Stay on guard—something cold is moving inside the dark ahead!"
+          text: "Link... thank goodness! You're finally waking up! The Golden Goddesses' ancient markings beneath Hyrule are glowing... Stay on guard ahead!"
         },
         {
           speakerId: "ganondorf",
@@ -374,7 +586,7 @@
           color: "#ff3b5c",
           pitch: 150,
           onShow: "reveal_ganondorf",
-          text: "Awake at last, knight? Let me see if that pale Master Sword—and your newborn gifts of Summoning and Earth—can withstand the Demon King!"
+          text: "Awake at last, knight? Let me see if that Master Sword—and those ancient Trails of Gods powers—can withstand the Demon King!"
         },
         {
           speakerId: "yunobo",
@@ -382,7 +594,7 @@
         },
         {
           speakerId: "mineru",
-          text: "Take control, Link! We've lent you our Sage Vows—use the Battle Tutorial to master your Blade, Summons [Q], and Terraforming [R]!"
+          text: "This subterranean chamber is a Trial left by the Gods, Link! Use the Battle Tutorial to master your Blade, Summons [Q], and Terraforming [R]!"
         }
       ],
       post_battle_cinematic: [
@@ -404,7 +616,7 @@
           color: "#ff6e8a",
           pitch: 240,
           scene: "cavern_break",
-          text: "With a surge of dark power, Ganondorf wrenches the Master Sword from Link's grip and shatters the sacred blade into 3 glowing pieces!"
+          text: "With a surge of dark power, Ganondorf wrenches the Master Sword from Link's grip and shatters the sacred blade into 3 glowing pieces—stripping away Link's Summon and Terraform powers!"
         },
         {
           speakerId: "ganondorf",
@@ -474,7 +686,51 @@
           color: "#4ff2c4",
           pitch: 520,
           scene: "sky_ready",
-          text: "I remember everything now... Zelda fell into that chasm for me. I have to recover the 3 Master Sword pieces and save Zelda before it's too late!"
+          text: "I remember everything now... Rauru's records spoke of four Sacred Traces of Gods hidden across Hyrule! If I reforge the Master Sword and unite the Traces of Gods, I can destroy Ganondorf once and for all and save Zelda!"
+        }
+      ],
+
+      depths_entry: [
+        {
+          speakerId: "rauru",
+          text: "Every Trace of the Ancient Gods and Master Sword Shard now answers your blade, Link. Here in the deepest abyss beneath Hyrule Castle, we end the Demon King once and for all!"
+        },
+        {
+          speakerId: "zelda",
+          text: "...Link! Follow the golden Trails of Gods into the northern Sanctum—shatter Ganondorf's Secret Stone forever!"
+        }
+      ],
+
+      victory_finale: [
+        {
+          speakerId: "ganondorf",
+          name: "Ganondorf",
+          role: "Demon King Shattered Forever",
+          glyph: "👁",
+          color: "#ff3b5c",
+          pitch: 140,
+          scene: "victory_finale",
+          text: "No...! The Traces of the Three Goddesses... Din, Nayru, Farore... and the Master Sword...! My Secret Stone... is crumbling to dust...!! NOOOO!!"
+        },
+        {
+          speakerId: "narrator",
+          name: "End of the Calamity",
+          role: "Trails of Gods Fulfilled",
+          glyph: "✨",
+          color: "#f4d57a",
+          pitch: 580,
+          scene: "victory_finale",
+          text: "In a blinding pillar of golden goddess fire, azure light, and emerald wind, the Demon King and his Secret Stone shatter into nothingness—cleansing all Gloom across Hyrule once and for all!"
+        },
+        {
+          speakerId: "zelda",
+          scene: "victory_finale",
+          text: "Link!! You walked the Trails of Gods, united every ancient Trace, and vanquished Ganondorf forever! Look—sunlight is pouring back across all of Hyrule!"
+        },
+        {
+          speakerId: "rauru",
+          scene: "victory_finale",
+          text: "The Trails of Gods are complete at last. Peaceful eras await you, Princess Zelda and Link—the heroes who ended the Demon King's reign forever!"
         }
       ]
     }
