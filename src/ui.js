@@ -976,7 +976,7 @@
             : map.region === "shrine_trial"
             ? "Zonai Shrine of Light Trial"
             : String(map.region).startsWith("dungeon_")
-            ? (map.interiorMeta && map.interiorMeta.title) || "Elemental Temple"
+            ? ((map.meta && map.meta.title) || (map.interiorMeta && map.interiorMeta.title) || "Elemental Temple")
             : "Forgotten Depths Cavern";
       }
 

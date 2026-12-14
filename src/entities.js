@@ -636,8 +636,11 @@
       if (isSpin) return true;
       const ang = Math.atan2(dy, dx);
       let diff = ang - link.facingAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Number.isFinite(diff)) {
+        diff = (((diff + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      } else {
+        diff = 0;
+      }
       return Math.abs(diff) <= 1.25;
     };
 

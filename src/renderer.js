@@ -2227,6 +2227,7 @@
       ctx.save();
 
       // 1. TOP-LEFT TOTK STATUS CLUSTER (Hearts, Zonai Battery Cells, On-Screen Stamina Ring, Resources & Sage Vows)
+      const totalHearts = Math.ceil(link.maxHp / 4);
       const extraHearts = Math.ceil((link.bonusHp || 0) / 4);
       const totalDrawHearts = totalHearts + extraHearts;
       const heartCols = Math.min(10, totalDrawHearts);
@@ -2416,7 +2417,7 @@
       if (map.region === "sky_islands") regionLabel = "SKY · GREAT SKY ISLANDS";
       else if (map.region === "depth_finale") regionLabel = "DEPTHS · FINAL SANCTUM";
       else if (map.region === "shrine_trial") regionLabel = "ZONAI SHRINE OF LIGHT";
-      else if (map.region && map.region.startsWith("dungeon_")) regionLabel = map.meta?.title || "HYRULE TEMPLE";
+      else if (map.region && map.region.startsWith("dungeon_")) regionLabel = (map.meta && map.meta.title) || (map.interiorMeta && map.interiorMeta.title) || "HYRULE TEMPLE";
       else if (map.region === "hyrule") regionLabel = game.getHyruleSubregionName();
       ctx.fillStyle = map.region === "sky_islands" || map.region === "hyrule" ? "#f4d57a" : "#4ff2c4";
       ctx.fillText(regionLabel, cx, y - 9);
@@ -2668,9 +2669,8 @@
         ? (game.camera.yaw || 0)
         : (game.link.facingAngle + Math.PI * 0.5);
       const wrapPi = (a) => {
-        let r = a;
-        while (r > Math.PI) r -= Math.PI * 2;
-        while (r < -Math.PI) r += Math.PI * 2;
+        if (!Number.isFinite(a)) return 0;
+        let r = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
         return r;
       };
       const fovHalf = 1.32; // ~75 deg half-span each side

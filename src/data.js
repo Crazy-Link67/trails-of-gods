@@ -2,7 +2,7 @@
   "use strict";
 
   const ZeldaData = {
-    APP_VERSION: "v0.9.1-pre",
+    APP_VERSION: "v0.9.2-pre",
     BUILD_NAME: "Build 2026.12 · Online + Dungeons Alpha",
     SAVE_KEY: "zelda_trails_of_gods_save_v1",
 

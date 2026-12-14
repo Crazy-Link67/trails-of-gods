@@ -7,9 +7,8 @@
   const animStates = new WeakMap();
 
   function wrapAngle(a) {
-    while (a > Math.PI) a -= Math.PI * 2;
-    while (a < -Math.PI) a += Math.PI * 2;
-    return a;
+    if (!Number.isFinite(a)) return 0;
+    return (((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   }
 
   function smoothFactor(rate, dt) {

@@ -970,8 +970,11 @@
       if (link.shielding && !bypassShield) {
         const angToSrc = Math.atan2(srcY - link.y, srcX - link.x);
         let diff = angToSrc - link.facingAngle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Number.isFinite(diff)) {
+          diff = (((diff + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        } else {
+          diff = 0;
+        }
         if (Math.abs(diff) <= 1.25) {
           const parried = link.parryWindow > 0;
           window.ZeldaAudio.shieldBlock(parried);
@@ -2194,7 +2197,7 @@
       const payload = {
         mapRegion: this.map.region,
         mapSize: this.map.width,
-        interiorMeta: this.map.interiorMeta || null,
+        interiorMeta: this.map.meta || this.map.interiorMeta || null,
         hyruleReturnSnapshot: this.hyruleReturnSnapshot || null,
         customPin: this.customPin || null,
         link: {
@@ -2692,21 +2695,28 @@
     }
 
     loop(ts) {
-      const dt = Math.min(0.05, (ts - this.lastTimestamp) / 1000);
+      const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTimestamp) / 1000));
       this.lastTimestamp = ts;
       this.lastDt = dt;
 
-      this.update(dt);
-      const rendered3D =
-        this.use3D &&
-        this.renderer3d &&
-        this.renderer3d.ready &&
-        this.renderer3d.renderScene(this, this.ctx, this.viewW, this.viewH, dt);
-      if (!rendered3D) {
-        window.ZeldaRenderer.drawWorld(this.ctx, this, this.viewW, this.viewH);
-      }
-      if (this.started && !this.paused && !this.dialogueActive && this.ui && this.ui.els.compassCanvas && (!window.ZeldaCloud || window.ZeldaCloud.settings.showCompass !== false)) {
-        window.ZeldaRenderer.drawCompassTracker(this.ui.els.compassCanvas, this);
+      try {
+        this.update(dt);
+        const rendered3D =
+          this.use3D &&
+          this.renderer3d &&
+          this.renderer3d.ready &&
+          this.renderer3d.renderScene(this, this.ctx, this.viewW, this.viewH, dt);
+        if (!rendered3D) {
+          window.ZeldaRenderer.drawWorld(this.ctx, this, this.viewW, this.viewH);
+        }
+        if (this.started && !this.paused && !this.dialogueActive && this.ui && this.ui.els.compassCanvas && (!window.ZeldaCloud || window.ZeldaCloud.settings.showCompass !== false)) {
+          window.ZeldaRenderer.drawCompassTracker(this.ui.els.compassCanvas, this);
+        }
+      } catch (err) {
+        if (!this._frameErrorLogged) {
+          this._frameErrorLogged = true;
+          console.error("Frame loop error:", err);
+        }
       }
 
       requestAnimationFrame((nextTs) => this.loop(nextTs));
