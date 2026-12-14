@@ -99,6 +99,8 @@
         minimapToggle: document.getElementById("minimap-toggle"),
         compassToggle: document.getElementById("compass-toggle"),
         dmgToggle: document.getElementById("dmg-toggle"),
+        fullscreenToggle: document.getElementById("fullscreen-toggle"),
+        btnTitleFullscreen: document.getElementById("btn-title-fullscreen"),
         compassBar: document.getElementById("compass-bar"),
         compassCanvas: document.getElementById("compass-canvas"),
         menuVersion: document.getElementById("menu-version"),
@@ -302,6 +304,7 @@
       on(this.els.btnTitleLoad, "click", () => this.game.openPreGameMenu("saves"));
       on(this.els.btnTitleSettings, "click", () => this.game.openPreGameMenu("system"));
       on(this.els.btnTitleAccount, "click", () => this.openAccountModal());
+      on(this.els.btnTitleFullscreen, "click", () => this.game.toggleFullscreen());
       on(this.els.btnInstallPwa, "click", () => this.handlePwaInstall());
       on(this.els.btnMenuInstallPwa, "click", () => this.handlePwaInstall());
       on(this.els.btnOpenAccountModal, "click", () => this.openAccountModal());
@@ -562,6 +565,9 @@
       });
       on(this.els.dmgToggle, "change", (e) => {
         if (window.ZeldaCloud) window.ZeldaCloud.saveSettings({ showDamageNumbers: e.target.checked });
+      });
+      on(this.els.fullscreenToggle, "change", (e) => {
+        this.game.toggleFullscreen(e.target.checked);
       });
     }
 
@@ -1324,6 +1330,11 @@
       if (this.els.minimapToggle) this.els.minimapToggle.checked = st.showMinimap !== false;
       if (this.els.compassToggle) this.els.compassToggle.checked = st.showCompass !== false;
       if (this.els.dmgToggle) this.els.dmgToggle.checked = st.showDamageNumbers !== false;
+      const isFs = Boolean(document.fullscreenElement);
+      if (this.els.fullscreenToggle) this.els.fullscreenToggle.checked = isFs;
+      if (this.els.btnTitleFullscreen) {
+        this.els.btnTitleFullscreen.textContent = isFs ? "⛶ Exit Fullscreen" : "⛶ Fullscreen";
+      }
     }
 
     renderCloudUI() {

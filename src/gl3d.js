@@ -1715,7 +1715,8 @@
       this.shadowPassActive = false;
       gl.disableVertexAttribArray(this.shadowLoc.aPos);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, width, height);
+      gl.viewport(0, 0, gl.drawingBufferWidth || width, gl.drawingBufferHeight || height);
+      gl.clearColor(0.027, 0.043, 0.063, 1.0);
       gl.enable(gl.BLEND);
     }
 

@@ -245,7 +245,9 @@
         this.canvas.width = w;
         this.canvas.height = h;
       }
-      this.engine.gl.viewport(0, 0, w, h);
+      const gl = this.engine.gl;
+      gl.viewport(0, 0, gl.drawingBufferWidth || w, gl.drawingBufferHeight || h);
+      gl.clearColor(0.027, 0.043, 0.063, 1.0);
     }
 
     rebuildTerrain(map, centerTx, centerTy) {
@@ -1860,6 +1862,9 @@
       Mat4.multiply(this.viewProjMat, this.projMat, this.viewMat);
       Mat4.invert(this.invViewProjMat, this.viewProjMat);
 
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.clearColor(0.027, 0.043, 0.063, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST);
       gl.disableVertexAttribArray(eng.litLoc.aPos);
       gl.disableVertexAttribArray(eng.litLoc.aNorm);
@@ -2084,7 +2089,7 @@
       const atmo = this.getAtmosphereState(game);
 
       // 0. Real-Time Directional Sun Shadow Map Pass (1024x1024 Packed RGBA PCF)
-      const shadowsOn = eng.shadowFbo && eng.beginShadowPass && (!window.ZeldaCloud || window.ZeldaCloud.settings.highDetail !== false);
+      const shadowsOn = eng.shadowSupported && eng.shadowFbo && eng.beginShadowPass && (!window.ZeldaCloud || window.ZeldaCloud.settings.highDetail !== false);
       if (shadowsOn && game.link) {
         const sDir = atmo.sunDir;
         const sy = Math.max(0.36, sDir[1]);
@@ -2105,11 +2110,15 @@
         const shadowQueue = [];
         this.drawOpaquePropsAndLandmarks(game, shadowQueue);
         this.drawWorldActors(game, dt, isFP, true);
-        eng.endShadowPass(width, height);
+        eng.endShadowPass(gl.drawingBufferWidth, gl.drawingBufferHeight);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       }
+
+      // Restore full HiDPI framebuffer viewport & obsidian background before drawing sky/world
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.clearColor(0.027, 0.043, 0.063, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       // 1. Procedural 3D Skybox & Volumetric Clouds
       gl.disable(gl.DEPTH_TEST);

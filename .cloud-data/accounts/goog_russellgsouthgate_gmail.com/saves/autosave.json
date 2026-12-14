@@ -1,17 +1,17 @@
 ﻿{
     "accountId":  "goog_russellgsouthgate_gmail.com",
     "data":  {
-                 "mapRegion":  "sky_islands",
-                 "mapSize":  42,
+                 "mapRegion":  "hyrule",
+                 "mapSize":  360,
                  "interiorMeta":  {
 
                                   },
                  "hyruleReturnSnapshot":  null,
                  "customPin":  null,
                  "link":  {
-                              "x":  946,
-                              "y":  844.8,
-                              "hp":  12,
+                              "x":  7942,
+                              "y":  7986,
+                              "hp":  16,
                               "maxHp":  20,
                               "bonusHp":  0,
                               "lightBlessings":  0,
@@ -20,14 +20,14 @@
                               "arrows":  24,
                               "weaponMode":  "sword",
                               "energy":  100,
-                              "stamina":  100,
+                              "stamina":  56.40000000000002,
                               "maxStamina":  100,
                               "wingsUnlocked":  true,
                               "swordBroken":  true,
                               "swordShards":  0,
                               "armorLevel":  0
                           },
-                 "cameraMode":  "third",
+                 "cameraMode":  "first",
                  "rupees":  20,
                  "inventory":  {
                                    "hearty_apple":  2,
@@ -69,7 +69,7 @@
                                "eastChestOpened":  false,
                                "skyAwakened":  true,
                                "zeldaLost":  true,
-                               "hyruleEntered":  false,
+                               "hyruleEntered":  true,
                                "finaleStarted":  false,
                                "gameCompleted":  false,
                                "dinPowerBoost":  false
@@ -80,7 +80,6 @@
                                   "completed":  false,
                                   "done":  [
                                                "sword",
-                                               "dash",
                                                "move"
                                            ]
                               },
@@ -110,13 +109,62 @@
                                         ],
                  "defeatedBossIds":  [
 
-                                     ]
+                                     ],
+                 "builtZonaiVehicle":  false,
+                 "rodeZonaiVehicle":  false,
+                 "zonaiParts":  [
+                                    {
+                                        "id":  "sky_z_0",
+                                        "kind":  "wing",
+                                        "x":  1020.8,
+                                        "y":  968,
+                                        "angle":  0
+                                    },
+                                    {
+                                        "id":  "sky_z_1",
+                                        "kind":  "fan",
+                                        "x":  1073.6,
+                                        "y":  941.5999999999999,
+                                        "angle":  0
+                                    },
+                                    {
+                                        "id":  "sky_z_2",
+                                        "kind":  "fan",
+                                        "x":  1073.6,
+                                        "y":  994.4000000000001,
+                                        "angle":  0
+                                    },
+                                    {
+                                        "id":  "sky_z_3",
+                                        "kind":  "stick",
+                                        "x":  985.5999999999999,
+                                        "y":  994.4000000000001,
+                                        "angle":  0
+                                    },
+                                    {
+                                        "id":  "sky_z_4",
+                                        "kind":  "wheel",
+                                        "x":  800.8,
+                                        "y":  976.8,
+                                        "angle":  0
+                                    },
+                                    {
+                                        "id":  "sky_z_5",
+                                        "kind":  "sled",
+                                        "x":  770,
+                                        "y":  932.8,
+                                        "angle":  0
+                                    }
+                                ],
+                 "zonaiVehicles":  [
+
+                                   ]
              },
     "ok":  true,
     "summary":  {
-                    "region":  "sky_islands",
-                    "regionLabel":  "Great Sky Islands",
-                    "hearts":  "3/5",
+                    "region":  "hyrule",
+                    "regionLabel":  "Hyrule Open World",
+                    "hearts":  "4/5",
                     "shards":  0,
                     "traces":  0,
                     "rupees":  20,
@@ -124,5 +172,5 @@
                     "completed":  false
                 },
     "slot":  "autosave",
-    "updatedAt":  1797290694175
+    "updatedAt":  1797292408584
 }

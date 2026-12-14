@@ -129,12 +129,12 @@
 
     resizeCanvas() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1280);
+      const h = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 720);
       this.canvas.width = Math.floor(w * dpr);
       this.canvas.height = Math.floor(h * dpr);
-      this.canvas.style.width = `${w}px`;
-      this.canvas.style.height = `${h}px`;
+      this.canvas.style.width = "100%";
+      this.canvas.style.height = "100%";
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.viewW = w;
       this.viewH = h;
@@ -142,7 +142,20 @@
         this.renderer3d.resize(w, h, dpr);
       }
       if (this.renderer3d && this.renderer3d.canvas) {
+        this.renderer3d.canvas.style.width = "100%";
+        this.renderer3d.canvas.style.height = "100%";
         this.renderer3d.canvas.style.display = this.use3D ? "block" : "none";
+      }
+    }
+
+    toggleFullscreen(force = null) {
+      const el = document.documentElement;
+      const isFs = Boolean(document.fullscreenElement);
+      const wantFs = typeof force === "boolean" ? force : !isFs;
+      if (wantFs && !isFs && el.requestFullscreen) {
+        Promise.resolve(el.requestFullscreen()).catch(() => {});
+      } else if (!wantFs && isFs && document.exitFullscreen) {
+        Promise.resolve(document.exitFullscreen()).catch(() => {});
       }
     }
 
@@ -208,6 +221,10 @@
 
     bindInput() {
       window.addEventListener("resize", () => this.resizeCanvas());
+      document.addEventListener("fullscreenchange", () => {
+        this.resizeCanvas();
+        if (this.ui && this.ui.syncSettingsUI) this.ui.syncSettingsUI();
+      });
 
       window.addEventListener("keydown", (e) => {
         if (this.ui && this.ui.isModalOpen()) {
@@ -340,12 +357,16 @@
           this.saveGame();
         }
 
-        // V = Toggle 3D WebGL / 2D Classic Mode; C = Reset 3D Camera
+        // V = Toggle 3D WebGL / 2D Classic Mode; C = Reset 3D Camera; P = Borderless Fullscreen
         if (e.code === "KeyV" && !e.repeat) {
           this.set3DMode(!this.use3D);
         }
         if (e.code === "KeyC" && !e.repeat) {
           this.resetCamera3D();
+        }
+        if (e.code === "KeyP" && !e.repeat) {
+          e.preventDefault();
+          this.toggleFullscreen();
         }
 
         // F = Talk / Open Chest / Use Dispenser / Board or Dismount Zonai Vehicle; Space = Fly/Glide or Hover Vehicle

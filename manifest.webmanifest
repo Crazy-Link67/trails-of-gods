@@ -6,7 +6,7 @@
   "description": "3D First-Person action-adventure through Hyrule, the Great Sky Islands, and The Depths. Built by Crazy-Link Productions.",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#070b10",
   "theme_color": "#070b10",

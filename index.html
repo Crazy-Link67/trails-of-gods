@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
+  <style>html,body,#game-shell{margin:0;padding:0;width:100%;height:100%;background:#070b10;overflow:hidden;}</style>
 </head>
 <body>
   <div id="game-shell">
@@ -88,6 +89,7 @@
         <span><kbd>Mouse</kbd>/<kbd>Arrows</kbd> Look</span>
         <span><kbd>C</kbd> 1P/3P View</span>
         <span><kbd>V</kbd> 3D/2D</span>
+        <span><kbd>P</kbd> Fullscreen</span>
         <span><kbd>H</kbd> Heal</span>
         <span><kbd>F</kbd> Talk/Use</span>
         <span><kbd>L</kbd> Quests</span>
@@ -377,6 +379,10 @@
                   <label for="dmg-toggle">Show Floating Combat Numbers</label>
                   <input id="dmg-toggle" type="checkbox" checked />
                 </div>
+                <div class="setting-row">
+                  <label for="fullscreen-toggle">Borderless Fullscreen ([P])</label>
+                  <input id="fullscreen-toggle" type="checkbox" />
+                </div>
               </div>
 
               <div class="pane-col">
@@ -435,6 +441,7 @@
         <span id="title-version" class="version-pill">v0.9.7-pre</span>
         <span id="title-account-pill" class="sync-badge">📱 Local Hero (Device)</span>
         <button id="btn-title-account" class="zelda-btn small primary" type="button">Customize &amp; Cloud</button>
+        <button id="btn-title-fullscreen" class="zelda-btn small" type="button">⛶ Fullscreen</button>
         <button id="btn-install-pwa" class="zelda-btn small hidden" type="button">📲 Install App</button>
       </div>
 
