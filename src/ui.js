@@ -18,9 +18,23 @@
         btnContinue: document.getElementById("btn-continue-game"),
         hudOverlay: document.getElementById("hud-overlay"),
         objectiveText: document.getElementById("objective-text"),
+        sideQuestLog: document.getElementById("side-quest-log"),
+        btnToggleQuestLog: document.getElementById("btn-toggle-quest-log"),
+        sideQuestCount: document.getElementById("side-quest-count"),
+        sideQuestChevron: document.getElementById("side-quest-chevron"),
+        sideQuestItems: document.getElementById("side-quest-items"),
         abilityBar: document.getElementById("ability-bar"),
+        swordSummonGroup: document.getElementById("sword-summon-group"),
+        swordTerraGroup: document.getElementById("sword-terra-group"),
+        swordAbilityDivider: document.getElementById("sword-ability-divider"),
+        zonaiDivider: document.getElementById("zonai-divider"),
+        zonaiAbilityRow: document.getElementById("zonai-ability-row"),
+        btnHudUltrahand: document.getElementById("btn-hud-ultrahand"),
+        btnHudRecall: document.getElementById("btn-hud-recall"),
+        btnHudZonai: document.getElementById("btn-hud-zonai"),
         summonControlHint: document.getElementById("summon-control-hint"),
         terraControlHint: document.getElementById("terra-control-hint"),
+        zonaiControlHint: document.getElementById("zonai-control-hint"),
         flyControlHint: document.getElementById("fly-control-hint"),
         tutorialPanel: document.getElementById("tutorial-panel"),
         tutorialActiveHint: document.getElementById("tutorial-active-hint"),
@@ -118,6 +132,11 @@
         btnCookNow: document.getElementById("btn-cook-now"),
         btnCookClear: document.getElementById("btn-cook-clear"),
         cookIngredientsGrid: document.getElementById("cook-ingredients-grid"),
+        zonaiModal: document.getElementById("zonai-modal"),
+        btnCloseZonai: document.getElementById("btn-close-zonai"),
+        btnZonaiDisassemble: document.getElementById("btn-zonai-disassemble"),
+        zonaiBlueprintsGrid: document.getElementById("zonai-blueprints-grid"),
+        zonaiPartsGrid: document.getElementById("zonai-parts-grid"),
         mpStatusTitle: document.getElementById("mp-status-title"),
         mpStatusMeta: document.getElementById("mp-status-meta"),
         btnMpCopyLink: document.getElementById("btn-mp-copy-link"),
@@ -179,7 +198,8 @@
     isModalOpen() {
       const aOpen = this.els.accountModal && !this.els.accountModal.classList.contains("hidden");
       const cOpen = this.els.cookingModal && !this.els.cookingModal.classList.contains("hidden");
-      return Boolean(aOpen || cOpen);
+      const zOpen = this.els.zonaiModal && !this.els.zonaiModal.classList.contains("hidden");
+      return Boolean(aOpen || cOpen || zOpen);
     }
 
     bindEvents() {
@@ -199,6 +219,11 @@
       on(this.els.btnSkipTutorial, "click", (e) => {
         e.stopPropagation();
         this.game.skipTutorial();
+      });
+
+      on(this.els.btnToggleQuestLog, "click", (e) => {
+        e.stopPropagation();
+        this.toggleSideQuestLog();
       });
 
       on(this.els.btnSkipCutscene, "click", (e) => {
@@ -233,6 +258,34 @@
         const bd = this.els.cookingModal.querySelector(".menu-backdrop");
         on(bd, "click", () => this.closeCookingModal());
       }
+      if (this.els.zonaiModal) {
+        const bd = this.els.zonaiModal.querySelector(".menu-backdrop");
+        on(bd, "click", () => this.closeZonaiModal());
+      }
+      on(this.els.btnCloseZonai, "click", () => this.closeZonaiModal());
+      on(this.els.btnHudUltrahand, "click", (e) => {
+        e.stopPropagation();
+        if (this.game.zonai) this.game.zonai.toggleUltrahand();
+        this.renderHotbar();
+      });
+      on(this.els.btnHudRecall, "click", (e) => {
+        e.stopPropagation();
+        if (this.game.zonai) this.game.zonai.castRecall();
+      });
+      on(this.els.btnHudZonai, "click", (e) => {
+        e.stopPropagation();
+        this.openZonaiModal(false);
+      });
+      on(this.els.btnZonaiDisassemble, "click", () => {
+        if (!this.game.zonai) return;
+        const mountedId = this.game.link.mountedVehicleId;
+        this.game.zonai.parts = [];
+        this.game.zonai.vehicles = this.game.zonai.vehicles.filter((v) => v.id === mountedId);
+        this.game.zonai.ultrahand.active = false;
+        this.game.zonai.ultrahand.heldId = null;
+        this.showToast("Cleared loose Zonai parts & parked rigs!");
+        this.renderZonaiModal();
+      });
 
       on(this.els.btnSave, "click", () => this.game.saveGame("slot_1"));
       on(this.els.btnLoad, "click", async () => {
@@ -573,9 +626,19 @@
     renderHotbar() {
       const ab = this.game.abilities;
       const unlocked = this.game.hasSwordPowers();
+      const hasZonai = this.game.hasZonaiPowers ? this.game.hasZonaiPowers() : false;
 
       if (this.els.abilityBar) {
-        this.els.abilityBar.classList.toggle("hidden", !unlocked);
+        this.els.abilityBar.classList.toggle("hidden", !unlocked && !hasZonai);
+      }
+      if (this.els.swordSummonGroup) this.els.swordSummonGroup.classList.toggle("hidden", !unlocked);
+      if (this.els.swordTerraGroup) this.els.swordTerraGroup.classList.toggle("hidden", !unlocked);
+      if (this.els.swordAbilityDivider) this.els.swordAbilityDivider.classList.toggle("hidden", !unlocked);
+      if (this.els.zonaiAbilityRow) this.els.zonaiAbilityRow.classList.toggle("hidden", !hasZonai);
+      if (this.els.zonaiDivider) this.els.zonaiDivider.classList.toggle("hidden", !(unlocked && hasZonai));
+      if (this.els.btnHudUltrahand) {
+        const uOn = Boolean(this.game.zonai && this.game.zonai.ultrahand && this.game.zonai.ultrahand.active);
+        this.els.btnHudUltrahand.classList.toggle("active", uOn);
       }
 
       this.els.summonSlots.innerHTML = "";
@@ -649,8 +712,19 @@
     updateHUD() {
       this.els.objectiveText.textContent = this.game.getCurrentObjective();
       const hasPowers = this.game.hasSwordPowers();
+      const hasZonai = this.game.hasZonaiPowers ? this.game.hasZonaiPowers() : false;
       if (this.els.abilityBar) {
-        this.els.abilityBar.classList.toggle("hidden", !hasPowers);
+        this.els.abilityBar.classList.toggle("hidden", !hasPowers && !hasZonai);
+      }
+      if (this.els.swordSummonGroup) this.els.swordSummonGroup.classList.toggle("hidden", !hasPowers);
+      if (this.els.swordTerraGroup) this.els.swordTerraGroup.classList.toggle("hidden", !hasPowers);
+      if (this.els.swordAbilityDivider) this.els.swordAbilityDivider.classList.toggle("hidden", !hasPowers);
+      if (this.els.zonaiAbilityRow) this.els.zonaiAbilityRow.classList.toggle("hidden", !hasZonai);
+      if (this.els.zonaiDivider) this.els.zonaiDivider.classList.toggle("hidden", !(hasPowers && hasZonai));
+      if (this.els.zonaiControlHint) this.els.zonaiControlHint.classList.toggle("hidden", !hasZonai);
+      if (this.els.btnHudUltrahand) {
+        const uOn = Boolean(this.game.zonai && this.game.zonai.ultrahand && this.game.zonai.ultrahand.active);
+        this.els.btnHudUltrahand.classList.toggle("active", uOn);
       }
       if (this.els.compassBar) {
         const showC = !window.ZeldaCloud || window.ZeldaCloud.settings.showCompass !== false;
@@ -684,6 +758,56 @@
         }
       }
       this.renderTutorial();
+      this.renderSideQuestLog();
+    }
+
+    toggleSideQuestLog(forceState) {
+      if (!this.els.sideQuestLog) return;
+      const collapsed = forceState !== undefined ? Boolean(forceState) : !this.els.sideQuestLog.classList.contains("collapsed");
+      this.els.sideQuestLog.classList.toggle("collapsed", collapsed);
+      if (this.els.sideQuestChevron) {
+        this.els.sideQuestChevron.textContent = collapsed ? "▸" : "▾";
+      }
+    }
+
+    renderSideQuestLog() {
+      if (!this.els.sideQuestLog || !this.els.sideQuestItems) return;
+      const shouldShow = this.game.started && !this.game.dialogueActive && !this.game.paused;
+      this.els.sideQuestLog.classList.toggle("hidden", !shouldShow);
+      if (!shouldShow) return;
+
+      const entries = this.game.getQuestEntries();
+      const doneCnt = entries.filter((q) => q.done).length;
+      const activeList = entries.filter((q) => !q.done);
+      const doneList = entries.filter((q) => q.done);
+      // Pin up to 5 active quests (Main + top trail quests) + last 2 finished quests so log stays crisp!
+      const shown = [...activeList.slice(0, 5), ...doneList.slice(-2)];
+      const key = `${doneCnt}/${entries.length}|` + shown.map((q) => `${q.title}:${q.done ? 1 : 0}`).join("|");
+      if (this._lastSideQuestKey === key) return;
+      this._lastSideQuestKey = key;
+
+      if (this.els.sideQuestCount) {
+        this.els.sideQuestCount.textContent = `${doneCnt}/${entries.length}`;
+      }
+      this.els.sideQuestItems.innerHTML = "";
+      shown.forEach((q, idx) => {
+        const isMain = idx === 0 && !q.done;
+        const row = document.createElement("div");
+        row.className = `sq-entry${q.done ? " done" : isMain ? " main" : ""}`;
+        const tag = q.done ? "Done" : isMain ? "Main" : "Side";
+        row.innerHTML = `
+          <div class="sq-title-row">
+            <span>${q.done ? "✓" : "◆"} ${q.title}</span>
+            <span class="sq-tag">${tag}</span>
+          </div>
+          ${!q.done ? `<div class="sq-desc">${q.desc}</div>` : ""}
+        `;
+        row.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.game.showToast(`${q.title}: ${q.desc}`);
+        });
+        this.els.sideQuestItems.appendChild(row);
+      });
     }
 
     renderDialogue(line, displayedText, isCutscene) {
@@ -704,13 +828,33 @@
       const glyph = line.glyph || (sage ? sage.glyph : "◈");
       const color = line.color || (sage ? sage.color : "#4ff2c4");
 
+      const box = this.els.dialogueOverlay.querySelector(".dialogue-box");
+      if (box) {
+        const isDone = displayedText.length >= line.text.length;
+        box.classList.toggle("typing-done", isDone);
+        box.dataset.mood =
+          line.speakerId === "ganondorf" ? "gloom"
+            : line.speakerId === "rauru" || line.speakerId === "mineru" || line.speakerId === "tablet" || line.speakerId === "gate"
+            ? "zonai"
+            : "sage";
+      }
+
       this.els.dialoguePortrait.textContent = glyph;
       this.els.dialoguePortrait.style.color = color;
       this.els.dialoguePortrait.style.borderColor = color;
+      this.els.dialoguePortrait.style.boxShadow = `0 0 18px ${color}44, inset 0 0 10px ${color}22`;
       this.els.dialogueSpeaker.textContent = name;
       this.els.dialogueSpeaker.style.color = color;
       this.els.dialogueRole.textContent = role;
       this.els.dialogueText.textContent = displayedText;
+      if (this.els.dialogueHint && this.game.dialogueQueue) {
+        const total = this.game.dialogueQueue.length;
+        const pageStr = total > 1 ? ` · ${this.game.dialogueIndex + 1}/${total}` : "";
+        this.els.dialogueHint.textContent =
+          displayedText.length < line.text.length
+            ? `[Space / Click] Fast-forward${pageStr}`
+            : `[Space / Click] Continue${pageStr}`;
+      }
       this.els.btnSkipCutscene.classList.toggle("hidden", !isCutscene);
 
       // Render interactive choices (Shops, Fast Travel, Sky Dive)
@@ -747,6 +891,7 @@
         <span class="resource-pill">🔮 ${Math.floor(link.energy)} Battery</span>
         <span class="resource-pill">✨ ${link.lightBlessings || 0} Blessings</span>
         <span class="resource-pill">🛡️ Tunic Lv ${link.armorLevel || 0}</span>
+        <span class="resource-pill">🏹 ${link.arrows ?? 0} Arrows</span>
         <span class="resource-pill">🔺 Traces ${(this.game.collectedTraces && this.game.collectedTraces.size) || 0}/4</span>
         <span class="resource-pill">🏛️ Temples ${(this.game.completedDungeons && this.game.completedDungeons.size) || 0}/4</span>
         <span class="resource-pill">💎 ${this.game.rupees} Rupees</span>
@@ -757,12 +902,16 @@
       const hasPowers = this.game.hasSwordPowers();
       const gearIds = [
         link.swordBroken ? "broken_master_sword" : "master_sword",
-        "hylian_shield"
+        "hylian_shield",
+        "hero_bow"
       ];
       if (hasPowers) {
         gearIds.push("summon_sigil", "terra_crest");
       } else if (this.selectedItemId === "summon_sigil" || this.selectedItemId === "terra_crest") {
         this.selectedItemId = "broken_master_sword";
+      }
+      if (this.game.hasZonaiPowers && this.game.hasZonaiPowers()) {
+        gearIds.push("ultrahand_crest", "recall_watch");
       }
       if (link.wingsUnlocked) gearIds.push("divine_wings");
       if (this.game.flags.skyAwakened) gearIds.push("ghostly_hand_seal");
@@ -1365,6 +1514,68 @@
 
     closeCookingModal() {
       if (this.els.cookingModal) this.els.cookingModal.classList.add("hidden");
+    }
+
+    openZonaiModal(fromDispenser = false) {
+      if (!this.els.zonaiModal) return;
+      if (!this.game.hasZonaiPowers || !this.game.hasZonaiPowers()) {
+        this.showToast("Unlock Rauru's Hand on the Great Sky Islands first!");
+        return;
+      }
+      this.game.releasePointerLock();
+      this.renderZonaiModal(fromDispenser);
+      this.els.zonaiModal.classList.remove("hidden");
+    }
+
+    closeZonaiModal() {
+      if (this.els.zonaiModal) this.els.zonaiModal.classList.add("hidden");
+    }
+
+    renderZonaiModal(fromDispenser = false) {
+      if (!this.els.zonaiBlueprintsGrid || !this.els.zonaiPartsGrid) return;
+      const rauruDiscount = this.game.activeVows && this.game.activeVows.has("rauru");
+      this.els.zonaiBlueprintsGrid.innerHTML = "";
+      (window.ZeldaData.ZONAI_BLUEPRINTS || []).forEach((bp) => {
+        const cost = rauruDiscount ? Math.max(4, Math.round(bp.cost * 0.8)) : bp.cost;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "inv-card zonai-card";
+        card.innerHTML = `
+          <div class="inv-icon">${bp.icon}</div>
+          <div class="inv-name">${bp.name}</div>
+          <div class="inv-qty">⚡ ${cost} Energy</div>
+        `;
+        card.title = bp.desc;
+        card.addEventListener("click", () => {
+          if (this.game.zonai && this.game.zonai.spawnBlueprintVehicle(bp.id)) {
+            this.closeZonaiModal();
+            this.updateHUD();
+          }
+        });
+        this.els.zonaiBlueprintsGrid.appendChild(card);
+      });
+
+      this.els.zonaiPartsGrid.innerHTML = "";
+      (window.ZeldaData.ZONAI_PARTS || []).forEach((pt) => {
+        const baseCost = fromDispenser ? Math.max(2, Math.floor(pt.cost * 0.6)) : pt.cost;
+        const cost = rauruDiscount ? Math.max(2, Math.round(baseCost * 0.8)) : baseCost;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "inv-card zonai-card";
+        card.innerHTML = `
+          <div class="inv-icon">${pt.icon}</div>
+          <div class="inv-name">${pt.name}</div>
+          <div class="inv-qty">⚡ ${cost} Energy</div>
+        `;
+        card.title = pt.desc;
+        card.addEventListener("click", () => {
+          if (this.game.zonai && this.game.zonai.dropCapsulePart(pt.id, fromDispenser ? 0.6 : 1.0)) {
+            this.closeZonaiModal();
+            this.updateHUD();
+          }
+        });
+        this.els.zonaiPartsGrid.appendChild(card);
+      });
     }
 
     renderCookingModal() {

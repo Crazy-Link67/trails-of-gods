@@ -2,8 +2,8 @@
   "use strict";
 
   const ZeldaData = {
-    APP_VERSION: "v0.9.2-pre",
-    BUILD_NAME: "Build 2026.12 · Online + Dungeons Alpha",
+    APP_VERSION: "v0.9.7-pre",
+    BUILD_NAME: "Build 2026.12 · Zonai Tech, Shadows & World Alpha",
     SAVE_KEY: "zelda_trails_of_gods_save_v1",
 
     HERO_AVATARS: ["🗡️", "🛡️", "🧝", "🦅", "🔥", "💧", "⚡", "👑", "🌌", "🦊"],
@@ -53,6 +53,21 @@
         category: "gear",
         desc: "A legendary shield borne by Hyrule's chosen knight. Hold Right Click or [K] to block strikes and reflect Gloom energy."
       },
+      hero_bow: {
+        id: "hero_bow",
+        name: "Royal Hyrulean Bow",
+        icon: "🏹",
+        category: "gear",
+        desc: "Precision Hyrulean recurve bow. Hold [G] anytime—or toggle Bow Mode [Tab / B] + Left Click—to draw & loose glowing Sacred Arrows that pierce monsters and activate distant Shrine/Temple switches!"
+      },
+      arrow_bundle_10: {
+        id: "arrow_bundle_10",
+        name: "Quiver Bundle (10 Arrows)",
+        icon: "🏹",
+        category: "ammo",
+        arrowCount: 10,
+        desc: "Ten feather-fletched Hyrulean arrows to keep your Bow ready in dungeons and sky battles."
+      },
       summon_sigil: {
         id: "summon_sigil",
         name: "Divine Summon Sigil",
@@ -66,6 +81,20 @@
         icon: "⛰️",
         category: "gear",
         desc: "Allows Link to bend stone, raise bridges over chasms or gloom, erect pillars, and shatter boulders with [R]."
+      },
+      ultrahand_crest: {
+        id: "ultrahand_crest",
+        name: "Rauru's Ultrahand",
+        icon: "✋",
+        category: "gear",
+        desc: "Right-arm Zonai power [U]: grab objects, rotate with [Z/X], and fuse Zonai Parts with emerald adhesive to build vehicles!"
+      },
+      recall_watch: {
+        id: "recall_watch",
+        name: "Sonia's Recall",
+        icon: "⏳",
+        category: "gear",
+        desc: "Secret Stone power [Y]: reverse enemy gloom orbs right back or rewind moved Zonai vehicles & time around Link."
       },
       god_trace_din: {
         id: "god_trace_din",
@@ -299,6 +328,7 @@
     },
 
     SHOP_ITEMS: [
+      { id: "arrow_bundle_10", price: 15 },
       { id: "hearty_apple", price: 25 },
       { id: "hylian_shroom", price: 18 },
       { id: "endura_carrot", price: 32 },
@@ -387,6 +417,92 @@
       }
     ],
 
+    ZONAI_PARTS: [
+      { id: "stick", name: "Steering Stick", icon: "🕹️", cost: 8, desc: "Core Zonai helm allowing Link to ride, accelerate, and aim custom vehicles [F]." },
+      { id: "fan", name: "Zonai Fan", icon: "🌀", cost: 6, desc: "High-thrust wind turbine enabling hover flight and fast propulsion across water or sky gaps." },
+      { id: "wheel", name: "Big Wheel", icon: "⚙️", cost: 7, desc: "All-terrain spiked Zonai wheel that drives fast over rough ground and rams foes." },
+      { id: "wing", name: "Zonai Wing", icon: "🪽", cost: 10, desc: "Aerodynamic jade glider craft offering effortless long-range soaring across realms." },
+      { id: "sled", name: "Chassis Sled", icon: "🛷", cost: 5, desc: "Rugged reinforced Zonai runner frame ideal for mounting wheels, fans, and turrets." },
+      { id: "flame", name: "Flame Emitter", icon: "🔥", cost: 8, desc: "Dragon-head nozzle spewing continuous scorching flames toward enemies ahead." },
+      { id: "shock", name: "Shock Emitter", icon: "⚡", cost: 9, desc: "Ancient lightning coil firing high-voltage shocks at nearby monsters." },
+      { id: "balloon", name: "Hot Balloon", icon: "🎈", cost: 8, desc: "Soaring canvas lift balloon carrying crafts upward cleanly up high cliffs." }
+    ],
+
+    ZONAI_BLUEPRINTS: [
+      {
+        id: "hoverbike",
+        name: "Air Hoverbike Mk-II",
+        icon: "🏍️",
+        cost: 18,
+        desc: "Iconic agile 2-Fan + Steering Stick flyer! Soars cleanly over water, chasms & sky gaps.",
+        parts: [
+          { kind: "stick", ox: 0, oy: 0.25, oz: 0 },
+          { kind: "fan", ox: 0, oy: 0.05, oz: 0.58 },
+          { kind: "fan", ox: 0, oy: 0.12, oz: -0.58 }
+        ]
+      },
+      {
+        id: "buggy",
+        name: "All-Terrain Zonai Rover",
+        icon: "🚙",
+        cost: 22,
+        desc: "4-Wheel armored off-road cruiser equipped with a forward Flame Emitter!",
+        parts: [
+          { kind: "sled", ox: 0, oy: 0.1, oz: 0 },
+          { kind: "stick", ox: 0, oy: 0.35, oz: 0.05 },
+          { kind: "wheel", ox: -0.55, oy: 0, oz: 0.52 },
+          { kind: "wheel", ox: 0.55, oy: 0, oz: 0.52 },
+          { kind: "wheel", ox: -0.55, oy: 0, oz: -0.52 },
+          { kind: "wheel", ox: 0.55, oy: 0, oz: -0.52 },
+          { kind: "flame", ox: 0, oy: 0.28, oz: 0.68 }
+        ]
+      },
+      {
+        id: "wing_jet",
+        name: "Hyrule Sky Wing Jet",
+        icon: "🛩️",
+        cost: 26,
+        desc: "Steerable Zonai Wing paired with Twin Rear Fans and Shock Coil defense!",
+        parts: [
+          { kind: "wing", ox: 0, oy: 0.18, oz: 0 },
+          { kind: "stick", ox: 0, oy: 0.42, oz: 0.15 },
+          { kind: "fan", ox: -0.36, oy: 0.25, oz: -0.62 },
+          { kind: "fan", ox: 0.36, oy: 0.25, oz: -0.62 },
+          { kind: "shock", ox: 0, oy: 0.32, oz: 0.66 }
+        ]
+      },
+      {
+        id: "battle_tank",
+        name: "Sanctum Strike Tank",
+        icon: "🛡️",
+        cost: 34,
+        desc: "Heavy combat Zonai fortress armed with BOTH Flame & Shock Emitters + 4 Big Wheels!",
+        parts: [
+          { kind: "sled", ox: 0, oy: 0.14, oz: 0 },
+          { kind: "stick", ox: 0, oy: 0.42, oz: -0.05 },
+          { kind: "wheel", ox: -0.62, oy: 0, oz: 0.55 },
+          { kind: "wheel", ox: 0.62, oy: 0, oz: 0.55 },
+          { kind: "wheel", ox: -0.62, oy: 0, oz: -0.55 },
+          { kind: "wheel", ox: 0.62, oy: 0, oz: -0.55 },
+          { kind: "flame", ox: -0.28, oy: 0.35, oz: 0.72 },
+          { kind: "shock", ox: 0.28, oy: 0.35, oz: 0.72 }
+        ]
+      },
+      {
+        id: "sky_balloon",
+        name: "Rauru Uplift Skiff",
+        icon: "🎈",
+        cost: 20,
+        desc: "Hot Air Balloon + Rear Fan + Steering Stick built to ascend mountains cleanly!",
+        parts: [
+          { kind: "sled", ox: 0, oy: 0.08, oz: 0 },
+          { kind: "balloon", ox: 0, oy: 0.95, oz: -0.15 },
+          { kind: "stick", ox: 0, oy: 0.35, oz: 0.25 },
+          { kind: "fan", ox: 0, oy: 0.22, oz: -0.65 }
+        ]
+      }
+    ],
+
     SAGES: [
       {
         id: "zelda",
@@ -398,9 +514,9 @@
         vowName: "Vow of Light",
         vowDesc: "+35% faster Divine Energy regeneration for Summons & Terraform.",
         lines: {
-          beforeBoss: "Link, stay close. That dark corridor ahead radiates a chilling Gloom unlike anything since the Upheaval.",
-          duringBoss: "Hold fast, Link! Use the Master Sword and the Earthshaper power—we're fighting to break through this Gloom barrier!",
-          afterBoss: "You drove him back, Link! Whatever awaits beyond that sealed gate... the Trails of Gods have chosen you. We are with you."
+          beforeBoss: "Link, hold close—these Zonai reliefs glow in resonance with the Master Sword. Stay sharp ahead!",
+          duringBoss: "Hold fast, Link! Let the sacred blade and Earthshaper resonance carve an opening through his Gloom!",
+          afterBoss: "You pushed the Demon King back! Whatever sleeps beyond that sealed archway... the Trails of Gods chose you."
         }
       },
       {
@@ -576,7 +692,7 @@
       opening_battle: [
         {
           speakerId: "zelda",
-          text: "Link... thank goodness! You're finally waking up! The Golden Goddesses' ancient markings beneath Hyrule are glowing... Stay on guard ahead!"
+          text: "Link... thank goodness your eyes finally opened. The Golden Goddesses' reliefs beneath Hyrule Castle are trembling with pale emerald light—keep the Master Sword ready!"
         },
         {
           speakerId: "ganondorf",
@@ -586,15 +702,15 @@
           color: "#ff3b5c",
           pitch: 150,
           onShow: "reveal_ganondorf",
-          text: "Awake at last, knight? Let me see if that Master Sword—and those ancient Trails of Gods powers—can withstand the Demon King!"
+          text: "At long last, the hero of light stirs in the dark... Let us test whether Rauru's gift and that fragile blade still defy the Demon King!"
         },
         {
           speakerId: "yunobo",
-          text: "Whoa—a Gloom wall just sealed the south passage behind us, goro! Hold on, Link!"
+          text: "Goro!! A wall of surging Gloom slammed shut behind us! Hold tight, Link—we've got your back!"
         },
         {
           speakerId: "mineru",
-          text: "This subterranean chamber is a Trial left by the Gods, Link! Use the Battle Tutorial to master your Blade, Summons [Q], and Terraforming [R]!"
+          text: "Notice how this chamber echoes your spirit, Link! Follow the Battle Trial: wield the Master Sword [LMB], Bow [G/Tab], Summons [Q], and Terraform [R]!"
         }
       ],
       post_battle_cinematic: [
@@ -686,7 +802,7 @@
           color: "#4ff2c4",
           pitch: 520,
           scene: "sky_ready",
-          text: "I remember everything now... Rauru's records spoke of four Sacred Traces of Gods hidden across Hyrule! If I reforge the Master Sword and unite the Traces of Gods, I can destroy Ganondorf once and for all and save Zelda!"
+          text: "I remember every Dragon's Tear now... Rauru's records spoke of the Sacred Traces of Gods hidden from Hebra's peaks to Gerudo's sands! I'll reclaim all 3 Master Sword Shards, walk the Trails of Gods, end Ganondorf forever, and bring Zelda home!"
         }
       ],
 

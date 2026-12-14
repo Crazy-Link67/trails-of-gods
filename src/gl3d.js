@@ -44,6 +44,20 @@
       out[14] = (2 * far * near) / (near - far);
       return out;
     },
+    ortho(out, left, right, bottom, top, near, far) {
+      const lr = 1 / (left - right);
+      const bt = 1 / (bottom - top);
+      const nf = 1 / (near - far);
+      out.fill(0);
+      out[0] = -2 * lr;
+      out[5] = -2 * bt;
+      out[10] = 2 * nf;
+      out[12] = (left + right) * lr;
+      out[13] = (top + bottom) * bt;
+      out[14] = (far + near) * nf;
+      out[15] = 1;
+      return out;
+    },
     lookAt(out, eyeX, eyeY, eyeZ, cx, cy, cz, upX = 0, upY = 1, upZ = 0) {
       let zx = eyeX - cx, zy = eyeY - cy, zz = eyeZ - cz;
       let len = Math.hypot(zx, zy, zz) || 1;
@@ -567,8 +581,8 @@
       }
     }
     addFoliageCluster(rad = 0.55) {
-      // Organic ruffled tree leaf canopy cluster (multi-lobe organic crown, never smooth spheres!)
-      const stacks = 8, slices = 12;
+      // Multi-lobe ToTK sculpted leafy bough crown with crisp sunlit leaf pockets & deep inner AO!
+      const stacks = 12, slices = 20;
       const base = this.verts.length / 9;
       for (let y = 0; y <= stacks; y++) {
         const v = y / stacks;
@@ -578,16 +592,21 @@
           const u = x / slices;
           const th = u * Math.PI * 2;
           const seam = x === slices ? 0 : u;
-          const ruffle = 0.84 + 0.18 * Math.sin(seam * Math.PI * 10 + v * 5) + 0.10 * Math.cos(v * 9.0 + seam * Math.PI * 6);
+          const ruffle =
+            0.75 +
+            0.17 * Math.sin(seam * Math.PI * 10 + v * 5.2) +
+            0.11 * Math.cos(v * 12.0 - seam * Math.PI * 8) +
+            0.08 * Math.sin(seam * Math.PI * 18 + v * 10.0) +
+            0.04 * Math.cos(seam * Math.PI * 26 - v * 7.0);
           const r = rad * ruffle;
           const px = r * sp * Math.cos(th);
-          const py = r * 0.82 * cp;
+          const py = r * 0.78 * cp;
           const pz = r * sp * Math.sin(th);
-          let nx = sp * Math.cos(th), ny = cp, nz = sp * Math.sin(th);
+          let nx = sp * Math.cos(th), ny = cp * 1.18, nz = sp * Math.sin(th);
           const nl = Math.hypot(nx, ny, nz) || 1;
           nx /= nl; ny /= nl; nz /= nl;
-          const ao = 0.72 + 0.30 * clamp01(cp * 0.5 + 0.5);
-          this.addVertex(px, py, pz, nx, ny, nz, ao, ao, ao);
+          const ao = 0.54 + 0.44 * clamp01(cp * 0.62 + 0.50) + 0.11 * (ruffle - 0.75);
+          this.addVertex(px, py, pz, nx, ny, nz, Math.min(1.08, ao), Math.min(1.08, ao), Math.min(1.04, ao));
         }
       }
       const stride = slices + 1;
@@ -599,25 +618,336 @@
       }
     }
     addGrassTuft() {
-      // 5 intersecting arched organic grass blades for lush blowing groundcover
+      // 13 multi-segment arched, tapered ToTK wild meadow grass blades fanning naturally
       const blades = [
-        [0.0, 0.0, 0.0, 0.28, 0.06],
-        [-0.08, 0.06, 0.6, 0.24, -0.05],
-        [0.09, 0.05, -0.7, 0.23, 0.06],
-        [-0.05, -0.08, 2.2, 0.25, -0.04],
-        [0.06, -0.07, -2.1, 0.22, 0.05]
+        [0.00, 0.00, 0.00, 0.42, 0.12],
+        [-0.10, 0.07, 0.62, 0.34, -0.10],
+        [0.11, 0.05, -0.68, 0.33, 0.11],
+        [-0.07, -0.10, 2.15, 0.36, -0.09],
+        [0.09, -0.09, -2.05, 0.32, 0.10],
+        [-0.14, -0.02, 1.38, 0.27, 0.09],
+        [0.04, 0.13, -1.55, 0.29, -0.08],
+        [-0.16, 0.11, 0.95, 0.23, -0.08],
+        [0.16, -0.02, -0.25, 0.25, 0.09],
+        [-0.02, -0.16, 2.75, 0.26, -0.08],
+        [0.12, 0.13, -1.10, 0.24, 0.07],
+        [-0.13, -0.13, 1.85, 0.22, -0.07],
+        [0.03, -0.03, 0.42, 0.38, 0.10]
       ];
       for (const [bx, bz, rot, h, lean] of blades) {
         const c = Math.cos(rot), s = Math.sin(rot);
-        const w = 0.042;
+        const w = 0.036;
         const xL = bx - c * w, zL = bz - s * w;
         const xR = bx + c * w, zR = bz + s * w;
+        const xMid = bx + s * lean * 0.42, zMid = bz - c * lean * 0.42;
         const xTip = bx + s * lean, zTip = bz - c * lean;
-        const i0 = this.addVertex(xL, 0.0, zL, -s, 0.35, c, 0.58, 0.72, 0.42);
-        const i1 = this.addVertex(xR, 0.0, zR, -s, 0.35, c, 0.58, 0.72, 0.42);
-        const i2 = this.addVertex(xTip, h, zTip, 0, 1, 0, 0.96, 1.0, 0.72);
-        this.addTri(i0, i1, i2);
+        const b0 = this.addVertex(xL, 0.0, zL, -s, 0.32, c, 0.40, 0.56, 0.28);
+        const b1 = this.addVertex(xR, 0.0, zR, -s, 0.32, c, 0.40, 0.56, 0.28);
+        const m0 = this.addVertex(xMid - c * w * 0.52, h * 0.55, zMid - s * w * 0.52, -s, 0.62, c, 0.74, 0.88, 0.48);
+        const m1 = this.addVertex(xMid + c * w * 0.52, h * 0.55, zMid + s * w * 0.52, -s, 0.62, c, 0.74, 0.88, 0.48);
+        const tip = this.addVertex(xTip, h, zTip, 0, 1, 0, 1.04, 1.04, 0.72);
+        this.addQuad(b0, b1, m1, m0);
+        this.addTri(m0, m1, tip);
       }
+    }
+    addBushCluster() {
+      // Multi-lobe leafy wildwood shrub + woody stems underneath + wild blossom tips
+      const lobes = [
+        [0.0, 0.28, 0.0, 0.42, 0.94],
+        [0.24, 0.22, 0.14, 0.31, 0.88],
+        [-0.23, 0.21, -0.12, 0.30, 0.86],
+        [0.06, 0.40, -0.16, 0.28, 1.02],
+        [-0.10, 0.20, 0.24, 0.29, 0.92]
+      ];
+      for (const [ox, oy, oz, rad, colMul] of lobes) {
+        const base = this.verts.length / 9;
+        const stacks = 7, slices = 11;
+        for (let y = 0; y <= stacks; y++) {
+          const v = y / stacks;
+          const phi = v * Math.PI;
+          const sp = Math.sin(phi), cp = Math.cos(phi);
+          for (let x = 0; x <= slices; x++) {
+            const u = x / slices;
+            const th = u * Math.PI * 2;
+            const seam = x === slices ? 0 : u;
+            const lum = 0.80 + 0.18 * Math.sin(seam * 18.8 + v * 6.0) + 0.09 * Math.cos(v * 11.0);
+            const r = rad * lum;
+            const px = ox + r * sp * Math.cos(th);
+            const py = oy + r * 0.76 * cp;
+            const pz = oz + r * sp * Math.sin(th);
+            const sh = colMul * (0.62 + 0.38 * clamp01(cp * 0.6 + 0.5));
+            this.addVertex(px, py, pz, sp * Math.cos(th), cp, sp * Math.sin(th), sh, sh * 1.03, sh * 0.94);
+          }
+        }
+        const stride = slices + 1;
+        for (let y = 0; y < stacks; y++) {
+          for (let x = 0; x < slices; x++) {
+            const i0 = base + y * stride + x;
+            this.addQuad(i0, i0 + stride, i0 + stride + 1, i0 + 1);
+          }
+        }
+      }
+      // Subtle basal twigs
+      this.addCylinder(0.06, 0.09, 0.22, 8, 0.42, 0.29, 0.18, 0.08);
+    }
+    addDepthsMushroom() {
+      // Bioluminescent ToTK Depths Giant Cap Mushroom / Brightbloom Flora
+      this.addCylinder(0.065, 0.105, 0.44, 10, 0.42, 0.56, 0.64, 0.20);
+      this.addCylinder(0.34, 0.08, 0.16, 14, 0.32, 0.92, 0.84, 0.44);
+      this.addCylinder(0.04, 0.34, 0.18, 14, 0.48, 1.0, 0.92, 0.60);
+    }
+    addBlossomCluster() {
+      // Delicate dual-petal ToTK cherry-blossom / wildflower spritz
+      for (let i = 0; i < 4; i++) {
+        const a = i * (Math.PI * 0.5);
+        this.addBox(0.08, 0.015, 0.045, 1.0, 0.92, 0.96, Math.cos(a) * 0.07, 0.01, Math.sin(a) * 0.07);
+      }
+      this.addBox(0.035, 0.025, 0.035, 1.0, 0.86, 0.35, 0, 0.02, 0);
+    }
+    addCurvedHorn(rad = 0.12, height = 0.58, curve = 0.26, segU = 12, stacks = 9) {
+      // ToTK-style sweeping ridged horn along +Y curving toward +Z
+      const base = this.verts.length / 9;
+      for (let v = 0; v <= stacks; v++) {
+        const t = v / stacks;
+        const r = rad * (1.0 - t * 0.88) * (1.0 + 0.10 * Math.sin(t * Math.PI * 10));
+        const y = t * height;
+        const zOff = t * t * curve;
+        const cCol = 0.72 + t * 0.26;
+        for (let u = 0; u <= segU; u++) {
+          const th = (u / segU) * Math.PI * 2;
+          const ct = Math.cos(th), st = Math.sin(th);
+          this.addVertex(ct * r, y, zOff + st * r, ct, 0.22, st, cCol, cCol * 0.96, cCol * 0.88);
+        }
+      }
+      const stride = segU + 1;
+      for (let v = 0; v < stacks; v++) {
+        for (let u = 0; u < segU; u++) {
+          const i0 = base + v * stride + u;
+          this.addQuad(i0, i0 + stride, i0 + stride + 1, i0 + 1);
+        }
+      }
+    }
+    addBeastSnout() {
+      // Tapered muscular beast muzzle (+Z forward) with flared nostrils & jaw ridge
+      const segU = 14, stacks = 6;
+      const base = this.verts.length / 9;
+      for (let v = 0; v <= stacks; v++) {
+        const t = v / stacks;
+        const rx = 0.21 * (1.0 - t * 0.42);
+        const ry = 0.15 * (1.0 - t * 0.35);
+        const pz = t * 0.34;
+        const py = -t * 0.04;
+        for (let u = 0; u <= segU; u++) {
+          const th = (u / segU) * Math.PI * 2;
+          const ct = Math.cos(th), st = Math.sin(th);
+          const shade = st > 0 ? 1.0 : 0.76;
+          this.addVertex(ct * rx, py + st * ry, pz, ct * 0.8, st * 0.8, 0.35, shade, shade, shade);
+        }
+      }
+      const stride = segU + 1;
+      for (let v = 0; v < stacks; v++) {
+        for (let u = 0; u < segU; u++) {
+          const i0 = base + v * stride + u;
+          this.addQuad(i0, i0 + stride, i0 + stride + 1, i0 + 1);
+        }
+      }
+    }
+    addPalmFrond() {
+      // Arched tropical palm frond leaf extending along +X and drooping gracefully
+      const segs = 8;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const x = t * 1.45;
+        const y = Math.sin(t * Math.PI * 0.82) * 0.42 - t * t * 0.45;
+        const halfW = (1.0 - Math.pow(Math.abs(t - 0.35) * 1.35, 1.4)) * 0.24;
+        const w = Math.max(0.02, halfW);
+        const cShade = 0.76 + 0.24 * Math.sin(t * Math.PI);
+        this.addVertex(x, y, -w, 0, 1, 0, cShade * 0.9, cShade, cShade * 0.85);
+        this.addVertex(x, y - 0.04, 0, 0, 1, 0, cShade, cShade * 1.05, cShade * 0.9);
+        this.addVertex(x, y, w, 0, 1, 0, cShade * 0.9, cShade, cShade * 0.85);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = i * 3, b = (i + 1) * 3;
+        this.addQuad(a, a + 1, b + 1, b);
+        this.addQuad(a + 1, a + 2, b + 2, b + 1);
+      }
+    }
+    addRoofGable() {
+      // Crisp swept Hylian/Kakariko cottage roof with eaves & ridge cap
+      const hw = 1.45, hd = 1.35, h = 1.08, eave = 0.22;
+      const ridgePts = [[0, h, -hd], [0, h, hd]];
+      const leftPts = [[-hw - eave, -0.08, -hd - eave], [-hw - eave, -0.08, hd + eave]];
+      const rightPts = [[hw + eave, -0.08, -hd - eave], [hw + eave, -0.08, hd + eave]];
+      // Sloped Roof Planes
+      this.addFaceCol(leftPts[0], leftPts[1], ridgePts[1], 0.96, 0.96, 0.94);
+      this.addFaceCol(leftPts[0], ridgePts[1], ridgePts[0], 0.96, 0.96, 0.94);
+      this.addFaceCol(ridgePts[0], ridgePts[1], rightPts[1], 0.84, 0.84, 0.82);
+      this.addFaceCol(ridgePts[0], rightPts[1], rightPts[0], 0.84, 0.84, 0.82);
+      // Gable Triangles
+      this.addFaceCol([-hw, 0, hd], [hw, 0, hd], ridgePts[1], 0.68, 0.64, 0.58);
+      this.addFaceCol([hw, 0, -hd], [-hw, 0, -hd], ridgePts[0], 0.64, 0.60, 0.54);
+      // Ridge timber beam
+      this.addBox(0.12, 0.12, hd + eave + 0.08, 0.45, 0.34, 0.22, 0, h + 0.03, 0);
+    }
+    addHeroBow() {
+      // Ornate Royal/Zonai Recurve Bow centered at leather grip (0,0,0), limbs arching toward -Z
+      this.addCylinder(0.055, 0.055, 0.28, 10, 0.34, 0.22, 0.14, 0);
+      this.addBox(0.068, 0.04, 0.072, 0.88, 0.72, 0.28, 0, 0.14, 0);
+      this.addBox(0.068, 0.04, 0.072, 0.88, 0.72, 0.28, 0, -0.14, 0);
+
+      const segs = 10;
+      for (const sgn of [1, -1]) {
+        for (let i = 0; i < segs; i++) {
+          const t0 = i / segs;
+          const t1 = (i + 1) / segs;
+          const tm = (t0 + t1) * 0.5;
+          const y0 = sgn * (0.14 + t0 * 0.56);
+          const y1 = sgn * (0.14 + t1 * 0.56);
+          const z0 = -Math.pow(t0, 1.35) * 0.34 + (t0 > 0.78 ? (t0 - 0.78) * 0.28 : 0);
+          const z1 = -Math.pow(t1, 1.35) * 0.34 + (t1 > 0.78 ? (t1 - 0.78) * 0.28 : 0);
+          const ym = (y0 + y1) * 0.5;
+          const zm = (z0 + z1) * 0.5;
+          const dy = y1 - y0;
+          const dz = z1 - z0;
+          const segLen = Math.hypot(dy, dz);
+          const rad = 0.042 * (1 - tm * 0.52);
+          // Bow stave block oriented slightly along curve chord
+          const steps = 2;
+          for (let k = 0; k < steps; k++) {
+            const f = (k + 0.5) / steps;
+            const py = y0 + dy * f;
+            const pz = z0 + dz * f;
+            const isGold = i % 2 === 0;
+            const r = isGold ? 0.88 : 0.26;
+            const g = isGold ? 0.72 : 0.32;
+            const b = isGold ? 0.30 : 0.38;
+            this.addBox(rad, segLen * 0.42, rad * 1.15, r, g, b, 0, py, pz);
+          }
+        }
+        // Glowing Cyan Zonai Bow Tip
+        this.addBox(0.036, 0.065, 0.045, 0.36, 0.96, 0.84, 0, sgn * 0.70, -0.29);
+      }
+      // Taut vertical bowstring spanning upper & lower tips (-Z behind grip)
+      this.addBox(0.008, 0.70, 0.008, 0.88, 0.96, 1.0, 0, 0, -0.29);
+    }
+    addArrow() {
+      // Sleek Broadhead Arrow aligned along +Z (nock at -0.48, tip at +0.58)
+      // Shaft
+      for (let i = -4; i <= 4; i++) {
+        this.addBox(0.015, 0.015, 0.06, 0.62, 0.46, 0.28, 0, 0, i * 0.10);
+      }
+      // Razor Obsidian/Steel Broadhead Point (+Z)
+      this.addFaceCol([0, 0, 0.60], [-0.048, 0, 0.44], [0, 0.022, 0.44], 0.86, 0.92, 0.98);
+      this.addFaceCol([0, 0, 0.60], [0, 0.022, 0.44], [0.048, 0, 0.44], 0.74, 0.82, 0.90);
+      this.addFaceCol([0, 0, 0.60], [0.048, 0, 0.44], [0, -0.022, 0.44], 0.66, 0.74, 0.84);
+      this.addFaceCol([0, 0, 0.60], [0, -0.022, 0.44], [-0.048, 0, 0.44], 0.78, 0.86, 0.94);
+      // Glowing Cyan-Gold Fletching (-Z)
+      this.addBox(0.046, 0.008, 0.11, 0.34, 0.95, 0.82, 0, 0.012, -0.38);
+      this.addBox(0.008, 0.046, 0.11, 0.92, 0.80, 0.34, 0, 0, -0.38);
+    }
+    addGloomKatana() {
+      // ToTK Demon King's curved Gloom Odachi / Katana extending up +Y from grip (0,0,0)
+      // Wrapped Crimson-Black Katana Hilt & Gold Pommel
+      this.addCylinder(0.034, 0.036, 0.38, 10, 0.24, 0.06, 0.10, -0.10);
+      this.addCylinder(0.046, 0.040, 0.06, 10, 0.88, 0.70, 0.24, -0.30);
+      // Ornate Circular Gold-Bronze Tsuba Handguard
+      this.addCylinder(0.115, 0.115, 0.042, 16, 0.88, 0.68, 0.22, 0.11);
+      this.addCylinder(0.068, 0.068, 0.056, 12, 0.72, 0.10, 0.22, 0.11);
+      // Long Gently Curved Dark-Steel Blade with Luminous Gloom Edge
+      const segs = 12;
+      for (let i = 0; i < segs; i++) {
+        const t = i / (segs - 1);
+        const y0 = 0.14 + t * 1.48;
+        const curveZ = -Math.pow(t, 1.8) * 0.16;
+        const taper = 1.0 - Math.pow(t, 2.2) * 0.68;
+        const spineCol = 0.16 + 0.08 * t;
+        // Dark tempered spine
+        this.addBox(0.022 * taper, 0.075, 0.038 * taper, spineCol, spineCol * 0.72, spineCol * 0.82, 0, y0, curveZ - 0.018);
+        // Incandescent Gloom Crimson cutting edge
+        this.addBox(0.012 * taper, 0.076, 0.032 * taper, 0.92, 0.14, 0.32, 0, y0, curveZ + 0.024);
+      }
+      // Kissaki Razor Tip
+      this.addFaceCol([0, 1.72, -0.18], [-0.018, 1.56, -0.14], [0.018, 1.56, -0.14], 0.96, 0.22, 0.38);
+    }
+    addCastleTower() {
+      // Sculpted Hyrule Castle Gothic octagonal buttressed spire & parapet
+      this.addCylinder(0.92, 1.08, 3.6, 8, 0.72, 0.74, 0.82, 0);
+      this.addCylinder(1.16, 1.02, 0.45, 8, 0.58, 0.60, 0.68, 1.95);
+      this.addCylinder(0.02, 1.24, 2.4, 8, 0.55, 0.22, 0.36, 3.35);
+      for (let i = 0; i < 4; i++) {
+        const a = i * (Math.PI * 0.5);
+        this.addBox(0.24, 2.9, 0.24, 0.62, 0.64, 0.72, Math.cos(a) * 1.05, -0.3, Math.sin(a) * 1.05);
+      }
+    }
+    addZonaiFan() {
+      // Iconic ToTK Zonai Wind Turbine Housing + Tilted Green-Teal Rotor Blades + Gold Trim
+      this.addTorus(0.38, 0.085, 22, 10, 0.24, 0.34, 0.33);
+      this.addCylinder(0.42, 0.42, 0.16, 18, 0.28, 0.38, 0.36, -0.02);
+      this.addCylinder(0.11, 0.11, 0.18, 12, 0.85, 0.72, 0.30, 0.02);
+      for (let i = 0; i < 4; i++) {
+        const a = i * (Math.PI * 0.5);
+        this.addBox(0.30, 0.022, 0.09, 0.24, 0.92, 0.76, Math.cos(a) * 0.18, 0.04, Math.sin(a) * 0.18);
+      }
+    }
+    addZonaiWheel() {
+      // All-Terrain ToTK Big Wheel oriented on X axle (cyl + spiked radial treads + glowing axle core)
+      const seg = 16;
+      this.addCylinder(0.40, 0.40, 0.30, seg, 0.18, 0.22, 0.24, 0);
+      this.addCylinder(0.18, 0.18, 0.36, 12, 0.32, 0.94, 0.78, 0);
+      for (let i = 0; i < 8; i++) {
+        const a = i * (Math.PI * 0.25);
+        this.addBox(0.08, 0.28, 0.09, 0.26, 0.36, 0.34, Math.cos(a) * 0.41, 0, Math.sin(a) * 0.41);
+      }
+    }
+    addZonaiWing() {
+      // Swept ToTK Aerodynamic Green-Stone Zonai Glider Wing along +Z forward
+      const center = [0, 0.04, 0.05];
+      const nose = [0, 0.06, 0.92];
+      const tail = [0, 0.02, -0.62];
+      const tipL = [1.28, 0.12, -0.45];
+      const tipR = [-1.28, 0.12, -0.45];
+      const midL = [0.68, 0.08, 0.18];
+      const midR = [-0.68, 0.08, 0.18];
+      this.addFaceCol(nose, midL, center, 0.34, 0.54, 0.48);
+      this.addFaceCol(nose, center, midR, 0.34, 0.54, 0.48);
+      this.addFaceCol(center, midL, tipL, 0.28, 0.48, 0.44);
+      this.addFaceCol(center, tipR, midR, 0.28, 0.48, 0.44);
+      this.addFaceCol(center, tipL, tail, 0.22, 0.78, 0.62);
+      this.addFaceCol(center, tail, tipR, 0.22, 0.78, 0.62);
+      // Central turquoise keel & carved gold trim nose
+      this.addBox(0.14, 0.10, 0.72, 0.22, 0.42, 0.40, 0, 0.06, 0.12);
+      this.addBox(0.18, 0.05, 0.18, 0.88, 0.72, 0.30, 0, 0.08, 0.58);
+    }
+    addZonaiStick() {
+      // Upright ToTK Steering Control Column with glowing gold ring & twin cyan yoke handles
+      this.addCylinder(0.24, 0.30, 0.10, 14, 0.26, 0.36, 0.34, 0.05);
+      this.addBox(0.10, 0.48, 0.10, 0.32, 0.46, 0.44, 0, 0.28, 0);
+      this.addBox(0.46, 0.07, 0.08, 0.88, 0.72, 0.30, 0, 0.54, 0.02);
+      this.addBox(0.12, 0.08, 0.12, 0.28, 0.98, 0.84, 0.24, 0.54, 0.02);
+      this.addBox(0.12, 0.08, 0.12, 0.28, 0.98, 0.84, -0.24, 0.54, 0.02);
+    }
+    addZonaiEmitter() {
+      // Sculpted ToTK Zonai Dragon-Head Nozzle (Flame / Shock Emitter) pointing +Z
+      this.addCylinder(0.18, 0.24, 0.24, 10, 0.28, 0.38, 0.36, 0.10);
+      this.addBox(0.22, 0.22, 0.38, 0.34, 0.48, 0.45, 0, 0.16, 0.14);
+      this.addBox(0.28, 0.08, 0.14, 0.88, 0.72, 0.30, 0, 0.28, 0.18);
+      this.addBox(0.11, 0.11, 0.12, 1.0, 0.88, 0.38, 0, 0.16, 0.36);
+    }
+    addZonaiBalloon() {
+      // Hot Air Zonai Envelope + Basket Ring
+      this.addCylinder(0.46, 0.22, 0.72, 14, 0.84, 0.78, 0.62, 0.48);
+      this.addCylinder(0.18, 0.46, 0.28, 14, 0.26, 0.62, 0.54, 0.96);
+      this.addCylinder(0.18, 0.18, 0.14, 12, 0.82, 0.62, 0.24, 0.06);
+    }
+    addZonaiSled() {
+      // Armored Carved Stone Hover Sled Chassis along +Z
+      this.addBox(0.92, 0.14, 1.25, 0.28, 0.40, 0.38, 0, 0.07, 0);
+      this.addBox(0.86, 0.12, 0.36, 0.34, 0.48, 0.44, 0, 0.14, 0.64);
+      this.addBox(0.98, 0.06, 1.32, 0.82, 0.70, 0.32, 0, 0.06, 0);
+    }
+    addLightShaft() {
+      // Open-ended tapered translucent Sunbeam Cone
+      this.addCylinder(0.22, 0.68, 1.0, 14, 1, 1, 1, 0.5);
     }
   }
 
@@ -635,19 +965,46 @@
     attribute vec3 aColor;
 
     uniform mat4 uViewProj;
+    uniform mat4 uLightViewProj;
     uniform mat4 uModel;
     uniform mat3 uNormalMat;
 
     varying vec3 vWorldPos;
     varying vec3 vNorm;
     varying vec3 vColor;
+    varying vec4 vLightPos;
 
     void main() {
       vec4 wp = uModel * vec4(aPos, 1.0);
       vWorldPos = wp.xyz;
       vNorm = normalize(uNormalMat * aNorm);
       vColor = aColor;
+      vLightPos = uLightViewProj * wp;
       gl_Position = uViewProj * wp;
+    }
+  `;
+
+  const SHADOW_VS = `
+    precision highp float;
+    attribute vec3 aPos;
+    uniform mat4 uLightViewProj;
+    uniform mat4 uModel;
+    void main() {
+      gl_Position = uLightViewProj * (uModel * vec4(aPos, 1.0));
+    }
+  `;
+
+  const SHADOW_FS = `
+    precision highp float;
+    vec4 packDepth(float d) {
+      const vec4 bitShift = vec4(1.0, 255.0, 65025.0, 16581375.0);
+      const vec4 bitMask = vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
+      vec4 res = fract(d * bitShift);
+      res -= res.yzww * bitMask;
+      return res;
+    }
+    void main() {
+      gl_FragColor = packDepth(gl_FragCoord.z);
     }
   `;
 
@@ -656,6 +1013,7 @@
     varying vec3 vWorldPos;
     varying vec3 vNorm;
     varying vec3 vColor;
+    varying vec4 vLightPos;
 
     uniform vec3 uCamPos;
     uniform vec3 uTint;
@@ -665,7 +1023,11 @@
     uniform float uSpecPower;
     uniform float uRimStrength;
     uniform float uTime;
-    uniform int uTexMode; // 0 = clean, 1 = natural terrain grain, 2 = water waves, 3 = molten lava
+    uniform int uTexMode; // 0 = cloth/base, 1 = ToTK terrain/strata, 2 = water waves, 3 = molten lava, 4 = forged metal, 5 = organic hide/skin, 6 = carved Zonai jade rune stone
+    uniform sampler2D uDetailTex;
+    uniform sampler2D uShadowTex;
+    uniform float uShadowEnabled;
+    uniform float uWeatherRain;
 
     uniform vec3 uSunDir;
     uniform vec3 uSunColor;
@@ -678,6 +1040,31 @@
 
     uniform vec3 uPointPos[4];
     uniform vec3 uPointColor[4];
+
+    float unpackDepth(vec4 rgba) {
+      const vec4 bitShift = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);
+      return dot(rgba, bitShift);
+    }
+
+    float getShadow(vec4 lightPos, float ndl) {
+      if (uShadowEnabled < 0.5) return 1.0;
+      vec3 proj = lightPos.xyz / max(0.0001, lightPos.w);
+      proj = proj * 0.5 + 0.5;
+      if (proj.x < 0.02 || proj.x > 0.98 || proj.y < 0.02 || proj.y > 0.98 || proj.z > 0.99) return 1.0;
+      float bias = max(0.0022, 0.0065 * (1.0 - ndl));
+      float texel = 1.0 / 1024.0;
+      float occ = 0.0;
+      for (int ox = 0; ox < 2; ox++) {
+        for (int oy = 0; oy < 2; oy++) {
+          vec2 off = (vec2(float(ox), float(oy)) - 0.5) * texel * 1.4;
+          float d = unpackDepth(texture2D(uShadowTex, proj.xy + off));
+          occ += (proj.z - bias > d) ? 0.62 : 0.0;
+        }
+      }
+      float distEdge = max(abs(proj.x - 0.5), abs(proj.y - 0.5)) * 2.0;
+      float fade = 1.0 - smoothstep(0.75, 0.98, distEdge);
+      return 1.0 - (occ * 0.25) * fade;
+    }
 
     float hash21(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -715,71 +1102,121 @@
       float metallic = 0.0;
 
       if (uTexMode == 1) {
-        // Ultra-Detailed Procedural Terrain, Cliff Strata & Natural Micro-Bump Normals!
+        // Ultra-Detailed ToTK Terrain: Sampled Multi-Octave Grass/Turf, Tri-Planar Cliff Strata & Micro-Bump Normals!
         float slope = 1.0 - abs(N.y);
-        float eps = 0.07;
-        float hC = fbm2(vWorldPos.xz * 2.4);
-        float hX = fbm2((vWorldPos.xz + vec2(eps, 0.0)) * 2.4);
-        float hZ = fbm2((vWorldPos.xz + vec2(0.0, eps)) * 2.4);
-        float gFine = vnoise(vWorldPos.xz * 14.0);
-        float strata = fbm2(vec2(vWorldPos.x * 0.7 + vWorldPos.z * 0.7, vWorldPos.y * 4.5));
+        vec2 uvT = vWorldPos.xz * 0.48;
+        vec4 dTex = texture2D(uDetailTex, uvT);
+        vec4 dTexFine = texture2D(uDetailTex, vWorldPos.xz * 1.95);
+        float eps = 0.055;
+        float hC = fbm2(vWorldPos.xz * 2.6) * 0.65 + dTex.b * 0.35;
+        float hX = fbm2((vWorldPos.xz + vec2(eps, 0.0)) * 2.6) * 0.65 + texture2D(uDetailTex, uvT + vec2(0.025, 0.0)).b * 0.35;
+        float hZ = fbm2((vWorldPos.xz + vec2(0.0, eps)) * 2.6) * 0.65 + texture2D(uDetailTex, uvT + vec2(0.0, 0.025)).b * 0.35;
+        float gFine = mix(vnoise(vWorldPos.xz * 15.0), dTexFine.r, 0.55);
+        float strata = fbm2(vec2((vWorldPos.x + vWorldPos.z) * 0.75, vWorldPos.y * 5.2));
+        float cliffBand = sin(vWorldPos.y * 9.5 + strata * 4.2) * 0.5 + 0.5;
 
-        vec3 bumpN = vec3((hC - hX) * 2.1, 0.0, (hC - hZ) * 2.1);
-        N = normalize(N + mix(bumpN, vec3((strata - 0.5) * 0.35), clamp(slope * 1.4, 0.0, 1.0)));
+        vec3 bumpN = vec3((hC - hX) * 2.6, 0.0, (hC - hZ) * 2.6);
+        vec3 cliffBump = vec3((cliffBand - 0.5) * 0.42, (strata - 0.5) * 0.25, (dTex.b - 0.5) * 0.38);
+        N = normalize(N + mix(bumpN, cliffBump, smoothstep(0.36, 0.74, slope)));
 
-        // Stratified cliff & rock variation on steep faces; rich organic grass/soil dappling on flats
-        vec3 rockTint = mix(vec3(0.32, 0.34, 0.38), vec3(0.50, 0.47, 0.43), strata);
-        surfColor = mix(surfColor * mix(0.84, 1.15, hC * 0.65 + gFine * 0.35), rockTint * (0.85 + 0.3 * strata), smoothstep(0.28, 0.65, slope));
-        roughness = mix(0.76, 0.48, gFine * 0.35);
+        // ToTK Signature Sunlit Meadow Turf + Carved Layered Cliff Rock + Moss Ledge Transitions
+        vec3 soilTurf = mix(surfColor * 0.80, surfColor * 1.20, hC * 0.55 + gFine * 0.45);
+        soilTurf *= mix(0.90, 1.12, dTex.r);
+        vec3 rockTint = mix(vec3(0.27, 0.29, 0.34), vec3(0.58, 0.52, 0.43), strata * 0.62 + cliffBand * 0.38);
+        rockTint *= mix(0.84, 1.15, dTexFine.b);
+        float mossEdge = smoothstep(0.32, 0.54, slope) * (1.0 - smoothstep(0.54, 0.72, slope));
+        vec3 ledgeMoss = mix(rockTint, soilTurf * 0.94, 0.58);
+        surfColor = mix(mix(soilTurf, rockTint, smoothstep(0.38, 0.72, slope)), ledgeMoss, mossEdge * 0.65);
+        roughness = mix(0.72, 0.46, gFine * 0.4 + cliffBand * 0.2);
       } else if (uTexMode == 2) {
-        // Multi-Directional Gerstner-Style Water Ripples, Caustics & Sky Reflection!
+        // Multi-Directional Gerstner-Style Water Ripples, Caustics, Sun Glints & Sky Reflection!
         float t = uTime;
-        float w1 = sin(vWorldPos.x * 4.2 + t * 2.7 + vWorldPos.z * 2.4);
-        float w2 = cos(vWorldPos.z * 5.1 - t * 2.2 + vWorldPos.x * 2.1);
-        float w3 = sin((vWorldPos.x - vWorldPos.z) * 7.8 + t * 3.4) * 0.45;
-        N = normalize(N + vec3((w1 + w3) * 0.13, 0.0, (w2 - w3) * 0.13));
+        float w1 = sin(vWorldPos.x * 4.4 + t * 2.8 + vWorldPos.z * 2.4);
+        float w2 = cos(vWorldPos.z * 5.3 - t * 2.3 + vWorldPos.x * 2.2);
+        float w3 = sin((vWorldPos.x - vWorldPos.z) * 8.2 + t * 3.6) * 0.45;
+        vec2 wUv = vWorldPos.xz * 0.35 + vec2(t * 0.05, -t * 0.04);
+        vec4 wTex = texture2D(uDetailTex, wUv);
+        N = normalize(N + vec3((w1 + w3) * 0.14 + (wTex.b - 0.5) * 0.14, 0.0, (w2 - w3) * 0.14 + (wTex.g - 0.5) * 0.14));
 
-        float caust = smoothstep(0.56, 0.90, vnoise(vWorldPos.xz * 3.4 + vec2(t * 0.42, -t * 0.32)) * 0.6 + vnoise(vWorldPos.xz * 6.2 - vec2(t * 0.31, t * 0.25)) * 0.4);
+        float caust = smoothstep(0.52, 0.89, vnoise(vWorldPos.xz * 3.6 + vec2(t * 0.45, -t * 0.34)) * 0.58 + vnoise(vWorldPos.xz * 6.8 - vec2(t * 0.33, t * 0.27)) * 0.42);
+        float crestFoam = smoothstep(0.68, 0.94, caust) * 0.36;
         float ndvW = max(dot(N, V), 0.0);
-        float fresW = pow(1.0 - ndvW, 4.0);
-        vec3 deepWater = mix(surfColor * 0.72, vec3(0.06, 0.38, 0.58), 0.45);
-        vec3 shallowCaust = vec3(0.42, 0.94, 0.98);
-        surfColor = mix(deepWater, shallowCaust, caust * 0.52);
-        surfColor = mix(surfColor, mix(uSkyAmbient * 1.45, vec3(0.72, 0.90, 1.0), 0.55), fresW * 0.65);
-        extraEm += vec3(0.10, 0.36, 0.48) * caust;
-        roughness = 0.09;
+        float fresW = pow(max(1.0 - ndvW, 0.0001), 4.0);
+        vec3 deepWater = mix(surfColor * 0.70, vec3(0.05, 0.40, 0.62), 0.48);
+        vec3 shallowCaust = vec3(0.46, 0.96, 1.0);
+        surfColor = mix(deepWater, shallowCaust, caust * 0.56);
+        surfColor = mix(surfColor, mix(uSkyAmbient * 1.48, vec3(0.76, 0.93, 1.0), 0.58), fresW * 0.70);
+        vec3 Hw = normalize(L + V);
+        float sunSparkle = pow(max(dot(N, Hw), 0.0), 128.0) * 1.45;
+        extraEm += vec3(0.11, 0.40, 0.52) * caust + vec3(0.75, 0.95, 1.0) * crestFoam + uSunColor * sunSparkle;
+        roughness = 0.06;
       } else if (uTexMode == 3) {
         // Eldin Cooling Basalt Crust + Incandescent Molten Magma Veins!
         float t = uTime;
         float m1 = fbm2(vWorldPos.xz * 1.9 + vec2(t * 0.15, t * 0.10));
         float m2 = vnoise(vWorldPos.xz * 5.8 - vec2(t * 0.24, t * 0.16));
         float crack = 1.0 - smoothstep(0.0, 0.24, abs(m1 - m2));
-        float core = pow(crack, 2.2);
+        float core = pow(max(crack, 0.0001), 2.2);
         N = normalize(N + vec3((m1 - m2) * 0.35, 0.0, (m2 - m1) * 0.35));
         surfColor = mix(vec3(0.11, 0.05, 0.05), vec3(1.0, 0.48, 0.08), crack);
-        extraEm += mix(vec3(0.85, 0.22, 0.02), vec3(1.65, 0.85, 0.25), core) * crack;
+        extraEm += mix(vec3(0.85, 0.22, 0.02), vec3(1.75, 0.90, 0.28), core) * crack;
         roughness = mix(0.85, 0.25, crack);
       } else if (uTexMode == 4) {
         // Brushed Forged Metal / Hylian Steel & Gold Armor!
-        float grain = vnoise(vec2(vWorldPos.x * 18.0 + vWorldPos.z * 18.0, vWorldPos.y * 26.0));
-        N = normalize(N + vec3((grain - 0.5) * 0.08));
-        surfColor *= mix(0.92, 1.08, grain);
-        metallic = 0.72;
-        roughness = 0.22;
+        vec4 mTex = texture2D(uDetailTex, vec2(vWorldPos.x * 1.8 + vWorldPos.z * 1.8, vWorldPos.y * 2.4));
+        float grain = mix(vnoise(vec2(vWorldPos.x * 18.0 + vWorldPos.z * 18.0, vWorldPos.y * 26.0)), mTex.g, 0.5);
+        N = normalize(N + vec3((grain - 0.5) * 0.10));
+        surfColor *= mix(0.90, 1.12, grain);
+        metallic = 0.78;
+        roughness = 0.20;
+      } else if (uTexMode == 5) {
+        // Lifelike Organic Skin, Fur & Monster Scales with Soft Subsurface Terminator!
+        vec4 sTex = texture2D(uDetailTex, vec2(vWorldPos.x * 2.6 + vWorldPos.z * 2.6, vWorldPos.y * 2.6));
+        N = normalize(N + vec3((sTex.g - 0.5) * 0.11, (sTex.b - 0.5) * 0.08, (sTex.r - 0.5) * 0.11));
+        surfColor *= mix(0.92, 1.08, sTex.g);
+        float sss = exp(-abs(dot(N, L) + 0.08) * 5.2);
+        extraEm += surfColor * vec3(0.24, 0.09, 0.06) * sss * 0.42;
+        roughness = 0.48;
+      } else if (uTexMode == 6) {
+        // Carved ToTK Zonai Green-Jade Weathered Masonry + Pulsing Emerald Rune Circuit Engravings!
+        vec2 zUv = vWorldPos.xz * 1.35 + vec2(vWorldPos.y * 0.85, vWorldPos.y * 0.55);
+        vec4 zTex = texture2D(uDetailTex, zUv);
+        N = normalize(N + vec3((zTex.b - 0.5) * 0.18, 0.0, (zTex.a - 0.5) * 0.20));
+        surfColor = mix(surfColor * vec3(0.84, 0.93, 0.88), surfColor * 1.16, zTex.b);
+        float runePulse = 0.55 + 0.45 * sin(uTime * 2.6 + vWorldPos.y * 2.0);
+        extraEm += vec3(0.16, 0.82, 0.64) * zTex.a * 0.52 * runePulse;
+        metallic = 0.28;
+        roughness = 0.34;
+      } else {
+        // Woven Fabric / Natural Cloth Texture on Tunics, Capes & Banners
+        vec4 cTex = texture2D(uDetailTex, vec2((vWorldPos.x + vWorldPos.z) * 3.2, vWorldPos.y * 3.2));
+        surfColor *= mix(0.94, 1.06, cTex.g);
+        roughness = 0.62;
       }
 
-      float ndl = max(dot(N, L), 0.0);
-      // Soft realistic diffuse wrap + crisp sunlight term (retains sculpted ToTK cel vibrancy!)
-      float wrapDiff = clamp((dot(N, L) + 0.18) / 1.18, 0.0, 1.0);
-      float lightKey = mix(wrapDiff, smoothstep(0.05, 0.38, ndl) * 0.65 + ndl * 0.35, 0.55);
-      vec3 hemi = mix(uGroundAmbient, uSkyAmbient, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-      vec3 lit = hemi + uSunColor * lightKey * 1.08;
+      float rawNdl = dot(N, L);
+      float ndl = max(rawNdl, 0.0);
+      float shadowVal = getShadow(vLightPos, ndl);
+      // Rain wetness makes stones/metal sheen richly without flooding grass blades
+      if (uWeatherRain > 0.05 && uTexMode != 2) {
+        roughness = mix(roughness, 0.18, uWeatherRain * 0.68);
+        surfColor *= mix(1.0, 0.84, uWeatherRain * 0.45);
+      }
+      // ToTK Painterly Cel-Shading: crisp two-band light terminator + warm subsurface boundary tint + real cast sun shadows!
+      float celBand = smoothstep(-0.08, 0.10, rawNdl) * 0.72 + smoothstep(0.32, 0.56, rawNdl) * 0.28;
+      float smoothLambert = clamp((rawNdl + 0.18) / 1.18, 0.0, 1.0) * 0.45 + ndl * 0.55;
+      float celMix = (uTexMode == 2) ? 0.0 : (uTexMode == 1) ? 0.40 : 0.76;
+      float lightKey = mix(smoothLambert, celBand, celMix) * shadowVal;
+      float termGlow = exp(-abs(rawNdl - 0.02) * 8.5) * shadowVal;
+      extraEm += surfColor * uSunColor * termGlow * (uTexMode == 5 ? 0.26 : (uTexMode == 0 ? 0.14 : 0.06));
+      vec3 hemi = mix(uGroundAmbient * 0.92, uSkyAmbient * 1.14, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+      vec3 lit = hemi + uSunColor * lightKey * 1.15;
 
       if (uSpecPower > 0.5) {
         vec3 H = normalize(L + V);
         float ndh = max(dot(N, H), 0.0001);
         float effPower = max(4.0, uSpecPower * mix(1.0, 1.8, 1.0 - roughness));
-        float specInt = pow(ndh, effPower) * (uTexMode == 2 ? 0.95 : mix(0.28, 0.85, metallic));
+        float specInt = pow(ndh, effPower) * (uTexMode == 2 ? 0.95 : mix(0.28, 0.85, metallic) + uWeatherRain * 0.35) * (0.25 + 0.75 * shadowVal);
         vec3 specCol = mix(uSunColor, surfColor * 1.25 + vec3(0.25), metallic);
         lit += specCol * specInt;
       }
@@ -796,8 +1233,8 @@
         }
       }
 
-      float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0) * (uRimStrength + metallic * 0.35);
-      vec3 rimCol = mix(uSkyAmbient * 1.25, vec3(0.55, 0.96, 0.88), 0.45);
+      float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.8) * (uRimStrength * 1.25 + metallic * 0.35);
+      vec3 rimCol = mix(uSkyAmbient * 1.45, mix(uSunColor, vec3(0.58, 0.96, 0.88), 0.45), 0.42);
       vec3 finalCol = surfColor * lit + extraEm + rimCol * fres;
 
       if (uFlash > 0.0) {
@@ -876,33 +1313,58 @@
         base += vec3(0.30, 0.03, 0.10) * mist * uGloomMix;
         col = base;
       } else {
+        vec3 sDir = normalize(uSunDir);
+        float sunElev = clamp(sDir.y, -0.4, 1.0);
+        float dayFactor = smoothstep(-0.08, 0.25, sunElev);
+        float goldenHour = exp(-pow((sunElev - 0.14) / 0.16, 2.0));
+        float nightFactor = 1.0 - dayFactor;
         float skyTop = clamp(y, 0.0, 1.0);
-        vec3 zenith = (uRegion == 1) ? vec3(0.11, 0.32, 0.65) : vec3(0.13, 0.37, 0.74);
-        vec3 horizon = (uRegion == 1) ? vec3(0.70, 0.90, 0.99) : vec3(0.68, 0.85, 0.96);
-        zenith = mix(zenith, vec3(0.16, 0.05, 0.12), uGloomMix * 0.65);
-        horizon = mix(horizon, vec3(0.46, 0.13, 0.22), uGloomMix * 0.6);
+
+        vec3 dayZenith = (uRegion == 1) ? vec3(0.11, 0.33, 0.68) : vec3(0.13, 0.38, 0.76);
+        vec3 dayHorizon = (uRegion == 1) ? vec3(0.72, 0.91, 0.99) : mix(vec3(0.68, 0.86, 0.96), uFogColor, 0.45);
+        vec3 duskZenith = vec3(0.18, 0.16, 0.42);
+        vec3 duskHorizon = vec3(0.95, 0.56, 0.32);
+        vec3 nightZenith = vec3(0.015, 0.03, 0.085);
+        vec3 nightHorizon = vec3(0.06, 0.12, 0.22);
+
+        vec3 zenith = mix(nightZenith, mix(dayZenith, duskZenith, goldenHour * 0.65), dayFactor);
+        vec3 horizon = mix(nightHorizon, mix(dayHorizon, duskHorizon, goldenHour * 0.72), dayFactor);
+        zenith = mix(zenith, vec3(0.16, 0.05, 0.12), uGloomMix * 0.68);
+        horizon = mix(horizon, vec3(0.46, 0.13, 0.22), uGloomMix * 0.65);
 
         col = mix(horizon, zenith, pow(max(skyTop, 0.0001), 0.56));
 
-        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        // Atmospheric Mie scatter corona + blazing sun disc
-        col += vec3(1.0, 0.82, 0.52) * pow(max(sunAmt, 0.0001), 5.0) * 0.24;
-        col += vec3(1.0, 0.90, 0.68) * pow(max(sunAmt, 0.0001), 22.0) * 0.52;
-        col += vec3(1.0, 0.98, 0.90) * smoothstep(0.9965, 0.9993, sunAmt) * 1.25;
+        // Night Starfield shimmer
+        if (nightFactor > 0.05 && y > 0.04) {
+          vec2 stUv = floor((dir.xz / max(0.12, y + 0.15)) * 140.0);
+          float star = step(0.994, hash2(stUv));
+          col += vec3(0.85, 0.94, 1.0) * star * nightFactor * smoothstep(0.04, 0.28, y);
+        }
+
+        float sunAmt = max(dot(dir, sDir), 0.0);
+        // Atmospheric Mie scatter corona + blazing sun / soft moon disc
+        vec3 coronaCol = mix(vec3(1.0, 0.84, 0.54), vec3(1.0, 0.55, 0.25), goldenHour);
+        col += coronaCol * pow(max(sunAmt, 0.0001), 5.0) * (0.26 * dayFactor + 0.18 * goldenHour);
+        col += mix(vec3(1.0, 0.90, 0.68), vec3(0.65, 0.82, 1.0), nightFactor) * pow(max(sunAmt, 0.0001), 24.0) * 0.52;
+        col += vec3(1.0, 0.98, 0.90) * smoothstep(0.9965, 0.9993, sunAmt) * (1.28 * dayFactor + 0.35 * nightFactor);
 
         if (y > 0.015) {
           vec2 cUv = dir.xz / (y + 0.16) * 1.35 + vec2(uTime * 0.016, uTime * 0.007);
           float clBase = fbm(cUv);
           float clTop = fbm(cUv + vec2(0.06, 0.04));
-          float clMask = smoothstep(0.47, 0.75, clBase);
-          float selfShade = clamp((clBase - clTop) * 2.4 + 0.68, 0.45, 1.0);
-          vec3 cloudCol = mix(mix(horizon * 0.85, vec3(0.56, 0.65, 0.78), 0.5), vec3(1.0, 0.99, 0.97), selfShade);
-          col = mix(col, cloudCol, clMask * 0.78 * smoothstep(0.015, 0.22, y));
+          float clMask = smoothstep(0.45, 0.74, clBase);
+          float selfShade = clamp((clBase - clTop) * 2.5 + 0.68, 0.42, 1.0);
+          vec3 cloudShadow = mix(horizon * 0.85, vec3(0.48, 0.58, 0.72), 0.5);
+          vec3 cloudLit = mix(vec3(1.0, 0.99, 0.97), vec3(1.0, 0.76, 0.54), goldenHour * 0.68);
+          cloudLit = mix(cloudLit, vec3(0.22, 0.30, 0.46), nightFactor * 0.82);
+          vec3 cloudCol = mix(cloudShadow, cloudLit, selfShade);
+          col = mix(col, cloudCol, clMask * 0.80 * smoothstep(0.015, 0.22, y));
         }
         if (y <= 0.03) {
           vec2 bUv = dir.xz / max(0.08, -y + 0.15) * 1.9 + vec2(uTime * 0.025, -uTime * 0.012);
           float sea = fbm(bUv);
-          vec3 seaCol = mix(vec3(0.62, 0.80, 0.92), vec3(0.98, 0.99, 1.0), smoothstep(0.32, 0.74, sea));
+          float seaSun = 0.65 + 0.35 * dayFactor;
+          vec3 seaCol = mix(mix(vec3(0.14, 0.20, 0.32), vec3(0.62, 0.80, 0.92), seaSun), mix(vec3(0.32, 0.40, 0.56), vec3(0.98, 0.99, 1.0), seaSun), smoothstep(0.30, 0.74, sea));
           col = mix(horizon, seaCol, smoothstep(0.03, -0.15, y));
         }
       }
@@ -952,6 +1414,7 @@
 
       this.litProg = createProgram(gl, LIT_VS, LIT_FS);
       this.skyProg = createProgram(gl, SKY_VS, SKY_FS);
+      this.shadowProg = createProgram(gl, SHADOW_VS, SHADOW_FS);
       if (!this.litProg || !this.skyProg) {
         this.ready = false;
         return;
@@ -962,6 +1425,7 @@
         aNorm: gl.getAttribLocation(this.litProg, "aNorm"),
         aColor: gl.getAttribLocation(this.litProg, "aColor"),
         uViewProj: gl.getUniformLocation(this.litProg, "uViewProj"),
+        uLightViewProj: gl.getUniformLocation(this.litProg, "uLightViewProj"),
         uModel: gl.getUniformLocation(this.litProg, "uModel"),
         uNormalMat: gl.getUniformLocation(this.litProg, "uNormalMat"),
         uCamPos: gl.getUniformLocation(this.litProg, "uCamPos"),
@@ -973,6 +1437,10 @@
         uRimStrength: gl.getUniformLocation(this.litProg, "uRimStrength"),
         uTime: gl.getUniformLocation(this.litProg, "uTime"),
         uTexMode: gl.getUniformLocation(this.litProg, "uTexMode"),
+        uDetailTex: gl.getUniformLocation(this.litProg, "uDetailTex"),
+        uShadowTex: gl.getUniformLocation(this.litProg, "uShadowTex"),
+        uShadowEnabled: gl.getUniformLocation(this.litProg, "uShadowEnabled"),
+        uWeatherRain: gl.getUniformLocation(this.litProg, "uWeatherRain"),
         uSunDir: gl.getUniformLocation(this.litProg, "uSunDir"),
         uSunColor: gl.getUniformLocation(this.litProg, "uSunColor"),
         uSkyAmbient: gl.getUniformLocation(this.litProg, "uSkyAmbient"),
@@ -994,6 +1462,37 @@
         ]
       };
 
+      this.shadowLoc = this.shadowProg ? {
+        aPos: gl.getAttribLocation(this.shadowProg, "aPos"),
+        uLightViewProj: gl.getUniformLocation(this.shadowProg, "uLightViewProj"),
+        uModel: gl.getUniformLocation(this.shadowProg, "uModel")
+      } : null;
+
+      this.shadowSize = 1024;
+      this.shadowSupported = false;
+      this.shadowPassActive = false;
+      this.lightViewProj = Mat4.create();
+      if (this.shadowProg && this.shadowLoc) {
+        this.shadowTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.shadowSize, this.shadowSize, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+        this.shadowDepth = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, this.shadowDepth);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, this.shadowSize, this.shadowSize);
+
+        this.shadowFbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.shadowTex, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.shadowDepth);
+        this.shadowSupported = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
       this.skyLoc = {
         aQuad: gl.getAttribLocation(this.skyProg, "aQuad"),
         uInvViewProj: gl.getUniformLocation(this.skyProg, "uInvViewProj"),
@@ -1009,11 +1508,84 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, this.skyVbo);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
+      this.detailTex = this.createDetailTexture(256);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.detailTex);
+
       this.meshes = {};
       this.buildPrimitiveMeshes();
 
       this.tmpNormalMat = new Float32Array(9);
       this.stack = new MatrixStack();
+    }
+
+    createDetailTexture(sz = 256) {
+      const gl = this.gl;
+      const data = new Uint8Array(sz * sz * 4);
+      const h2 = (ix, iy, period, seed) => {
+        const px = ((ix % period) + period) % period;
+        const py = ((iy % period) + period) % period;
+        const s = Math.sin(px * 127.1 + py * 311.7 + seed * 74.7) * 43758.5453123;
+        return s - Math.floor(s);
+      };
+      const pNoise = (u, v, period, seed) => {
+        const x = u * period;
+        const y = v * period;
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const fx = x - ix;
+        const fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uy = fy * fy * (3 - 2 * fy);
+        const a = h2(ix, iy, period, seed);
+        const b = h2(ix + 1, iy, period, seed);
+        const c = h2(ix, iy + 1, period, seed);
+        const d = h2(ix + 1, iy + 1, period, seed);
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+      };
+      for (let y = 0; y < sz; y++) {
+        const v = y / sz;
+        for (let x = 0; x < sz; x++) {
+          const u = x / sz;
+          // Organic tileable multi-octave grass/turf blades & meadow clover variation (R)
+          const grass =
+            pNoise(u, v, 8, 1.1) * 0.48 +
+            pNoise(u, v, 16, 2.3) * 0.30 +
+            pNoise(u, v, 32, 3.7) * 0.22;
+          // Organic pore/weave/leather micro-grain without regular waffle aliasing (G)
+          const weave =
+            pNoise(u, v, 12, 4.9) * 0.40 +
+            pNoise(u, v, 24, 6.2) * 0.35 +
+            pNoise(u, v, 48, 7.5) * 0.25;
+          // Craggy fractured cliff stone relief bump (B)
+          const st1 = pNoise(u, v, 6, 8.1);
+          const st2 = pNoise(u, v, 14, 9.4);
+          const st3 = pNoise(u, v, 28, 10.8);
+          const stone = Math.pow(st1 * 0.55 + st2 * 0.30 + st3 * 0.15, 0.92);
+          // Carved Tears of the Kingdom Zonai geometric swirl circuit pattern (A)
+          const gu = (u * 4) % 1;
+          const gv = (v * 4) % 1;
+          const ring = Math.hypot(gu - 0.5, gv - 0.5);
+          const circuit =
+            (Math.abs(ring - 0.34) < 0.045 || Math.abs(ring - 0.16) < 0.035 || (Math.abs(gu - 0.5) < 0.03 && gv > 0.5) || (Math.abs(gv - 0.5) < 0.03 && gu < 0.5))
+              ? 1.0
+              : 0.0;
+          const off = (y * sz + x) * 4;
+          data[off] = Math.max(0, Math.min(255, Math.round(grass * 255)));
+          data[off + 1] = Math.max(0, Math.min(255, Math.round(weave * 255)));
+          data[off + 2] = Math.max(0, Math.min(255, Math.round(stone * 255)));
+          data[off + 3] = Math.max(0, Math.min(255, Math.round(circuit * 255)));
+        }
+      }
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sz, sz, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return tex;
     }
 
     uploadMesh(builder) {
@@ -1065,19 +1637,38 @@
         return this.uploadMesh(b);
       };
       this.meshes.box = mk((b) => b.addBox(0.5, 0.5, 0.5));
-      this.meshes.sphere = mk((b) => b.addSphere(0.5, 24, 16));
-      this.meshes.sphereLow = mk((b) => b.addSphere(0.5, 12, 9));
-      this.meshes.capsule = mk((b) => b.addCapsule(0.28, 0.5, 18));
-      this.meshes.cyl = mk((b) => b.addCylinder(0.5, 0.5, 1.0, 20));
-      this.meshes.cone = mk((b) => b.addCylinder(0.0, 0.5, 1.0, 18));
-      this.meshes.prism = mk((b) => b.addCylinder(0.0, 0.5, 1.0, 5));
-      this.meshes.torus = mk((b) => b.addTorus(0.5, 0.06, 28, 12));
+      this.meshes.sphere = mk((b) => b.addSphere(0.5, 30, 20));
+      this.meshes.sphereLow = mk((b) => b.addSphere(0.5, 16, 11));
+      this.meshes.capsule = mk((b) => b.addCapsule(0.28, 0.5, 22));
+      this.meshes.cyl = mk((b) => b.addCylinder(0.5, 0.5, 1.0, 24));
+      this.meshes.cone = mk((b) => b.addCylinder(0.0, 0.5, 1.0, 20));
+      this.meshes.prism = mk((b) => b.addCylinder(0.0, 0.5, 1.0, 6));
+      this.meshes.torus = mk((b) => b.addTorus(0.5, 0.06, 32, 12));
       this.meshes.boulder = mk((b) => b.addBoulder(0.5, 1.7));
-      this.meshes.foliage = mk((b) => b.addFoliageCluster(0.54));
+      this.meshes.foliage = mk((b) => b.addFoliageCluster(0.56));
       this.meshes.grassTuft = mk((b) => b.addGrassTuft());
+      this.meshes.bush = mk((b) => b.addBushCluster());
+      this.meshes.glowShroom = mk((b) => b.addDepthsMushroom());
+      this.meshes.blossom = mk((b) => b.addBlossomCluster());
+      this.meshes.horn = mk((b) => b.addCurvedHorn(0.12, 0.58, 0.28));
+      this.meshes.snout = mk((b) => b.addBeastSnout());
+      this.meshes.palmFrond = mk((b) => b.addPalmFrond());
+      this.meshes.roofGable = mk((b) => b.addRoofGable());
+      this.meshes.castleTower = mk((b) => b.addCastleTower());
+      this.meshes.zonaiFan = mk((b) => b.addZonaiFan());
+      this.meshes.zonaiWheel = mk((b) => b.addZonaiWheel());
+      this.meshes.zonaiWing = mk((b) => b.addZonaiWing());
+      this.meshes.zonaiStick = mk((b) => b.addZonaiStick());
+      this.meshes.zonaiEmitter = mk((b) => b.addZonaiEmitter());
+      this.meshes.zonaiBalloon = mk((b) => b.addZonaiBalloon());
+      this.meshes.zonaiSled = mk((b) => b.addZonaiSled());
+      this.meshes.lightShaft = mk((b) => b.addLightShaft());
       this.meshes.swordBlade = mk((b) => b.addSwordBlade());
       this.meshes.masterSword = mk((b) => b.addTotKMasterSword());
       this.meshes.hylianShield = mk((b) => b.addHylianShield());
+      this.meshes.heroBow = mk((b) => b.addHeroBow());
+      this.meshes.arrow = mk((b) => b.addArrow());
+      this.meshes.gloomKatana = mk((b) => b.addGloomKatana());
       this.meshes.shrineArch = mk((b) => b.addTotKShrineArch());
       this.meshes.wing = mk((b) => b.addWingPanel());
       this.meshes.disc = mk((b) => b.addDisc(0.5, 18));
@@ -1097,9 +1688,50 @@
       });
     }
 
+    beginShadowPass(lightViewProj) {
+      if (!this.shadowSupported) return false;
+      const gl = this.gl;
+      this.shadowPassActive = true;
+      this.lightViewProj.set(lightViewProj);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
+      gl.viewport(0, 0, this.shadowSize, this.shadowSize);
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.clearColor(1, 1, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.disableVertexAttribArray(this.litLoc.aPos);
+      gl.disableVertexAttribArray(this.litLoc.aNorm);
+      gl.disableVertexAttribArray(this.litLoc.aColor);
+      gl.useProgram(this.shadowProg);
+      gl.enableVertexAttribArray(this.shadowLoc.aPos);
+      gl.uniformMatrix4fv(this.shadowLoc.uLightViewProj, false, this.lightViewProj);
+      return true;
+    }
+
+    endShadowPass(width, height) {
+      if (!this.shadowPassActive) return;
+      const gl = this.gl;
+      this.shadowPassActive = false;
+      gl.disableVertexAttribArray(this.shadowLoc.aPos);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, width, height);
+      gl.enable(gl.BLEND);
+    }
+
     drawMesh(mesh, modelMat, opts = {}) {
       if (!mesh || mesh.count === 0) return;
       const gl = this.gl;
+      if (this.shadowPassActive) {
+        if ((opts.alpha ?? 1.0) < 0.72) return;
+        const sloc = this.shadowLoc;
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+        gl.vertexAttribPointer(sloc.aPos, 3, gl.FLOAT, false, 36, 0);
+        gl.uniformMatrix4fv(sloc.uModel, false, modelMat);
+        gl.drawElements(gl.TRIANGLES, mesh.count, mesh.indexType, 0);
+        return;
+      }
       const loc = this.litLoc;
 
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
@@ -1123,6 +1755,11 @@
       gl.uniform1f(loc.uSpecPower, opts.specPower ?? 24.0);
       gl.uniform1f(loc.uRimStrength, opts.rim ?? 0.35);
       gl.uniform1i(loc.uTexMode, opts.texMode || 0);
+      if (loc.uDetailTex) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.detailTex);
+        gl.uniform1i(loc.uDetailTex, 0);
+      }
 
       if (opts.doubleSided) gl.disable(gl.CULL_FACE);
       gl.drawElements(gl.TRIANGLES, mesh.count, mesh.indexType, 0);

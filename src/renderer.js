@@ -39,6 +39,7 @@
       this.drawDaisEmblem(ctx, game);
       this.drawTerraformCursor(ctx, game);
       this.drawProps(ctx, game);
+      if (game.zonai) this.drawZonai2D(ctx, game);
 
       // Collect depth-sorted drawables (Link, Sages, Summons, Enemies, Ganondorf)
       const drawables = [];
@@ -824,6 +825,20 @@
           ctx.beginPath();
           ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
           ctx.stroke();
+        } else if (p.type === "zonai_dispenser") {
+          ctx.save();
+          ctx.fillStyle = "rgba(79, 242, 196, 0.18)";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#4ff2c4";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.font = "16px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#e8fff8";
+          ctx.fillText("🛸", p.x, p.y + 6);
+          ctx.restore();
         }
       }
 
@@ -870,6 +885,17 @@
           ctx.arc(drop.x + 3.5, drop.y - 2 + bob, 4, 0, Math.PI * 2);
           ctx.lineTo(drop.x, drop.y + 7 + bob);
           ctx.closePath();
+          ctx.fill();
+        } else if (drop.kind === "arrows") {
+          ctx.strokeStyle = "#f4d57a";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(drop.x - 6, drop.y + 6 + bob);
+          ctx.lineTo(drop.x + 6, drop.y - 6 + bob);
+          ctx.stroke();
+          ctx.fillStyle = "#4ff2c4";
+          ctx.beginPath();
+          ctx.arc(drop.x + 6, drop.y - 6 + bob, 3, 0, Math.PI * 2);
           ctx.fill();
         } else if (drop.kind === "heart_container") {
           ctx.save();
@@ -1078,12 +1104,53 @@
           ctx.restore();
         }
       } else {
-        // Sword held ready at side (hidden briefly during cavern_break/scatter!)
+        // Weapon held ready at side: Bow & Nocked Arrow or Master Sword (hidden briefly during cavern_break/scatter!)
         if (game.cinematicScene !== "cavern_break" && game.cinematicScene !== "cavern_scatter") {
-          ctx.save();
-          ctx.rotate(aimAngle + 0.55);
-          this.drawMasterSwordBlade(ctx, 9, 4, fullHeartGlow && !link.swordBroken, link.swordBroken);
-          ctx.restore();
+          if (link.weaponMode === "bow" || link.bowDrawing) {
+            ctx.save();
+            ctx.rotate(aimAngle);
+            const pull = link.bowDrawing ? (link.bowCharge || 0) * 7.5 : 0;
+            // Curved Bow Limbs
+            ctx.strokeStyle = "#d9b458";
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.arc(4, 0, 16, -Math.PI * 0.44, Math.PI * 0.44);
+            ctx.stroke();
+            ctx.strokeStyle = "#3e2723";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(4, 0, 14.5, -Math.PI * 0.4, Math.PI * 0.4);
+            ctx.stroke();
+            // Bowstring pulled back when drawing
+            ctx.strokeStyle = link.bowCharge >= 0.85 ? "#6cfce2" : "#e2f5ff";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(6.5, -15);
+            ctx.lineTo(6.5 - pull, 0);
+            ctx.lineTo(6.5, 15);
+            ctx.stroke();
+            if (link.bowDrawing) {
+              ctx.strokeStyle = link.bowCharge >= 0.85 ? "#5ff7d5" : "#d9c298";
+              ctx.lineWidth = 2.1;
+              ctx.beginPath();
+              ctx.moveTo(6.5 - pull, 0);
+              ctx.lineTo(24 - pull * 0.35, 0);
+              ctx.stroke();
+              ctx.fillStyle = link.bowCharge >= 0.85 ? "#8cfff0" : "#e5ecf5";
+              ctx.beginPath();
+              ctx.moveTo(28 - pull * 0.35, 0);
+              ctx.lineTo(22 - pull * 0.35, -3);
+              ctx.lineTo(22 - pull * 0.35, 3);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+          } else {
+            ctx.save();
+            ctx.rotate(aimAngle + 0.55);
+            this.drawMasterSwordBlade(ctx, 9, 4, fullHeartGlow && !link.swordBroken, link.swordBroken);
+            ctx.restore();
+          }
         }
       }
 
@@ -1755,6 +1822,81 @@
       ctx.restore();
     },
 
+    drawZonai2D(ctx, game) {
+      const z = game.zonai;
+      if (!z) return;
+      const uh = z.ultrahand;
+      for (const pt of z.parts) {
+        const isHeld = uh && uh.active && uh.heldKind === "part" && uh.heldId === pt.id;
+        ctx.save();
+        ctx.translate(pt.x, pt.y - (pt.flyZ || 0) * 1.6);
+        if (pt.recalledTimer > 0) {
+          ctx.strokeStyle = "#ffe46b";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 17, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = isHeld ? "#40e87a" : "#2f5e56";
+        ctx.strokeStyle = isHeld ? "#adff9e" : "#4ff2c4";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const def = z.getPartDef(pt.kind);
+        ctx.font = "12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(def ? def.icon : "⚙️", 0, 4);
+        ctx.restore();
+      }
+      for (const v of z.vehicles) {
+        const isHeld = uh && uh.active && uh.heldKind === "vehicle" && uh.heldId === v.id;
+        ctx.save();
+        ctx.translate(v.x, v.y - (v.flyZ || 0) * 1.6);
+        ctx.rotate(v.angle || 0);
+        ctx.fillStyle = v.active ? "#377266" : "#294842";
+        ctx.strokeStyle = isHeld ? "#7aff8c" : v.active ? "#4ff2c4" : "#89b5aa";
+        ctx.lineWidth = 2.5;
+        this.roundRect(ctx, -20, -14, 40, 28, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffe078";
+        ctx.fillRect(6, -5, 10, 10);
+        ctx.restore();
+        if (v.recalledTimer > 0) {
+          ctx.save();
+          ctx.strokeStyle = "#ffe46b";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(v.x, v.y - (v.flyZ || 0) * 1.6, 26, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      if (uh && uh.active && uh.heldId && game.link) {
+        const heldObj = uh.heldKind === "vehicle" ? z.vehicles.find((v) => v.id === uh.heldId) : z.parts.find((pt) => pt.id === uh.heldId);
+        if (heldObj) {
+          ctx.save();
+          ctx.strokeStyle = "#6bff8b";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(game.link.x, game.link.y - (game.link.flyZ || 0) * 1.6);
+          ctx.lineTo(heldObj.x, heldObj.y - (heldObj.flyZ || 0) * 1.6);
+          ctx.stroke();
+          if (uh.snapTarget) {
+            ctx.strokeStyle = "#9effa2";
+            ctx.beginPath();
+            ctx.arc(heldObj.x, heldObj.y - (heldObj.flyZ || 0) * 1.6, 20, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    },
+
     drawProjectiles(ctx, game) {
       for (const proj of game.projectiles) {
         ctx.save();
@@ -1779,13 +1921,47 @@
           ctx.arc(proj.x, proj.y, 12, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+        } else if (proj.kind === "player_arrow") {
+          ctx.translate(proj.x, proj.y);
+          ctx.rotate(proj.angle || Math.atan2(proj.vy, proj.vx));
+          if (proj.charged) {
+            ctx.shadowColor = "#4ff2c4";
+            ctx.shadowBlur = 12;
+          }
+          ctx.strokeStyle = "#d4a65a";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-12, 0);
+          ctx.lineTo(10, 0);
+          ctx.stroke();
+          ctx.fillStyle = proj.charged ? "#9effec" : "#e6f2fa";
+          ctx.beginPath();
+          ctx.moveTo(15, 0);
+          ctx.lineTo(7, -3.8);
+          ctx.lineTo(7, 3.8);
+          ctx.closePath();
+          ctx.fill();
         } else if (proj.kind === "construct_bolt") {
-          ctx.shadowColor = "#4ff2c4";
+          ctx.shadowColor = proj.recalled ? "#ffe46b" : "#4ff2c4";
           ctx.shadowBlur = 8;
-          ctx.fillStyle = "#9dfff2";
+          ctx.fillStyle = proj.recalled ? "#ffe46b" : "#9dfff2";
           ctx.beginPath();
           ctx.arc(proj.x, proj.y, 5.2, 0, Math.PI * 2);
           ctx.fill();
+        } else if (proj.kind === "player_flame") {
+          ctx.shadowColor = "#ff7b24";
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = "#ffae32";
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (proj.recalled) {
+          ctx.strokeStyle = "#ffe46b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, 14, 0, Math.PI * 2);
+          ctx.stroke();
         }
         ctx.restore();
       }
@@ -2232,7 +2408,7 @@
       const totalDrawHearts = totalHearts + extraHearts;
       const heartCols = Math.min(10, totalDrawHearts);
       const heartRows = Math.ceil(totalDrawHearts / 10);
-      const panelW = Math.max(276, 36 + heartCols * 24);
+      const panelW = Math.max(336, 36 + heartCols * 24);
       const panelH = 88 + (heartRows - 1) * 22;
 
       ctx.fillStyle = "rgba(9, 15, 22, 0.82)";
@@ -2314,8 +2490,12 @@
       const apples = (game.inventory.hearty_apple || 0) + (game.inventory.fairy_tonic || 0);
       ctx.font = "600 12px Segoe UI, sans-serif";
       ctx.fillStyle = apples > 0 ? "#ffd4a8" : "#6f7e8e";
-      ctx.fillText(`🍎${apples}[H]`, 230, rowY + 11);
+      ctx.fillText(`🍎${apples}[H]`, 228, rowY + 11);
 
+      ctx.fillStyle = (link.arrows || 0) > 0 ? (link.weaponMode === "bow" ? "#4ff2c4" : "#f4d57a") : "#ff708c";
+      ctx.fillText(`🏹${link.arrows ?? 0}`, 276, rowY + 11);
+
+      // Expand panelW minimally to fit quiver count cleanly
       // Bottom row inside top-left panel: Active Sage Vow Medallions + Weapon/Wing Status
       const subY = rowY + 28;
       ctx.font = "700 10px Segoe UI, sans-serif";
@@ -2715,6 +2895,7 @@
         else if (p.type === "dungeon_entrance") pins.push({ x: p.x, y: p.y, icon: "🏛️", col: p.color || "#ff9e44", pri: 7 });
         else if (p.type === "shrine" && !p.used) pins.push({ x: p.x, y: p.y, icon: "⛩️", col: "#56f275", pri: 6 });
         else if (p.type === "cooking_pot") pins.push({ x: p.x, y: p.y, icon: "🍲", col: "#ffb44d", pri: 4 });
+        else if (p.type === "zonai_dispenser") pins.push({ x: p.x, y: p.y, icon: "🛸", col: "#4ff2c4", pri: 5 });
         else if (p.type === "depths_portal" || p.type === "dive_portal" || p.type === "blessing_altar" || p.type === "dungeon_exit_portal") {
           pins.push({ x: p.x, y: p.y, icon: p.type === "depths_portal" ? "🕳️" : "✨", col: "#ff6e88", pri: 7 });
         }

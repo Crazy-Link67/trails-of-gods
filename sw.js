@@ -1,4 +1,4 @@
-const CACHE_VERSION = "trails-of-gods-pwa-v7";
+const CACHE_VERSION = "trails-of-gods-pwa-v12";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -6,11 +6,13 @@ const CORE_ASSETS = [
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./assets/logo-emblem.png",
   "./src/audio.js",
   "./src/data.js",
   "./src/map.js",
   "./src/world.js",
   "./src/abilities.js",
+  "./src/zonai.js",
   "./src/entities.js",
   "./src/renderer.js",
   "./src/gl3d.js",

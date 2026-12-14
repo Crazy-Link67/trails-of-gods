@@ -49,6 +49,12 @@
       attackBuffTimer: 0,
       speedBuffTimer: 0,
       lightBlessings: 0,
+      weaponMode: "sword",
+      bowDrawing: false,
+      bowCharge: 0,
+      bowCooldown: 0,
+      arrows: 24,
+      mountedVehicleId: null,
       lastSafeX: 21.5 * TILE_SIZE,
       lastSafeY: 9.4 * TILE_SIZE
     };
@@ -340,6 +346,10 @@
     if (link.invulnTimer > 0) link.invulnTimer = Math.max(0, link.invulnTimer - dt);
     if (link.dashCooldown > 0) link.dashCooldown = Math.max(0, link.dashCooldown - dt);
     if (link.attackCooldown > 0) link.attackCooldown = Math.max(0, link.attackCooldown - dt);
+    if (link.bowCooldown > 0) link.bowCooldown = Math.max(0, link.bowCooldown - dt);
+    if (link.bowDrawing && link.wakingTimer <= 0 && !link.shielding) {
+      link.bowCharge = Math.min(1.0, (link.bowCharge || 0) + dt * 1.55);
+    }
     if (link.parryWindow > 0) link.parryWindow = Math.max(0, link.parryWindow - dt);
     if (link.comboResetTimer > 0) {
       link.comboResetTimer -= dt;
@@ -376,16 +386,23 @@
     }
 
     // Movement input (camera-relative WASD in 3D; WASD + Arrows fallback in 2D)
+    // Skip foot movement when riding a steered Zonai Vehicle (ZonaiSystem steers vehicle instead!)
     const { mx, my, moving } = getMoveInputVector(game);
-    if (moving && !game.mouse.hasMoved) {
+    if (moving && !game.mouse.hasMoved && !link.mountedVehicleId) {
       link.facingAngle = Math.atan2(my, mx);
     }
 
     const prevX = link.x;
     const prevY = link.y;
 
-    // Flight vs Dash vs Walk
-    if (link.flying) {
+    if (link.mountedVehicleId) {
+      const stamBase = link.exhausted ? 24 : 36;
+      const stamRegen = game.activeVows.has("sonia") ? stamBase * 1.4 : stamBase;
+      link.stamina = Math.min(link.maxStamina, link.stamina + stamRegen * dt);
+      if (link.exhausted && link.stamina >= 35) link.exhausted = false;
+      link.speedBuffTimer = Math.max(0, (link.speedBuffTimer || 0) - dt);
+      link.attackBuffTimer = Math.max(0, (link.attackBuffTimer || 0) - dt);
+    } else if (link.flying) {
       link.flyZ = Math.min(18, link.flyZ + 96 * dt);
       const drain = game.activeVows.has("tulin") ? 8 : 11;
       link.stamina = Math.max(0, link.stamina - drain * dt);
@@ -436,7 +453,7 @@
         if ((link.speedBuffTimer || 0) > 0) speedBase *= 1.24;
         link.speedBuffTimer = Math.max(0, (link.speedBuffTimer || 0) - dt);
         link.attackBuffTimer = Math.max(0, (link.attackBuffTimer || 0) - dt);
-        const speed = link.shielding ? speedBase * 0.58 : link.spinCharge > 0.2 ? speedBase * 0.72 : speedBase;
+        const speed = link.shielding ? speedBase * 0.58 : link.bowDrawing ? speedBase * 0.68 : link.spinCharge > 0.2 ? speedBase * 0.72 : speedBase;
         if (moving) {
           link.x += mx * speed * dt;
           link.y += my * speed * dt;
@@ -444,40 +461,42 @@
       }
     }
 
-    // Resolve tile collision (flying passes over chasms, water, lava, and sky void!)
-    const resolved = game.map.resolveCircleCollision(link.x, link.y, link.radius, link.flying);
-    link.x = resolved.x;
-    link.y = resolved.y;
+      // Resolve tile collision (flying or mounted vehicles manage their own ground/flight safety)
+      if (!link.mountedVehicleId) {
+        const resolved = game.map.resolveCircleCollision(link.x, link.y, link.radius, link.flying);
+        link.x = resolved.x;
+        link.y = resolved.y;
 
-    // Safe ground tracking & void updraft rescue if landing over void/lava
-    const curTilePos = game.map.worldToTile(link.x, link.y);
-    const curTile = game.map.getTile(curTilePos.tx, curTilePos.ty);
-    if (
-      !link.flying &&
-      (curTile === TILE.FLOOR ||
-        curTile === TILE.DAIS ||
-        curTile === TILE.BRIDGE ||
-        curTile === TILE.SKY_GRASS ||
-        curTile === TILE.FOREST_GRASS ||
-        curTile === TILE.SAND ||
-        curTile === TILE.ROAD ||
-        curTile === TILE.VOLCANIC)
-    ) {
-      link.lastSafeX = link.x;
-      link.lastSafeY = link.y;
-    } else if (
-      !link.flying &&
-      link.flyZ <= 1 &&
-      (curTile === TILE.SKY_VOID || curTile === TILE.CHASM || curTile === TILE.WATER || curTile === TILE.LAVA)
-    ) {
-      link.x = link.lastSafeX;
-      link.y = link.lastSafeY;
-      game.spawnBurst(link.x, link.y, curTile === TILE.LAVA ? "#ff7733" : "#4ff2c4", 16);
-      game.spawnFloatingText(link.x, link.y - 26, curTile === TILE.LAVA ? "Lava Burn!" : "Updraft Rescue!", "#4ff2c4");
-      if (curTile === TILE.LAVA) {
-        game.damageLink(2, link.x, link.y, 0, true);
+        // Safe ground tracking & void updraft rescue if landing over void/lava
+        const curTilePos = game.map.worldToTile(link.x, link.y);
+        const curTile = game.map.getTile(curTilePos.tx, curTilePos.ty);
+        if (
+          !link.flying &&
+          (curTile === TILE.FLOOR ||
+            curTile === TILE.DAIS ||
+            curTile === TILE.BRIDGE ||
+            curTile === TILE.SKY_GRASS ||
+            curTile === TILE.FOREST_GRASS ||
+            curTile === TILE.SAND ||
+            curTile === TILE.ROAD ||
+            curTile === TILE.VOLCANIC)
+        ) {
+          link.lastSafeX = link.x;
+          link.lastSafeY = link.y;
+        } else if (
+          !link.flying &&
+          link.flyZ <= 1 &&
+          (curTile === TILE.SKY_VOID || curTile === TILE.CHASM || curTile === TILE.WATER || curTile === TILE.LAVA)
+        ) {
+          link.x = link.lastSafeX;
+          link.y = link.lastSafeY;
+          game.spawnBurst(link.x, link.y, curTile === TILE.LAVA ? "#ff7733" : "#4ff2c4", 16);
+          game.spawnFloatingText(link.x, link.y - 26, curTile === TILE.LAVA ? "Lava Burn!" : "Updraft Rescue!", "#4ff2c4");
+          if (curTile === TILE.LAVA) {
+            game.damageLink(2, link.x, link.y, 0, true);
+          }
+        }
       }
-    }
 
     const movedStep = Math.hypot(link.x - prevX, link.y - prevY);
     link.isMoving = movedStep > 0.35;
@@ -542,6 +561,10 @@
           link.hp = Math.min(link.maxHp, link.hp + 4);
           game.spawnFloatingText(p.x, p.y - 14, "+1 Heart", "#ff5c7c");
           window.ZeldaAudio.pickupHeart();
+        } else if (p.kind === "arrows") {
+          link.arrows = (link.arrows || 0) + (p.value || 5);
+          game.spawnFloatingText(p.x, p.y - 14, `+${p.value || 5} Arrows`, "#ffe270");
+          window.ZeldaAudio.pickupRupee();
         } else if (p.kind === "heart_container") {
           link.maxHp += 4;
           link.hp = link.maxHp;
@@ -651,13 +674,15 @@
         game.spawnBurst(p.x, p.y, "#c28658", 12);
         window.ZeldaAudio.hitEnemy();
         const roll = Math.random();
-        if (roll < 0.28) {
+        if (roll < 0.26) {
           const potFoods = ["hearty_apple", "hylian_shroom", "courser_honey", "endura_carrot", "mighty_banana", "sunshroom"];
           const fid = potFoods[Math.floor(Math.random() * potFoods.length)];
           game.inventory[fid] = (game.inventory[fid] || 0) + 1;
           const fn = window.ZeldaData.ITEMS[fid] ? window.ZeldaData.ITEMS[fid].name : fid;
           game.spawnFloatingText(p.x, p.y - 16, `+1 ${fn}`, "#80f28b");
-        } else if (roll < 0.56) {
+        } else if (roll < 0.44) {
+          game.pickups.push({ kind: "arrows", x: p.x, y: p.y, value: 5 });
+        } else if (roll < 0.70) {
           game.pickups.push({ kind: "heart", x: p.x, y: p.y });
         } else {
           game.pickups.push({ kind: "rupee", x: p.x, y: p.y, value: Math.random() < 0.35 ? 5 : 1 });
@@ -1267,11 +1292,39 @@
 
       if (p.fromPlayer) {
         let hit = false;
-        for (const e of game.enemies) {
-          if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 10) {
-            game.damageEnemy(e, p.dmg, Math.atan2(p.vy, p.vx), 130, p.kind === "gloom_orb" ? 1.0 : 0, p.kind === "gloom_orb");
-            hit = true;
-            break;
+        if (p.kind === "player_arrow" || p.kind === "player_flame") {
+          for (const pr of game.map.props) {
+            if (pr.type === "dungeon_switch" && !pr.activated && Math.hypot(pr.x - p.x, pr.y - p.y) < 22) {
+              if (game.activateDungeonSwitch) game.activateDungeonSwitch(pr);
+              hit = true;
+              break;
+            } else if (pr.type === "pot" && !pr.broken && Math.hypot(pr.x - p.x, pr.y - p.y) < 20) {
+              pr.broken = true;
+              game.spawnBurst(pr.x, pr.y, "#c28658", 12);
+              window.ZeldaAudio.hitEnemy();
+              game.pickups.push({ kind: "arrows", x: pr.x, y: pr.y, value: 3 });
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (!hit) {
+          for (const e of game.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 10) {
+              let aDmg = p.dmg;
+              let aStun = p.kind === "gloom_orb" ? 1.0 : 0;
+              if (p.kind === "player_arrow") {
+                const crit = (e.kind === "like_like" && !e.armored) || e.kind === "aerocuda" || e.kind === "keese" || p.charged;
+                aDmg = crit ? p.dmg * 1.35 : p.dmg;
+                aStun = p.charged ? 0.38 : 0.16;
+                if (e.kind === "evermean" && e.disguised) {
+                  e.disguised = false;
+                }
+              }
+              game.damageEnemy(e, aDmg, Math.atan2(p.vy, p.vx), p.kind === "player_arrow" ? 140 : 130, aStun, p.kind === "gloom_orb" || (p.kind === "player_arrow" && p.charged));
+              hit = true;
+              break;
+            }
           }
         }
         if (!hit && game.ganondorf && game.ganondorf.visible && game.ganondorf.active) {
@@ -1280,7 +1333,7 @@
             game.damageGanondorf(
               orbDmg,
               Math.atan2(p.vy, p.vx),
-              120,
+              p.kind === "player_arrow" ? 95 : 120,
               p.kind === "gloom_orb"
             );
             hit = true;
@@ -1296,6 +1349,66 @@
         }
       }
     }
+  }
+
+  function startBowDraw(game) {
+    const link = game.link;
+    if (!link || link.wakingTimer > 0 || link.bowCooldown > 0) return false;
+    if ((link.arrows || 0) <= 0) {
+      game.spawnFloatingText(link.x, link.y - 26, "Out of Arrows!", "#ff708c");
+      return false;
+    }
+    link.bowDrawing = true;
+    link.bowCharge = 0.08;
+    link.shielding = false;
+    link.spinCharge = 0;
+    try { window.ZeldaAudio.bowDraw(); } catch (_) {}
+    return true;
+  }
+
+  function releaseBowArrow(game) {
+    const link = game.link;
+    if (!link || !link.bowDrawing) return false;
+    link.bowDrawing = false;
+    const ch = Math.max(0, Math.min(1, link.bowCharge || 0));
+    link.bowCharge = 0;
+    if ((link.arrows || 0) <= 0) return false;
+    link.arrows -= 1;
+    link.bowCooldown = 0.20;
+
+    const ang = link.facingAngle || -Math.PI * 0.5;
+    const charged = ch >= 0.72;
+    let dmg = 2.4 + ch * 3.1;
+    if (game.flags && game.flags.dinPowerBoost) dmg *= 1.15;
+    if ((link.attackBuffTimer || 0) > 0) dmg *= 1.35;
+    const spd = 480 + ch * 260;
+
+    game.projectiles.push({
+      kind: "player_arrow",
+      fromPlayer: true,
+      charged,
+      angle: ang,
+      x: link.x + Math.cos(ang) * 20,
+      y: link.y + Math.sin(ang) * 20,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      dmg,
+      life: 1.5
+    });
+    game.spawnBurst(link.x + Math.cos(ang) * 18, link.y + Math.sin(ang) * 18, charged ? "#4ff2c4" : "#f4d57a", charged ? 8 : 4);
+    try { window.ZeldaAudio.bowShoot(charged); } catch (_) {}
+    return true;
+  }
+
+  function toggleWeaponMode(game) {
+    const link = game.link;
+    if (!link) return;
+    link.bowDrawing = false;
+    link.bowCharge = 0;
+    link.spinCharge = 0;
+    link.weaponMode = link.weaponMode === "bow" ? "sword" : "bow";
+    try { window.ZeldaAudio.dialogueBlip(link.weaponMode === "bow" ? 680 : 520); } catch (_) {}
+    game.showToast(link.weaponMode === "bow" ? `🏹 Royal Hyrulean Bow Equipped (${link.arrows} Arrows)` : "⚔️ Master Sword Equipped");
   }
 
   function toggleFlight(game) {
@@ -1329,6 +1442,9 @@
     triggerDash,
     toggleFlight,
     triggerMasterSword,
+    startBowDraw,
+    releaseBowArrow,
+    toggleWeaponMode,
     updateSages,
     updateSummons,
     updateEnemies,

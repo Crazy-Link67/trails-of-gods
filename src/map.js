@@ -336,6 +336,14 @@
         });
       });
 
+      // Zonai Device Dispenser Dome on Awakening Sky Isle!
+      this.props.push({
+        id: "sky_zonai_dispenser",
+        type: "zonai_dispenser",
+        x: 18.8 * TILE_SIZE,
+        y: 23.2 * TILE_SIZE
+      });
+
       // Breakable Zonaite / Gold Ore Veins
       const ores = [[19, 22], [25, 15], [23, 5], [37, 15], [6, 20], [19, 30]];
       ores.forEach(([ox, oy], idx) => {

@@ -114,6 +114,18 @@
     return h;
   }
 
+  function getCornerNormal(map, gx, gy) {
+    const hL = getCornerHeight(map, gx - 1, gy);
+    const hR = getCornerHeight(map, gx + 1, gy);
+    const hU = getCornerHeight(map, gx, gy - 1);
+    const hD = getCornerHeight(map, gx, gy + 1);
+    const nx = hL - hR;
+    const ny = 2.0;
+    const nz = hU - hD;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    return [nx / len, ny / len, nz / len];
+  }
+
   function getWalkableSurfaceY(map, wxPx, wyPx) {
     const u = wxPx / TILE_SIZE;
     const v = wyPx / TILE_SIZE;
@@ -140,49 +152,49 @@
     const elev = map.region === "hyrule" ? getTileHeight(map, tx, ty) : 0;
     let rgb = [0.22, 0.27, 0.34];
     if (t === TILE.FLOOR) {
-      rgb = map.region === "hyrule" ? [0.27, 0.55, 0.29] : map.region === "depth_finale" ? [0.14, 0.12, 0.22] : [0.18, 0.22, 0.30];
+      rgb = map.region === "hyrule" ? [0.24, 0.58, 0.25] : map.region === "depth_finale" ? [0.14, 0.11, 0.22] : map.region === "shrine_trial" ? [0.16, 0.24, 0.28] : [0.18, 0.22, 0.30];
     } else if (t === TILE.WALL) {
-      rgb = map.region === "cavern" || map.region === "depth_finale" ? [0.11, 0.14, 0.21] : [0.34, 0.38, 0.44];
+      rgb = map.region === "cavern" || map.region === "depth_finale" ? [0.11, 0.14, 0.21] : map.region === "shrine_trial" ? [0.24, 0.34, 0.36] : [0.34, 0.38, 0.44];
     } else if (t === TILE.DAIS) {
       rgb = [0.76, 0.67, 0.42];
     } else if (t === TILE.CHASM) {
       rgb = [0.08, 0.03, 0.07];
     } else if (t === TILE.WATER) {
-      rgb = [0.08, 0.44, 0.66];
+      rgb = [0.06, 0.46, 0.68];
     } else if (t === TILE.LAVA) {
       rgb = [0.95, 0.34, 0.08];
     } else if (t === TILE.BRIDGE) {
-      rgb = [0.46, 0.35, 0.24];
+      rgb = [0.48, 0.36, 0.24];
     } else if (t === TILE.PILLAR) {
-      rgb = [0.34, 0.41, 0.49];
+      rgb = [0.32, 0.44, 0.46];
     } else if (t === TILE.CRACKED_ROCK) {
       rgb = [0.54, 0.38, 0.28];
     } else if (t === TILE.GATE) {
-      rgb = [0.24, 0.48, 0.52];
+      rgb = [0.22, 0.52, 0.52];
     } else if (t === TILE.GLOOM_BARRIER) {
-      rgb = [0.72, 0.08, 0.22];
+      rgb = [0.76, 0.07, 0.22];
     } else if (t === TILE.GLOOM) {
-      rgb = [0.46, 0.06, 0.16];
+      rgb = [0.48, 0.06, 0.17];
     } else if (t === TILE.SKY_GRASS || t === TILE.SKY_TREE) {
-      rgb = [0.80, 0.65, 0.24];
+      rgb = [0.85, 0.69, 0.25];
     } else if (t === TILE.FOREST_GRASS) {
-      rgb = [0.20, 0.46, 0.24];
+      rgb = [0.17, 0.48, 0.22];
     } else if (t === TILE.TREE) {
-      if (tx < 85 && ty < 175 && (ty < 42 || ty > 88)) rgb = [0.68, 0.78, 0.88];
+      if (tx < 85 && ty < 175 && (ty < 42 || ty > 88)) rgb = [0.72, 0.82, 0.90];
       else if (tx > 218 && ty < 145) rgb = [0.24, 0.19, 0.17];
-      else rgb = [0.17, 0.39, 0.21];
+      else rgb = [0.15, 0.42, 0.20];
     } else if (t === TILE.SAND) {
-      rgb = [0.83, 0.71, 0.44];
+      rgb = [0.86, 0.74, 0.47];
     } else if (t === TILE.ROAD) {
-      rgb = [0.56, 0.50, 0.40];
+      rgb = [0.56, 0.51, 0.42];
     } else if (t === TILE.VOLCANIC) {
-      rgb = elev > 2.6 ? [0.28, 0.22, 0.21] : [0.22, 0.17, 0.16];
+      rgb = elev > 2.6 ? [0.28, 0.22, 0.21] : [0.21, 0.16, 0.15];
     } else if (t === TILE.SNOW) {
-      rgb = elev > 3.2 ? [0.95, 0.98, 1.00] : [0.85, 0.91, 0.97];
+      rgb = elev > 3.2 ? [0.96, 0.99, 1.00] : [0.86, 0.92, 0.98];
     } else if (t === TILE.HIGHLAND) {
-      if (tx < 144 && ty > 214) rgb = [0.64, 0.38, 0.26];
-      else if (elev > 1.8) rgb = [0.50, 0.52, 0.55];
-      else rgb = [0.36, 0.47, 0.31];
+      if (tx < 144 && ty > 214) rgb = [0.66, 0.39, 0.26];
+      else if (elev > 1.8) rgb = [0.50, 0.53, 0.56];
+      else rgb = [0.34, 0.49, 0.29];
     }
     return [
       Math.max(0, Math.min(1, rgb[0] + jit)),
@@ -202,6 +214,9 @@
       this.projMat = Mat4.create();
       this.viewProjMat = Mat4.create();
       this.invViewProjMat = Mat4.create();
+      this.lightViewMat = Mat4.create();
+      this.lightProjMat = Mat4.create();
+      this.lightViewProjMat = Mat4.create();
       this.eyePos = [21.5, 2.0, 9.4];
 
       this.terrainMesh = this.ready ? this.engine.createDynamicMesh() : null;
@@ -252,6 +267,14 @@
         const i1 = target.addVertex(p1[0], p1[1], p1[2], nx, ny, nz, colBot[0], colBot[1], colBot[2]);
         const i2 = target.addVertex(p2[0], p2[1], p2[2], nx, ny, nz, col[0], col[1], col[2]);
         const i3 = target.addVertex(p3[0], p3[1], p3[2], nx, ny, nz, col[0], col[1], col[2]);
+        target.addQuad(i0, i1, i2, i3);
+      };
+
+      const pushSmoothQuad = (target, p0, p1, p2, p3, n0, n1, n2, n3, col) => {
+        const i0 = target.addVertex(p0[0], p0[1], p0[2], n0[0], n0[1], n0[2], col[0], col[1], col[2]);
+        const i1 = target.addVertex(p1[0], p1[1], p1[2], n1[0], n1[1], n1[2], col[0], col[1], col[2]);
+        const i2 = target.addVertex(p2[0], p2[1], p2[2], n2[0], n2[1], n2[2], col[0], col[1], col[2]);
+        const i3 = target.addVertex(p3[0], p3[1], p3[2], n3[0], n3[1], n3[2], col[0], col[1], col[2]);
         target.addQuad(i0, i1, i2, i3);
       };
 
@@ -307,27 +330,103 @@
               else if (tx > 240 && ty > 215 && ty <= 275) species = th > 0.48 ? "zora_willow" : "sakura";
             }
             trees.push({ x: tx + 0.5, z: ty + 0.5, y: tileY - 0.06, isSky: t === TILE.SKY_TREE, species, seed: th });
-          } else if (t === TILE.FLOOR || t === TILE.FOREST_GRASS || t === TILE.SKY_GRASS || t === TILE.HIGHLAND || t === TILE.SNOW) {
-            if (isHyrule || map.region === "sky_islands") {
-              if (th > 0.84 && t !== TILE.SNOW) {
+          } else if (t === TILE.FLOOR || t === TILE.FOREST_GRASS || t === TILE.SKY_GRASS || t === TILE.HIGHLAND || t === TILE.SNOW || t === TILE.GLOOM) {
+            if (map.region === "cavern" || map.region === "depth_finale") {
+              if (th > 0.895 && t !== TILE.WALL) {
+                const depthGlowCol = t === TILE.GLOOM || th > 0.96 ? "#ff4e82" : th > 0.93 ? "#58e8ff" : "#4ff2c4";
                 details.push({
-                  kind: "grass",
-                  x: tx + 0.25 + ((th * 7) % 1) * 0.5,
-                  z: ty + 0.25 + ((th * 13) % 1) * 0.5,
-                  y: getWalkableSurfaceY(map, (tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE) - 0.03,
-                  scale: 0.78 + th * 0.52,
-                  tint: t === TILE.SKY_GRASS ? "#e6c453" : t === TILE.HIGHLAND ? "#526845" : t === TILE.FOREST_GRASS ? "#2d6b3c" : "#3a7d3e",
+                  kind: "depths_flora",
+                  x: tx + 0.25 + ((th * 11) % 1) * 0.5,
+                  z: ty + 0.25 + ((th * 17) % 1) * 0.5,
+                  y: tileY - 0.02,
+                  scale: 0.72 + (th * 0.55),
+                  tint: depthGlowCol,
                   rot: th * 6.28
                 });
-              } else if (th < 0.036) {
-                const bc = t === TILE.SKY_GRASS ? [0.55, 0.52, 0.44] : t === TILE.SNOW ? [0.68, 0.74, 0.80] : t === TILE.HIGHLAND ? [0.44, 0.36, 0.30] : [0.34, 0.36, 0.39];
-                pushBakedBoulder(tx + 0.5, tileY - 0.05, ty + 0.5, 0.56 + (th * 19) % 0.45, th * 20, bc[0], bc[1], bc[2]);
+              }
+            } else if (isHyrule || map.region === "sky_islands") {
+              if (th >= 0.62 && th < 0.705 && t !== TILE.SNOW && t !== TILE.GLOOM) {
+                const bushCol = t === TILE.SKY_GRASS ? "#d99e28" : t === TILE.HIGHLAND ? "#3d5e32" : t === TILE.FOREST_GRASS ? "#1c582b" : "#286e33";
+                details.push({
+                  kind: "bush",
+                  x: tx + 0.24 + ((th * 9) % 1) * 0.52,
+                  z: ty + 0.24 + ((th * 15) % 1) * 0.52,
+                  y: tileY - 0.04,
+                  scale: 0.82 + (th * 0.45),
+                  tint: bushCol,
+                  hasBerries: th > 0.675,
+                  isFlower: th > 0.692,
+                  rot: th * 6.28
+                });
+              } else if (th >= 0.705 && t !== TILE.SNOW && t !== TILE.GLOOM) {
+                const wildCol = th > 0.96 ? "#f6ea7e" : th > 0.935 ? "#80e8ff" : t === TILE.SKY_GRASS ? "#efc84a" : t === TILE.HIGHLAND ? "#577346" : t === TILE.FOREST_GRASS ? "#28723a" : "#3a8c3c";
+                details.push({
+                  kind: "grass",
+                  x: tx + 0.18 + ((th * 7) % 1) * 0.64,
+                  z: ty + 0.18 + ((th * 13) % 1) * 0.64,
+                  y: tileY - 0.03,
+                  scale: 0.82 + (th * 0.55),
+                  tint: wildCol,
+                  flowerTint: th > 0.92 ? (th > 0.96 ? "#ffe26a" : "#ff94b8") : null,
+                  rot: th * 6.28
+                });
+                if (th > 0.81) {
+                  details.push({
+                    kind: "grass",
+                    x: tx + 0.16 + ((th * 23) % 1) * 0.68,
+                    z: ty + 0.16 + ((th * 29) % 1) * 0.68,
+                    y: tileY - 0.03,
+                    scale: 0.68 + ((th * 5) % 0.45),
+                    tint: t === TILE.SKY_GRASS ? "#e6b83a" : "#307d34",
+                    rot: th * 11.4
+                  });
+                }
+              } else if (th < 0.012 && (t === TILE.FLOOR || t === TILE.SKY_GRASS || t === TILE.HIGHLAND)) {
+                details.push({
+                  kind: "sky_rubble",
+                  x: tx + 0.5,
+                  z: ty + 0.5,
+                  y: tileY - 0.02,
+                  scale: 0.8 + (th * 35) % 0.5,
+                  tint: "#586864",
+                  rot: th * 12.5
+                });
+              } else if (th < 0.042) {
+                const bc = t === TILE.SKY_GRASS ? [0.58, 0.55, 0.46] : t === TILE.SNOW ? [0.70, 0.76, 0.82] : t === TILE.HIGHLAND ? [0.44, 0.36, 0.30] : [0.36, 0.38, 0.41];
+                pushBakedBoulder(tx + 0.5, tileY - 0.05, ty + 0.5, 0.56 + (th * 19) % 0.48, th * 20, bc[0], bc[1], bc[2]);
               }
             }
           } else if (t === TILE.VOLCANIC || t === TILE.SAND) {
             if (th < 0.038) {
               const bc = t === TILE.VOLCANIC ? [0.18, 0.14, 0.13] : [0.72, 0.61, 0.41];
               pushBakedBoulder(tx + 0.5, tileY - 0.05, ty + 0.5, 0.60 + (th * 17) % 0.5, th * 22, bc[0], bc[1], bc[2]);
+            }
+          } else if (t === TILE.WATER && isHyrule && th > 0.90) {
+            // Floating ToTK Water Lily Pads & Lotus Buds on tranquil Hyrule ponds
+            details.push({
+              kind: "water_lily",
+              x: tx + 0.28 + ((th * 13) % 1) * 0.44,
+              z: ty + 0.28 + ((th * 19) % 1) * 0.44,
+              y: -0.06,
+              scale: 0.75 + (th % 0.45),
+              hasLotus: th > 0.955,
+              rot: th * 14.0
+            });
+          } else if (t === TILE.WATER && isHyrule && th > 0.78 && th <= 0.90) {
+            const nearShore =
+              map.getTile(tx + 1, ty) !== TILE.WATER ||
+              map.getTile(tx - 1, ty) !== TILE.WATER ||
+              map.getTile(tx, ty + 1) !== TILE.WATER ||
+              map.getTile(tx, ty - 1) !== TILE.WATER;
+            if (nearShore) {
+              details.push({
+                kind: "reed",
+                x: tx + 0.2 + ((th * 17) % 1) * 0.6,
+                z: ty + 0.2 + ((th * 23) % 1) * 0.6,
+                y: -0.10,
+                scale: 0.8 + (th % 0.42),
+                rot: th * 11.0
+              });
             }
           }
 
@@ -366,22 +465,31 @@
             Math.max(0, Math.min(1, col[2] * ao + (shoreGlow === 1 ? 0.09 : 0)))
           ];
 
-          // Smooth triangle-averaged normal for natural continuous slopes
-          let nx = smooth ? (h00 + h01 - h10 - h11) * 0.5 : 0;
-          let ny = 1;
-          let nz = smooth ? (h00 + h10 - h01 - h11) * 0.5 : 0;
-          const nl = Math.hypot(nx, ny, nz) || 1;
-          nx /= nl; ny /= nl; nz /= nl;
-
-          pushQuad(
-            builder,
-            [x0, h01, z1],
-            [x1, h11, z1],
-            [x1, h10, z0],
-            [x0, h00, z0],
-            nx, ny, nz,
-            topCol, topCol
-          );
+          if (smooth) {
+            const n01 = getCornerNormal(map, x0, z1);
+            const n11 = getCornerNormal(map, x1, z1);
+            const n10 = getCornerNormal(map, x1, z0);
+            const n00 = getCornerNormal(map, x0, z0);
+            pushSmoothQuad(
+              builder,
+              [x0, h01, z1],
+              [x1, h11, z1],
+              [x1, h10, z0],
+              [x0, h00, z0],
+              n01, n11, n10, n00,
+              topCol
+            );
+          } else {
+            pushQuad(
+              builder,
+              [x0, h01, z1],
+              [x1, h11, z1],
+              [x1, h10, z0],
+              [x0, h00, z0],
+              0, 1, 0,
+              topCol, topCol
+            );
+          }
 
           // Separate Animated Water & Molten Lava Fluid Planes
           if (t === TILE.WATER) {
@@ -553,7 +661,9 @@
       this.eyePos[2] = eyeZ;
 
       const aspect = Math.max(0.5, width / Math.max(1, height));
-      const fovDeg = isFP ? (link.flying ? 76 : 68) : (link.flying ? 52 : 46);
+      const bowZoom = link.bowDrawing ? (0.4 + (link.bowCharge || 0) * 0.6) : 0;
+      const baseFov = isFP ? (link.flying ? 76 : 68) : (link.flying ? 52 : 46);
+      const fovDeg = baseFov - bowZoom * (isFP ? 15 : 8);
       Mat4.perspective(this.projMat, (fovDeg * Math.PI) / 180, aspect, isFP ? 0.10 : 0.35, 285.0);
       Mat4.lookAt(this.viewMat, eyeX, eyeY, eyeZ, lookX, lookY, lookZ, 0, 1, 0);
       Mat4.invert(this.camToWorldMat, this.viewMat);
@@ -605,29 +715,57 @@
       };
     }
 
-    applyLightingUniforms(game) {
-      const eng = this.engine;
-      const gl = eng.gl;
-      const loc = eng.litLoc;
+    getAtmosphereState(game) {
       const reg = game.map.region;
+      const t = game.time || 0;
+      // 210s continuous Hyrule 24h cycle starting in crisp golden morning/daylight
+      const dayAng = 1.05 + t * ((Math.PI * 2) / 210);
+      const sunY = Math.sin(dayAng);
+      const sunX = Math.cos(dayAng) * 0.82;
+      const sunZ = 0.35;
+      const dayFactor = Math.max(0, Math.min(1, (sunY + 0.14) / 0.38));
+      const golden = Math.exp(-Math.pow((sunY - 0.14) / 0.22, 2));
 
-      let sunDir = [0.45, 0.85, 0.35];
-      let sunCol = [1.0, 0.94, 0.82];
-      let skyAmb = [0.42, 0.56, 0.72];
-      let grdAmb = [0.22, 0.18, 0.15];
-      let fogCol = [0.58, 0.78, 0.92];
-      let fogStart = 30;
-      let fogEnd = 115;
+      // Periodic smooth passing rainstorm & occasional lightning rim flash on Hyrule surface
+      const wxCycle = (t * 0.012) % 1;
+      const rain = reg === "hyrule" && wxCycle > 0.62 && wxCycle < 0.84
+        ? Math.sin(((wxCycle - 0.62) / 0.22) * Math.PI)
+        : 0;
+      const stormBurst = rain > 0.55 && Math.sin(t * 7.3) * Math.sin(t * 19.1) > 0.93 ? 1.0 : 0.0;
+
+      let sunDir = [sunX, Math.max(0.24, sunY * 0.75 + 0.35), sunZ];
+      let sunCol = [
+        (1.06 + 0.12 * golden) * (0.42 + 0.58 * dayFactor) * (1 - rain * 0.32) + stormBurst * 0.85,
+        (0.95 - 0.16 * golden) * (0.44 + 0.56 * dayFactor) * (1 - rain * 0.26) + stormBurst * 0.90,
+        (0.78 - 0.32 * golden) * (0.58 + 0.42 * dayFactor) * (1 - rain * 0.18) + stormBurst * 1.15
+      ];
+      let skyAmb = [
+        0.16 + 0.22 * dayFactor + 0.12 * golden + rain * 0.06 + stormBurst * 0.45,
+        0.24 + 0.28 * dayFactor + 0.02 * golden + rain * 0.08 + stormBurst * 0.52,
+        0.38 + 0.32 * dayFactor - 0.12 * golden + rain * 0.12 + stormBurst * 0.65
+      ];
+      let grdAmb = [
+        0.09 + 0.12 * dayFactor + 0.06 * golden,
+        0.10 + 0.09 * dayFactor,
+        0.14 + 0.04 * dayFactor
+      ];
+      let fogCol = [
+        0.10 + (0.48 + 0.22 * golden) * dayFactor - rain * 0.10,
+        0.14 + (0.64 + 0.04 * golden) * dayFactor - rain * 0.08,
+        0.24 + (0.68 - 0.20 * golden) * dayFactor
+      ];
+      let fogStart = 42 - rain * 16;
+      let fogEnd = 172 - rain * 68;
 
       if (reg === "cavern" || reg === "depth_finale") {
         const gloomActive = reg === "depth_finale" || (game.flags.ganondorfAwakened && !game.flags.ganondorfDefeated);
         sunDir = [0.25, 0.9, 0.35];
-        sunCol = gloomActive ? [0.72, 0.44, 0.54] : [0.48, 0.68, 0.74];
-        skyAmb = [0.24, 0.30, 0.38];
-        grdAmb = gloomActive ? [0.30, 0.08, 0.15] : [0.10, 0.16, 0.22];
-        fogCol = gloomActive ? [0.12, 0.04, 0.08] : [0.05, 0.08, 0.13];
-        fogStart = 18;
-        fogEnd = 48;
+        sunCol = gloomActive ? [0.68, 0.38, 0.48] : [0.42, 0.64, 0.72];
+        skyAmb = [0.16, 0.22, 0.28];
+        grdAmb = gloomActive ? [0.24, 0.06, 0.12] : [0.06, 0.11, 0.16];
+        fogCol = gloomActive ? [0.10, 0.03, 0.07] : [0.03, 0.06, 0.10];
+        fogStart = 16;
+        fogEnd = 46;
       } else if (reg === "shrine_trial") {
         sunDir = [0.35, 0.92, 0.25];
         sunCol = [0.78, 1.05, 0.98];
@@ -654,35 +792,60 @@
         fogEnd = 54;
       } else if (reg === "sky_islands") {
         sunDir = [0.55, 0.78, -0.3];
-        sunCol = [1.08, 0.96, 0.78];
+        sunCol = [1.14, 1.02, 0.82];
         skyAmb = [0.48, 0.66, 0.86];
-        grdAmb = [0.30, 0.27, 0.19];
-        fogCol = [0.68, 0.88, 0.97];
+        grdAmb = [0.32, 0.28, 0.20];
+        fogCol = [0.70, 0.90, 0.98];
         fogStart = 28;
-        fogEnd = 82;
+        fogEnd = 86;
       } else {
         const ltx = game.link.x / TILE_SIZE;
         const lty = game.link.y / TILE_SIZE;
         if (ltx > 218 && lty < 145) {
-          sunCol = [1.06, 0.80, 0.58];
+          sunCol = [Math.max(sunCol[0], 1.04), sunCol[1] * 0.82, sunCol[2] * 0.62];
           fogCol = [0.46, 0.32, 0.25];
           grdAmb = [0.35, 0.16, 0.11];
         } else if (ltx < 144 && lty > 214) {
-          sunCol = [1.12, 0.96, 0.72];
+          sunCol = [sunCol[0] * 1.08, sunCol[1] * 0.98, sunCol[2] * 0.82];
           fogCol = [0.82, 0.72, 0.52];
         } else if ((ltx < 76 && lty > 72 && lty < 185) || Math.hypot(ltx - 318, lty - 208) < 28) {
-          sunCol = [0.96, 1.02, 1.12];
-          skyAmb = [0.56, 0.70, 0.88];
-          fogCol = [0.76, 0.86, 0.96];
+          sunCol = [sunCol[0] * 0.94, sunCol[1] * 1.02, sunCol[2] * 1.12];
+          skyAmb = [0.52, 0.68, 0.86];
+          fogCol = [0.74, 0.85, 0.96];
         } else if (ltx < 144 && lty < 146) {
-          sunCol = [0.86, 0.96, 0.78];
+          sunCol = [sunCol[0] * 0.84, sunCol[1] * 0.96, sunCol[2] * 0.82];
           fogCol = [0.34, 0.52, 0.42];
         }
-        fogStart = 42;
-        fogEnd = 168;
       }
+      this.curAtmosphere = { sunDir, sunCol, skyAmb, grdAmb, fogCol, fogStart, fogEnd, rain, stormBurst, dayFactor, golden };
+      return this.curAtmosphere;
+    }
+
+    applyLightingUniforms(game) {
+      const eng = this.engine;
+      const gl = eng.gl;
+      const loc = eng.litLoc;
+      const reg = game.map.region;
+      const atmo = this.curAtmosphere || this.getAtmosphereState(game);
+      const { sunDir, sunCol, skyAmb, grdAmb, fogCol, fogStart, fogEnd } = atmo;
 
       gl.uniformMatrix4fv(loc.uViewProj, false, this.viewProjMat);
+      if (loc.uLightViewProj) {
+        gl.uniformMatrix4fv(loc.uLightViewProj, false, this.lightViewProjMat);
+      }
+      if (loc.uShadowTex && eng.shadowTex) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, eng.shadowTex);
+        gl.uniform1i(loc.uShadowTex, 1);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      const shadowsOn = eng.shadowTex && eng.beginShadowPass && (!window.ZeldaCloud || window.ZeldaCloud.settings.highDetail !== false);
+      if (loc.uShadowEnabled) {
+        gl.uniform1f(loc.uShadowEnabled, shadowsOn ? 1.0 : 0.0);
+      }
+      if (loc.uWeatherRain) {
+        gl.uniform1f(loc.uWeatherRain, atmo.rain || 0.0);
+      }
       gl.uniform3f(loc.uCamPos, this.eyePos[0], this.eyePos[1], this.eyePos[2]);
       gl.uniform1f(loc.uTime, game.time);
       gl.uniform3f(loc.uSunDir, sunDir[0], sunDir[1], sunDir[2]);
@@ -751,87 +914,199 @@
       const ltx = game.link.x / TILE_SIZE;
       const ltz = game.link.y / TILE_SIZE;
 
-      // 1. Biome-Specific Multi-Branch Organic Trees & Contact Shadows + Lush Grass
+      // 1. Biome-Specific Ultra-Detailed 3D Trees, Reactive Bushes, Grass & Depths Bioluminescence
       for (const tr of this.treePositions) {
-        if (Math.hypot(tr.x - ltx, tr.z - ltz) > 38) continue;
-        const sway = Math.sin(t * 1.4 + tr.x * 1.3 + tr.z * 0.7) * 0.024;
-        const sc = 0.86 + (tr.seed || 0) * 0.38;
-        this.drawShadowDisc(tr.x, tr.z, tr.y + 0.06, 0.88 * sc, 0.28);
+        if (Math.hypot(tr.x - ltx, tr.z - ltz) > 40) continue;
+        const swayZ = Math.sin(t * 1.45 + tr.x * 1.3 + tr.z * 0.7) * 0.028;
+        const swayX = Math.cos(t * 1.15 + tr.z * 1.1) * 0.016;
+        const sc = 0.88 + (tr.seed || 0) * 0.42;
+        this.drawShadowDisc(tr.x, tr.z, tr.y + 0.06, 0.94 * sc, 0.30);
 
         s.push();
         s.translate(tr.x, tr.y, tr.z);
         s.rotateY((tr.seed || 0) * 6.28);
         s.scale(sc, sc, sc);
-        s.rotateZ(sway);
+        s.rotateZ(swayZ);
+        s.rotateX(swayX);
 
         const sp = tr.species || (tr.isSky ? "sky_birch" : "oak");
         if (sp === "sky_birch") {
-          Rigs.drawUnit(eng, m.cone, 0.42, 0.32, 0.42, { tint: "#cfc4ab", texMode: 1 });
-          s.push(); s.translate(0, 0.62, 0); Rigs.drawUnit(eng, m.cyl, 0.22, 1.26, 0.22, { tint: "#dfd6c0", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.18, 1.05, 0.08); s.rotateZ(-0.55); Rigs.drawUnit(eng, m.cyl, 0.11, 0.56, 0.11, { tint: "#dfd6c0", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.34, 0); Rigs.drawUnit(eng, m.foliage, 1.18, 0.76, 1.18, { tint: "#d6941f", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.26, 1.66, 0.12); Rigs.drawUnit(eng, m.foliage, 0.86, 0.64, 0.86, { tint: "#edb836", texMode: 1 }); s.pop();
-          s.push(); s.translate(-0.20, 1.78, -0.10); Rigs.drawUnit(eng, m.foliage, 0.74, 0.60, 0.74, { tint: "#f7cf54", texMode: 1 }); s.pop();
+          Rigs.drawUnit(eng, m.cone, 0.46, 0.36, 0.46, { tint: "#cfc4ab", texMode: 1 });
+          s.push(); s.translate(0, 0.64, 0); Rigs.drawUnit(eng, m.cyl, 0.22, 1.30, 0.22, { tint: "#e6dec8", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.20, 1.06, 0.08); s.rotateZ(-0.58); Rigs.drawUnit(eng, m.cyl, 0.11, 0.62, 0.11, { tint: "#dfd6c0", texMode: 1 }); s.pop();
+          s.push(); s.translate(-0.18, 1.14, -0.06); s.rotateZ(0.52); Rigs.drawUnit(eng, m.cyl, 0.10, 0.54, 0.10, { tint: "#dfd6c0", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.38, 0); Rigs.drawUnit(eng, m.foliage, 1.24, 0.78, 1.24, { tint: "#d6941f", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.28, 1.68, 0.14); Rigs.drawUnit(eng, m.foliage, 0.90, 0.66, 0.90, { tint: "#edb836", texMode: 1 }); s.pop();
+          s.push(); s.translate(-0.22, 1.82, -0.10); Rigs.drawUnit(eng, m.foliage, 0.78, 0.62, 0.78, { tint: "#f7cf54", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.06, 2.08, 0.04); Rigs.drawUnit(eng, m.foliage, 0.56, 0.48, 0.56, { tint: "#ffe688", texMode: 1 }); s.pop();
         } else if (sp === "snow_pine") {
-          Rigs.drawUnit(eng, m.cone, 0.40, 0.30, 0.40, { tint: "#3a281d", texMode: 1 });
-          s.push(); s.translate(0, 0.72, 0); Rigs.drawUnit(eng, m.cyl, 0.22, 1.45, 0.22, { tint: "#4a3325", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.25, 0); Rigs.drawUnit(eng, m.cone, 1.38, 1.05, 1.38, { tint: "#1c4036", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.34, 0); Rigs.drawUnit(eng, m.cone, 1.15, 0.65, 1.15, { tint: "#d8e9f5", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.85, 0); Rigs.drawUnit(eng, m.cone, 1.02, 0.92, 1.02, { tint: "#234f42", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 2.28, 0); Rigs.drawUnit(eng, m.cone, 0.68, 0.72, 0.68, { tint: "#e6f2fa", texMode: 1 }); s.pop();
+          Rigs.drawUnit(eng, m.cone, 0.44, 0.34, 0.44, { tint: "#3a281d", texMode: 1 });
+          s.push(); s.translate(0, 0.76, 0); Rigs.drawUnit(eng, m.cyl, 0.22, 1.54, 0.22, { tint: "#4a3325", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.12, 0); Rigs.drawUnit(eng, m.cone, 1.50, 1.02, 1.50, { tint: "#193b31", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.22, 0); Rigs.drawUnit(eng, m.cone, 1.30, 0.60, 1.30, { tint: "#dcebf6", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.66, 0); Rigs.drawUnit(eng, m.cone, 1.14, 0.94, 1.14, { tint: "#1e473b", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.78, 0); Rigs.drawUnit(eng, m.cone, 0.94, 0.58, 0.94, { tint: "#e5f2fa", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 2.18, 0); Rigs.drawUnit(eng, m.cone, 0.78, 0.80, 0.78, { tint: "#245446", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 2.46, 0); Rigs.drawUnit(eng, m.cone, 0.52, 0.56, 0.52, { tint: "#f0f7fc", texMode: 1 }); s.pop();
         } else if (sp === "sakura" || sp === "ginkgo") {
           const isSak = sp === "sakura";
-          Rigs.drawUnit(eng, m.cone, 0.46, 0.34, 0.46, { tint: "#483226", texMode: 1 });
-          s.push(); s.translate(0, 0.58, 0); Rigs.drawUnit(eng, m.cyl, 0.24, 1.15, 0.24, { tint: "#5a3f30", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.24, 1.02, 0.10); s.rotateZ(-0.62); Rigs.drawUnit(eng, m.cyl, 0.11, 0.62, 0.11, { tint: "#5a3f30", texMode: 1 }); s.pop();
-          s.push(); s.translate(-0.22, 1.12, -0.08); s.rotateZ(0.54); Rigs.drawUnit(eng, m.cyl, 0.10, 0.56, 0.10, { tint: "#5a3f30", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.38, 0); Rigs.drawUnit(eng, m.foliage, 1.25, 0.70, 1.25, { tint: isSak ? "#ea94b2" : "#df9f24", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.32, 1.65, 0.14); Rigs.drawUnit(eng, m.foliage, 0.92, 0.58, 0.92, { tint: isSak ? "#f7b8ce" : "#f2be3d", texMode: 1 }); s.pop();
-          s.push(); s.translate(-0.28, 1.72, -0.14); Rigs.drawUnit(eng, m.foliage, 0.84, 0.56, 0.84, { tint: isSak ? "#ffd2e2" : "#f8d464", texMode: 1 }); s.pop();
+          Rigs.drawUnit(eng, m.cone, 0.48, 0.36, 0.48, { tint: "#483226", texMode: 1 });
+          s.push(); s.translate(0, 0.60, 0); Rigs.drawUnit(eng, m.cyl, 0.24, 1.20, 0.24, { tint: "#5a3f30", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.25, 1.04, 0.10); s.rotateZ(-0.64); Rigs.drawUnit(eng, m.cyl, 0.11, 0.66, 0.11, { tint: "#5a3f30", texMode: 1 }); s.pop();
+          s.push(); s.translate(-0.23, 1.14, -0.08); s.rotateZ(0.56); Rigs.drawUnit(eng, m.cyl, 0.10, 0.60, 0.10, { tint: "#5a3f30", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.05, 1.18, -0.18); s.rotateX(-0.48); Rigs.drawUnit(eng, m.cyl, 0.09, 0.52, 0.09, { tint: "#5a3f30", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.42, 0); Rigs.drawUnit(eng, m.foliage, 1.30, 0.72, 1.30, { tint: isSak ? "#ea94b2" : "#df9f24", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.34, 1.68, 0.15); Rigs.drawUnit(eng, m.foliage, 0.96, 0.60, 0.96, { tint: isSak ? "#f7b8ce" : "#f2be3d", texMode: 1 }); s.pop();
+          s.push(); s.translate(-0.30, 1.76, -0.14); Rigs.drawUnit(eng, m.foliage, 0.88, 0.58, 0.88, { tint: isSak ? "#ffd2e2" : "#f8d464", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.04, 2.02, -0.06); Rigs.drawUnit(eng, m.foliage, 0.68, 0.50, 0.68, { tint: isSak ? "#ffe4ee" : "#ffe68a", texMode: 1 }); s.pop();
         } else if (sp === "palm") {
-          s.push(); s.rotateZ(0.14);
-          s.push(); s.translate(0, 0.55, 0); Rigs.drawUnit(eng, m.cyl, 0.22, 1.10, 0.22, { tint: "#7b5a3c", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.10, 1.40, 0); s.rotateZ(-0.18); Rigs.drawUnit(eng, m.cyl, 0.17, 0.92, 0.17, { tint: "#8c6846", texMode: 1 }); s.pop();
-          s.translate(0.18, 1.85, 0);
-          for (let f = 0; f < 5; f++) {
-            s.push(); s.rotateY(f * 1.256); s.rotateZ(-0.92); s.translate(0, 0.52, 0);
-            Rigs.drawUnit(eng, m.box, 0.26, 1.05, 0.06, { tint: f % 2 === 0 ? "#2c783c" : "#3a8f49", texMode: 1 });
+          s.push(); s.rotateZ(0.12);
+          s.push(); s.translate(0, 0.52, 0); Rigs.drawUnit(eng, m.cyl, 0.24, 1.06, 0.24, { tint: "#7a5838", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.11, 1.38, 0); s.rotateZ(-0.16); Rigs.drawUnit(eng, m.cyl, 0.18, 0.94, 0.18, { tint: "#8c6844", texMode: 1 }); s.pop();
+          s.translate(0.18, 1.84, 0);
+          for (let c = 0; c < 4; c++) {
+            const ca = c * 1.57;
+            s.push(); s.translate(Math.cos(ca) * 0.14, -0.07, Math.sin(ca) * 0.14);
+            Rigs.drawUnit(eng, m.sphereLow, 0.14, 0.16, 0.14, { tint: c % 2 === 0 ? "#5c3b1e" : "#4f6f2e", texMode: 1 });
+            s.pop();
+          }
+          for (let f = 0; f < 8; f++) {
+            s.push(); s.rotateY(f * 0.785 + swayZ * 1.4); s.rotateZ(0.14 + (f % 2) * 0.08);
+            Rigs.drawUnit(eng, m.palmFrond, 0.92, 0.94, 0.98, { tint: f % 2 === 0 ? "#2e7f40" : "#44a852", texMode: 1, doubleSided: true });
             s.pop();
           }
           s.pop();
         } else if (sp === "volcanic_char") {
-          Rigs.drawUnit(eng, m.cone, 0.40, 0.30, 0.40, { tint: "#241c1b", texMode: 1 });
-          s.push(); s.translate(0, 0.68, 0); Rigs.drawUnit(eng, m.cyl, 0.20, 1.35, 0.20, { tint: "#2f2422", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.24, 1.18, 0.05); s.rotateZ(-0.72); Rigs.drawUnit(eng, m.cyl, 0.09, 0.68, 0.09, { tint: "#3b2824", emissive: "#b83c18", emissiveIntensity: 0.35 }); s.pop();
+          Rigs.drawUnit(eng, m.cone, 0.44, 0.34, 0.44, { tint: "#241c1b", texMode: 1 });
+          s.push(); s.translate(0, 0.68, 0); Rigs.drawUnit(eng, m.cyl, 0.21, 1.38, 0.21, { tint: "#2f2422", texMode: 3 }); s.pop();
+          s.push(); s.translate(0.24, 1.18, 0.05); s.rotateZ(-0.72); Rigs.drawUnit(eng, m.cyl, 0.09, 0.68, 0.09, { tint: "#3b2824", emissive: "#c84418", emissiveIntensity: 0.38 }); s.pop();
           s.push(); s.translate(-0.22, 1.32, -0.08); s.rotateZ(0.68); Rigs.drawUnit(eng, m.cyl, 0.08, 0.56, 0.08, { tint: "#2f2422" }); s.pop();
         } else if (sp === "zora_willow") {
-          Rigs.drawUnit(eng, m.cyl, 0.24, 1.45, 0.24, { tint: "#5a6e7c", specPower: 38, texMode: 4 });
-          s.push(); s.translate(0, 1.55, 0); Rigs.drawUnit(eng, m.foliage, 1.20, 1.10, 1.20, { tint: "#3d8b8c", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 2.05, 0); Rigs.drawUnit(eng, m.foliage, 0.78, 0.74, 0.78, { tint: "#7ad9d4", texMode: 1 }); s.pop();
+          Rigs.drawUnit(eng, m.cone, 0.42, 0.32, 0.42, { tint: "#4a5c6a", texMode: 4 });
+          s.push(); s.translate(0, 0.72, 0); Rigs.drawUnit(eng, m.cyl, 0.23, 1.45, 0.23, { tint: "#5a6e7c", specPower: 42, texMode: 4 }); s.pop();
+          s.push(); s.translate(0, 1.52, 0); Rigs.drawUnit(eng, m.foliage, 1.24, 1.08, 1.24, { tint: "#327a7e", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.24, 1.88, 0.10); Rigs.drawUnit(eng, m.foliage, 0.86, 0.82, 0.86, { tint: "#4ea8a6", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 2.12, 0); Rigs.drawUnit(eng, m.foliage, 0.72, 0.68, 0.72, { tint: "#7ad9d4", texMode: 1 }); s.pop();
         } else {
-          // Great Hyrule Oak / Broadleaf Pine
-          Rigs.drawUnit(eng, m.cone, 0.44, 0.34, 0.44, { tint: "#442c1a", texMode: 1 });
-          s.push(); s.translate(0, 0.62, 0); Rigs.drawUnit(eng, m.cyl, 0.25, 1.24, 0.25, { tint: "#5a3d27", texMode: 1 }); s.pop();
-          s.push(); s.translate(0.18, 1.05, 0.08); s.rotateZ(-0.55); Rigs.drawUnit(eng, m.cyl, 0.12, 0.56, 0.12, { tint: "#5a3d27", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.28, 0); Rigs.drawUnit(eng, m.foliage, 1.22, 0.78, 1.22, { tint: "#1a4e2b", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.72, 0); Rigs.drawUnit(eng, m.foliage, 0.94, 0.72, 0.94, { tint: "#236337", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 2.12, 0); Rigs.drawUnit(eng, m.foliage, 0.62, 0.64, 0.62, { tint: "#2e7844", texMode: 1 }); s.pop();
+          // Great Hyrule Oak: gnarled roots, forked boughs, 4 foliage tiers & occasional hanging apples!
+          Rigs.drawUnit(eng, m.cone, 0.50, 0.38, 0.50, { tint: "#3e2716", texMode: 1 });
+          s.push(); s.translate(0, 0.64, 0); Rigs.drawUnit(eng, m.cyl, 0.26, 1.28, 0.26, { tint: "#5a3d27", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.22, 1.06, 0.09); s.rotateZ(-0.58); Rigs.drawUnit(eng, m.cyl, 0.12, 0.62, 0.12, { tint: "#5a3d27", texMode: 1 }); s.pop();
+          s.push(); s.translate(-0.20, 1.12, -0.07); s.rotateZ(0.54); Rigs.drawUnit(eng, m.cyl, 0.11, 0.54, 0.11, { tint: "#5a3d27", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 1.32, 0); Rigs.drawUnit(eng, m.foliage, 1.28, 0.78, 1.28, { tint: "#1a4e2b", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.24, 1.66, 0.12); Rigs.drawUnit(eng, m.foliage, 1.02, 0.72, 1.02, { tint: "#236337", texMode: 1 }); s.pop();
+          s.push(); s.translate(-0.20, 1.78, -0.10); Rigs.drawUnit(eng, m.foliage, 0.90, 0.68, 0.90, { tint: "#2e7844", texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 2.12, 0); Rigs.drawUnit(eng, m.foliage, 0.64, 0.62, 0.64, { tint: "#439452", texMode: 1 }); s.pop();
+          if ((tr.seed || 0) > 0.58) {
+            s.push(); s.translate(0.36, 1.18, 0.34); Rigs.drawUnit(eng, m.sphereLow, 0.09, 0.09, 0.09, { tint: "#e63946", emissive: "#581014", emissiveIntensity: 0.2 }); s.pop();
+            s.push(); s.translate(-0.32, 1.24, 0.28); Rigs.drawUnit(eng, m.sphereLow, 0.09, 0.09, 0.09, { tint: "#e63946", emissive: "#581014", emissiveIntensity: 0.2 }); s.pop();
+          }
         }
         s.pop();
       }
 
       const showLushDetail = !window.ZeldaCloud || window.ZeldaCloud.settings.highDetail !== false;
+      const isShad = !!eng.shadowPassActive;
       if (showLushDetail && this.detailProps && this.detailProps.length > 0) {
+        const lMove = game.link && game.link.isMoving ? 1.0 : 0.45;
         for (const dp of this.detailProps) {
-          const dist = Math.hypot(dp.x - ltx, dp.z - ltz);
-          if (dist > 14.5) continue;
+          if (isShad && dp.kind !== "bush" && dp.kind !== "sky_rubble" && dp.kind !== "depths_flora") continue;
+          const dx = dp.x - ltx;
+          const dz = dp.z - ltz;
+          const dist = Math.hypot(dx, dz);
+          if (dp.kind === "reed") {
+            if (dist > 20) continue;
+            const sway = Math.sin(t * 2.1 + dp.x * 0.6 + dp.z * 0.5) * 0.14;
+            s.push();
+            s.translate(dp.x, dp.y, dp.z);
+            s.rotateY(dp.rot);
+            s.rotateZ(sway);
+            s.scale(dp.scale, dp.scale, dp.scale);
+            s.push(); s.translate(0, 0.36, 0); Rigs.drawUnit(eng, m.cyl, 0.045, 0.72, 0.045, { tint: "#7a9e42" }); s.pop();
+            s.push(); s.translate(0, 0.68, 0); Rigs.drawUnit(eng, m.capsule, 0.075, 0.16, 0.075, { tint: "#6b4328", specPower: 18 }); s.pop();
+            s.push(); s.translate(0.11, 0.30, 0.06); s.rotateZ(-0.22); Rigs.drawUnit(eng, m.cyl, 0.036, 0.58, 0.036, { tint: "#8db24c" }); s.pop();
+            s.pop();
+            continue;
+          }
+          if (dp.kind === "sky_rubble") {
+            if (dist > 28) continue;
+            s.push();
+            s.translate(dp.x, dp.y, dp.z);
+            s.rotateY(dp.rot);
+            s.scale(dp.scale, dp.scale, dp.scale);
+            Rigs.drawUnit(eng, m.box, 1.05, 0.24, 1.05, { tint: "#43534f", texMode: 6 });
+            s.push(); s.translate(0.24, 0.42, -0.18); s.rotateZ(0.12);
+            Rigs.drawUnit(eng, m.cyl, 0.34, 0.85, 0.34, { tint: "#5a6b65", texMode: 6 });
+            s.pop();
+            s.pop();
+            continue;
+          }
+          if (dp.kind === "water_lily") {
+            if (dist > 20) continue;
+            s.push();
+            s.translate(dp.x, dp.y + Math.sin(t * 2.1 + dp.x) * 0.02, dp.z);
+            s.rotateY(dp.rot);
+            s.scale(dp.scale, dp.scale, dp.scale);
+            Rigs.drawUnit(eng, m.disc, 0.62, 1.0, 0.62, { tint: "#2f8545", specPower: 34 });
+            if (dp.hasLotus) {
+              s.push(); s.translate(0.05, 0.04, 0); Rigs.drawUnit(eng, m.blossom, 1.15, 1.15, 1.15, { tint: "#ffd6ec", doubleSided: true }); s.pop();
+            }
+            s.pop();
+            continue;
+          }
+          if (dp.kind === "depths_flora") {
+            if (dist > 24) continue;
+            s.push();
+            s.translate(dp.x, dp.y, dp.z);
+            s.rotateY(dp.rot);
+            const pulse = 0.70 + Math.sin(t * 2.4 + dp.x) * 0.20;
+            s.rotateZ(Math.sin(t * 1.4 + dp.x) * 0.05);
+            s.scale(dp.scale, dp.scale, dp.scale);
+            eng.drawMesh(m.glowShroom, s.top(), { tint: dp.tint, emissive: dp.tint, emissiveIntensity: pulse, specPower: 38 });
+            s.pop();
+            continue;
+          }
+          if (dp.kind === "bush") {
+            if (dist > 20) continue;
+            s.push();
+            s.translate(dp.x, dp.y, dp.z);
+            // Physical parting/bending under nearby hero footsteps + gentle wind wave
+            const wB = Math.sin(t * 2.0 + dp.x * 0.55 + dp.z * 0.45) * 0.05;
+            if (dist < 1.25 && dist > 0.01 && (!game.link || !game.link.flying)) {
+              const push = (1 - dist / 1.25) * 0.34 * lMove;
+              s.rotateX((dz / dist) * push);
+              s.rotateZ(-(dx / dist) * push);
+            }
+            s.rotateY(dp.rot);
+            s.rotateZ(wB);
+            s.scale(dp.scale, dp.scale, dp.scale);
+            eng.drawMesh(m.bush, s.top(), { tint: dp.tint, specPower: 14, texMode: 1 });
+            if (dp.isFlower) {
+              s.push(); s.translate(0.12, 0.46, 0.08); Rigs.drawUnit(eng, m.blossom, 1.2, 1.2, 1.2, { tint: "#fff2a8", doubleSided: true }); s.pop();
+              s.push(); s.translate(-0.14, 0.38, -0.06); Rigs.drawUnit(eng, m.blossom, 1.1, 1.1, 1.1, { tint: "#ff9bc2", doubleSided: true }); s.pop();
+            } else if (dp.hasBerries) {
+              s.push(); s.translate(0.16, 0.34, 0.14); Rigs.drawUnit(eng, m.sphereLow, 0.065, 0.065, 0.065, { tint: "#f2485a" }); s.pop();
+              s.push(); s.translate(-0.14, 0.36, 0.10); Rigs.drawUnit(eng, m.sphereLow, 0.065, 0.065, 0.065, { tint: "#f2485a" }); s.pop();
+            }
+            s.pop();
+            continue;
+          }
+          if (dist > 17.5) continue;
           s.push();
           s.translate(dp.x, dp.y, dp.z);
+          if (dist < 1.15 && dist > 0.01 && (!game.link || !game.link.flying)) {
+            const trample = (1 - dist / 1.15) * 0.65 * lMove;
+            s.rotateX((dz / dist) * trample);
+            s.rotateZ(-(dx / dist) * trample);
+          }
           s.rotateY(dp.rot);
-          const wBend = Math.sin(t * 2.4 + dp.x * 0.7 + dp.z * 0.45) * 0.16;
+          const wBend = Math.sin(t * 2.5 + dp.x * 0.72 + dp.z * 0.48) * 0.18;
           s.rotateZ(wBend);
           s.scale(dp.scale, dp.scale, dp.scale);
           eng.drawMesh(m.grassTuft, s.top(), { tint: dp.tint, specPower: 18, doubleSided: true });
+          if (dp.flowerTint) {
+            s.push(); s.translate(0.03, 0.34, 0.02); Rigs.drawUnit(eng, m.blossom, 0.9, 0.9, 0.9, { tint: dp.flowerTint, doubleSided: true }); s.pop();
+          }
           s.pop();
         }
       }
@@ -870,49 +1145,62 @@
           s.push();
           s.translate(v.x, vy, v.z);
           if (v.style === "lookout" || v.style === "stable") {
-            Rigs.drawUnit(eng, m.box, 2.2, 1.8, 2.0, { tint: "#5a422b", texMode: 1 });
-            s.push(); s.translate(0, 1.35, 0); Rigs.drawUnit(eng, m.cone, 2.9, 1.35, 2.7, { tint: v.style === "stable" ? "#3c6858" : "#6b543b", texMode: 1 }); s.pop();
+            Rigs.drawUnit(eng, m.box, 2.35, 1.85, 2.15, { tint: "#6b4f33", texMode: 1 });
+            Rigs.drawUnit(eng, m.box, 2.52, 0.24, 2.32, { tint: "#3e2d1d", texMode: 1 });
+            s.push(); s.translate(0, 0.92, 0); Rigs.drawUnit(eng, m.roofGable, 0.92, 0.98, 0.92, { tint: v.style === "stable" ? "#366c58" : "#705337", texMode: 1, doubleSided: true }); s.pop();
+            // Warm Glowing Window Panes + Front Door Frame
+            s.push(); s.translate(0, 0.10, 1.09); Rigs.drawUnit(eng, m.box, 0.65, 1.15, 0.06, { tint: "#2c1e14" }); s.pop();
+            s.push(); s.translate(-0.72, 0.35, 1.09); Rigs.drawUnit(eng, m.box, 0.38, 0.42, 0.06, { tint: "#ffde8a", emissive: "#f4a832", emissiveIntensity: 0.72 }); s.pop();
+            s.push(); s.translate(0.72, 0.35, 1.09); Rigs.drawUnit(eng, m.box, 0.38, 0.42, 0.06, { tint: "#ffde8a", emissive: "#f4a832", emissiveIntensity: 0.72 }); s.pop();
             if (v.style === "stable") {
-              s.push(); s.translate(0, 2.15, 0.2); s.rotateX(0.35); Rigs.drawUnit(eng, m.cone, 0.62, 0.85, 0.85, { tint: "#9e7346" }); s.pop();
-              s.push(); s.translate(0, 2.48, 0.55); Rigs.drawUnit(eng, m.box, 0.45, 0.25, 0.25, { tint: "#f4d57a", emissive: "#e8a832", emissiveIntensity: 0.35 }); s.pop();
+              // Iconic Carved Wooden Horse Head Crest Finial above Stable Gable!
+              s.push();
+              s.translate(0, 1.98, 0.52);
+              s.push(); s.rotateX(-0.35); Rigs.drawUnit(eng, m.box, 0.26, 0.56, 0.32, { tint: "#b88246", texMode: 1 }); s.pop();
+              s.push(); s.translate(0, 0.34, 0.24); s.rotateX(0.45); Rigs.drawUnit(eng, m.box, 0.24, 0.28, 0.42, { tint: "#cf995a", texMode: 1 }); s.pop();
+              s.push(); s.translate(0.11, 0.52, 0.08); Rigs.drawUnit(eng, m.cone, 0.08, 0.22, 0.08, { tint: "#e4c36d", texMode: 4 }); s.pop();
+              s.push(); s.translate(-0.11, 0.52, 0.08); Rigs.drawUnit(eng, m.cone, 0.08, 0.22, 0.08, { tint: "#e4c36d", texMode: 4 }); s.pop();
+              s.pop();
+              s.push(); s.translate(-1.05, 0.52, 1.18); Rigs.drawUnit(eng, m.sphere, 0.16, 0.22, 0.16, { tint: "#ffe074", emissive: "#ff8c20", emissiveIntensity: 1.05 }); s.pop();
             } else {
-              s.push(); s.translate(0.6, 2.0, 0.5); s.rotateX(0.5); s.rotateZ(-0.2); Rigs.drawUnit(eng, m.cyl, 0.14, 0.9, 0.14, { tint: "#e4c36d", specPower: 64 }); s.pop();
+              s.push(); s.translate(0.65, 2.05, 0.45); s.rotateX(0.48); s.rotateZ(-0.2); Rigs.drawUnit(eng, m.cyl, 0.14, 0.98, 0.14, { tint: "#e4c36d", specPower: 72, texMode: 4 }); s.pop();
+              s.push(); s.translate(-0.95, 0.55, 1.15); Rigs.drawUnit(eng, m.sphere, 0.20, 0.26, 0.20, { tint: "#ffaa44", emissive: "#ff7218", emissiveIntensity: 1.05 }); s.pop();
             }
           } else if (v.style === "kakariko") {
-            Rigs.drawUnit(eng, m.cyl, 2.2, 1.5, 2.2, { tint: "#7a5e42", texMode: 1 });
-            s.push(); s.translate(0, 1.25, 0); Rigs.drawUnit(eng, m.cone, 3.1, 1.45, 3.1, { tint: "#b8a060", texMode: 1 }); s.pop();
-            s.push(); s.translate(0, 2.1, 0); Rigs.drawUnit(eng, m.cone, 1.8, 0.85, 1.8, { tint: "#9a8248", texMode: 1 }); s.pop();
-            s.push(); s.translate(0, 0.2, 1.25); Rigs.drawUnit(eng, m.box, 0.8, 1.1, 0.12, { tint: "#2c3442" }); s.pop();
-            s.push(); s.translate(1.15, 0.8, 1.0); Rigs.drawUnit(eng, m.sphere, 0.24, 0.32, 0.24, { tint: "#ff6e42", emissive: "#ff4824", emissiveIntensity: 0.95 }); s.pop();
+            Rigs.drawUnit(eng, m.cyl, 2.25, 1.55, 2.25, { tint: "#7a5e42", texMode: 1 });
+            s.push(); s.translate(0, 0.78, 0); Rigs.drawUnit(eng, m.roofGable, 1.05, 1.02, 1.05, { tint: "#bda464", texMode: 1, doubleSided: true }); s.pop();
+            s.push(); s.translate(0, 1.55, 0); s.rotateY(Math.PI * 0.5); Rigs.drawUnit(eng, m.roofGable, 0.72, 0.76, 0.72, { tint: "#a48c50", texMode: 1, doubleSided: true }); s.pop();
+            s.push(); s.translate(0, 0.25, 1.22); Rigs.drawUnit(eng, m.box, 0.85, 1.15, 0.14, { tint: "#232a3a" }); s.pop();
+            s.push(); s.translate(1.18, 0.82, 1.02); Rigs.drawUnit(eng, m.sphere, 0.24, 0.34, 0.24, { tint: "#ff7248", emissive: "#ff4420", emissiveIntensity: 1.15 }); s.pop();
           } else if (v.style === "hateno") {
-            Rigs.drawUnit(eng, m.box, 2.3, 1.7, 2.0, { tint: "#dfd7c4", texMode: 1 });
-            s.push(); s.translate(0, 1.35, 0); Rigs.drawUnit(eng, m.cone, 2.9, 1.25, 2.7, { tint: "#325874", texMode: 1 }); s.pop();
-            s.push(); s.translate(0.65, 1.55, -0.4); Rigs.drawUnit(eng, m.box, 0.36, 0.9, 0.36, { tint: "#7b4e42", texMode: 1 }); s.pop();
-            s.push(); s.translate(0, 1.45, 1.25); s.rotateZ(t * 1.1);
-            Rigs.drawUnit(eng, m.box, 2.2, 0.16, 0.06, { tint: "#e8dfc8", texMode: 1 });
-            Rigs.drawUnit(eng, m.box, 0.16, 2.2, 0.06, { tint: "#e8dfc8", texMode: 1 });
+            Rigs.drawUnit(eng, m.box, 2.38, 1.75, 2.1, { tint: "#e6decb", texMode: 1 });
+            s.push(); s.translate(0, 0.88, 0); Rigs.drawUnit(eng, m.roofGable, 0.94, 0.96, 0.92, { tint: "#2d5d7c", texMode: 1, doubleSided: true }); s.pop();
+            s.push(); s.translate(0.68, 1.58, -0.4); Rigs.drawUnit(eng, m.box, 0.38, 0.98, 0.38, { tint: "#7e4d42", texMode: 1 }); s.pop();
+            s.push(); s.translate(0, 1.48, 1.32); s.rotateZ(t * 1.15);
+            Rigs.drawUnit(eng, m.box, 2.3, 0.16, 0.06, { tint: "#ede4ce", texMode: 1 });
+            Rigs.drawUnit(eng, m.box, 0.16, 2.3, 0.06, { tint: "#ede4ce", texMode: 1 });
             s.pop();
           } else if (v.style === "rito") {
-            Rigs.drawUnit(eng, m.cyl, 1.9, 2.4, 1.9, { tint: "#6b482e", texMode: 1 });
-            s.push(); s.translate(0, 1.95, 0); Rigs.drawUnit(eng, m.cone, 2.7, 2.2, 2.7, { tint: "#3b706c", texMode: 1 }); s.pop();
-            s.push(); s.translate(0, 3.15, 0); Rigs.drawUnit(eng, m.cone, 0.65, 0.85, 0.65, { tint: "#e4c36d" }); s.pop();
-            s.push(); s.translate(0, 0.9, 0.95); Rigs.drawUnit(eng, m.box, 1.4, 0.16, 0.75, { tint: "#7b5336", texMode: 1 }); s.pop();
+            Rigs.drawUnit(eng, m.cyl, 1.9, 2.5, 1.9, { tint: "#6b482e", texMode: 1 });
+            s.push(); s.translate(0, 1.35, 0); Rigs.drawUnit(eng, m.roofGable, 0.98, 1.25, 0.98, { tint: "#3b7670", texMode: 1, doubleSided: true }); s.pop();
+            s.push(); s.translate(0, 2.68, 0); Rigs.drawUnit(eng, m.cone, 0.62, 0.92, 0.62, { tint: "#e4c36d", texMode: 4 }); s.pop();
+            s.push(); s.translate(0, 0.9, 1.05); Rigs.drawUnit(eng, m.box, 1.6, 0.16, 0.85, { tint: "#845838", texMode: 1 }); s.pop();
           } else if (v.style === "goron") {
             Rigs.drawUnit(eng, m.boulder, 2.6, 2.1, 2.5, { tint: "#3c2a24", texMode: 1 });
-            s.push(); s.translate(0, 1.45, -0.2); Rigs.drawUnit(eng, m.cyl, 0.52, 1.1, 0.52, { tint: "#5a4134", texMode: 1 }); s.pop();
-            s.push(); s.translate(0, 0.45, 1.15); Rigs.drawUnit(eng, m.box, 0.9, 0.9, 0.3, { tint: "#1c1210", emissive: "#ff6420", emissiveIntensity: 0.85 }); s.pop();
+            s.push(); s.translate(0, 1.45, -0.2); Rigs.drawUnit(eng, m.cyl, 0.56, 1.15, 0.56, { tint: "#5a4134", texMode: 4 }); s.pop();
+            s.push(); s.translate(0, 0.45, 1.15); Rigs.drawUnit(eng, m.box, 0.94, 0.94, 0.34, { tint: "#1c1210", emissive: "#ff6420", emissiveIntensity: 0.95 }); s.pop();
           } else if (v.style === "zora") {
-            Rigs.drawUnit(eng, m.cyl, 2.0, 1.9, 2.0, { tint: "#4a7c94", specPower: 72, texMode: 4 });
-            s.push(); s.translate(0, 1.45, 0); Rigs.drawUnit(eng, m.sphere, 2.1, 1.5, 2.1, { tint: "#8ee6f2", emissive: "#2288a8", emissiveIntensity: 0.3, specPower: 92 }); s.pop();
-            s.push(); s.translate(0, 2.4, 0); Rigs.drawUnit(eng, m.cone, 0.55, 1.4, 0.25, { tint: "#c5f6fc", specPower: 96, texMode: 4 }); s.pop();
+            Rigs.drawUnit(eng, m.cyl, 2.05, 1.95, 2.05, { tint: "#50849c", specPower: 82, texMode: 4 });
+            s.push(); s.translate(0, 1.48, 0); Rigs.drawUnit(eng, m.sphere, 2.15, 1.55, 2.15, { tint: "#95ecf7", emissive: "#2492b5", emissiveIntensity: 0.34, specPower: 96, texMode: 4 }); s.pop();
+            s.push(); s.translate(0, 2.55, 0); Rigs.drawUnit(eng, m.cone, 0.58, 1.55, 0.26, { tint: "#d2f9ff", specPower: 96, texMode: 4 }); s.pop();
           } else if (v.style === "gerudo") {
-            Rigs.drawUnit(eng, m.box, 2.4, 2.0, 2.2, { tint: "#c7a36f", texMode: 1 });
-            s.push(); s.translate(0, 1.15, 0); Rigs.drawUnit(eng, m.box, 2.6, 0.3, 2.4, { tint: "#9e2e4e", emissive: "#481020", emissiveIntensity: 0.25 }); s.pop();
-            s.push(); s.translate(0, 1.75, 0); Rigs.drawUnit(eng, m.sphere, 1.25, 0.95, 1.25, { tint: "#d4af58", specPower: 64, texMode: 4 }); s.pop();
+            Rigs.drawUnit(eng, m.box, 2.45, 2.05, 2.25, { tint: "#cfb078", texMode: 6 });
+            s.push(); s.translate(0, 1.15, 0); Rigs.drawUnit(eng, m.box, 2.65, 0.32, 2.45, { tint: "#9e2e4e", emissive: "#481020", emissiveIntensity: 0.3 }); s.pop();
+            s.push(); s.translate(0, 1.78, 0); Rigs.drawUnit(eng, m.sphere, 1.28, 0.98, 1.28, { tint: "#dfb95d", specPower: 72, texMode: 4 }); s.pop();
           } else if (v.style === "forest") {
             Rigs.drawUnit(eng, m.cyl, 2.4, 2.2, 2.4, { tint: "#4a321e", texMode: 1 });
-            s.push(); s.translate(0, 1.85, 0); Rigs.drawUnit(eng, m.foliage, 3.2, 1.8, 3.2, { tint: "#236837", texMode: 1 }); s.pop();
-            s.push(); s.translate(0, 0.45, 1.25); Rigs.drawUnit(eng, m.sphere, 0.34, 0.34, 0.2, { tint: "#f8e05a", emissive: "#80f28b", emissiveIntensity: 0.85 }); s.pop();
+            s.push(); s.translate(0, 1.85, 0); Rigs.drawUnit(eng, m.foliage, 3.25, 1.85, 3.25, { tint: "#216e38", texMode: 1 }); s.pop();
+            s.push(); s.translate(0, 0.45, 1.25); Rigs.drawUnit(eng, m.sphere, 0.34, 0.34, 0.2, { tint: "#f8e05a", emissive: "#80f28b", emissiveIntensity: 0.95 }); s.pop();
           }
           s.pop();
         }
@@ -948,18 +1236,18 @@
 
         const castX = LM.castle.tx + 0.5, castZ = LM.castle.ty + 0.5;
         const chasX = LM.chasm.tx + 0.5, chasZ = LM.chasm.ty + 0.5;
-        if (Math.hypot(castX - ltx, castZ - ltz) < 75) {
+        if (Math.hypot(castX - ltx, castZ - ltz) < 115) {
           s.push();
-          s.translate(castX, 1.8, castZ);
-          // Central Citadel Keep & Gothic Vaulted Base
-          Rigs.drawUnit(eng, m.cyl, 3.6, 4.4, 3.6, { tint: "#232836", texMode: 1 });
-          s.push(); s.translate(0, 2.8, 0); Rigs.drawUnit(eng, m.cyl, 2.6, 2.6, 2.6, { tint: "#2b3042" }); s.pop();
-          s.push(); s.translate(0, 5.2, 0); Rigs.drawUnit(eng, m.cone, 3.3, 4.6, 3.3, { tint: "#3c1d2e", emissive: "#550c1e", emissiveIntensity: 0.45 }); s.pop();
-          [[2.4, 2.4], [-2.4, 2.4], [2.4, -2.4], [-2.4, -2.4]].forEach(([ox, oz]) => {
+          s.translate(castX, 2.8 + Math.sin(t * 0.9) * 0.16, castZ);
+          // Central Citadel Keep, Gothic Vaulted Base & Crimson Under-Keep Gloom Spires!
+          Rigs.drawUnit(eng, m.boulder, 6.8, 2.1, 6.6, { tint: "#1c1522", emissive: "#4f0b1c", emissiveIntensity: 0.42, texMode: 1 });
+          s.push(); s.translate(0, -1.65, 0); s.rotateX(Math.PI); Rigs.drawUnit(eng, m.cone, 2.8, 2.6, 2.8, { tint: "#1c101b", emissive: "#7c112a", emissiveIntensity: 0.55, texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 2.35, 0); Rigs.drawUnit(eng, m.castleTower, 1.68, 1.82, 1.68, { tint: "#b8bfd4", specPower: 48, texMode: 1 }); s.pop();
+          s.push(); s.translate(0, 3.65, 1.02); Rigs.drawUnit(eng, m.box, 0.42, 0.72, 0.16, { tint: "#ffe078", emissive: "#ff5c42", emissiveIntensity: 0.9 }); s.pop();
+          [[2.7, 2.5], [-2.7, 2.5], [2.7, -2.5], [-2.7, -2.5]].forEach(([ox, oz]) => {
             s.push();
-            s.translate(ox, 0.6, oz);
-            Rigs.drawUnit(eng, m.cyl, 1.1, 4.2, 1.1, { tint: "#262c3c" });
-            s.push(); s.translate(0, 3.0, 0); Rigs.drawUnit(eng, m.cone, 1.4, 2.6, 1.4, { tint: "#3b2236", emissive: "#781228", emissiveIntensity: 0.4 }); s.pop();
+            s.translate(ox, 1.6, oz);
+            Rigs.drawUnit(eng, m.castleTower, 0.85, 0.96, 0.85, { tint: "#aab2c6", texMode: 1 });
             s.pop();
           });
           for (let i = 0; i < 6; i++) {
@@ -977,9 +1265,38 @@
             s.push();
             s.translate(chasX, 2.5, chasZ);
             s.rotateY(t * 0.9);
-            Rigs.drawUnit(eng, m.cyl, 1.05, 8.2, 1.05, { tint: "#ff2e5c", emissive: "#ff1a45", emissiveIntensity: 0.9, alpha: 0.42 });
+            Rigs.drawUnit(eng, m.cyl, 1.15, 8.6, 1.15, { tint: "#ff2e5c", emissive: "#ff1a45", emissiveIntensity: 0.95, alpha: 0.44 });
             s.pop();
           });
+        }
+
+        // Distant Glowing Death Mountain Volcanic Plume Silhouette (visible across Hyrule horizon!)
+        if (Math.hypot(314 - ltx, 46 - ltz) > 36 && Math.hypot(314 - ltx, 46 - ltz) < 165) {
+          translucentQueue.push(() => {
+            const pBob = Math.sin(t * 1.6) * 0.35;
+            s.push();
+            s.translate(314, 7.2 + pBob, 46);
+            Rigs.drawUnit(eng, m.sphereLow, 4.6, 2.4, 4.6, { tint: "#ff8844", emissive: "#ff4818", emissiveIntensity: 0.65, alpha: 0.28, specPower: 0 });
+            s.pop();
+          });
+        }
+
+        // Distant High-Altitude Sky Archipelago Islands visible in Hyrule Sightlines (Expansive 3-Realm LOD!)
+        const skyArch = [
+          { dx: -26, dz: -32, y: 14.5, sc: 1.4 },
+          { dx: 34, dz: -24, y: 17.2, sc: 1.8 },
+          { dx: -8, dz: 36, y: 15.8, sc: 1.25 }
+        ];
+        for (const si of skyArch) {
+          const sx = ltx + si.dx * 0.82;
+          const sz = ltz + si.dz * 0.82;
+          s.push();
+          s.translate(sx, si.y + Math.sin(t * 0.45 + si.dx) * 0.18, sz);
+          s.scale(si.sc, si.sc, si.sc);
+          s.push(); s.rotateX(Math.PI); Rigs.drawUnit(eng, m.cone, 4.2, 2.4, 3.8, { tint: "#6e6552", texMode: 6 }); s.pop();
+          s.push(); s.translate(0, 1.25, 0); Rigs.drawUnit(eng, m.cyl, 2.35, 0.45, 2.15, { tint: "#d8a836", texMode: 1 }); s.pop();
+          s.push(); s.translate(0.5, 2.1, -0.2); Rigs.drawUnit(eng, m.foliage, 1.15, 0.72, 1.15, { tint: "#e8b434", texMode: 1 }); s.pop();
+          s.pop();
         }
       }
 
@@ -1017,7 +1334,7 @@
           Rigs.drawUnit(eng, m.diamond, 0.56, 0.85, 0.56, { tint: "#8effe8", emissive: "#4ff2c4", emissiveIntensity: 0.9, specPower: 96, texMode: 4 });
         } else if (p.type === "tablet") {
           s.translate(0, 0.46, 0);
-          Rigs.drawUnit(eng, m.box, 0.62, 0.92, 0.24, { tint: "#2c3d4f", texMode: 1 });
+          Rigs.drawUnit(eng, m.box, 0.62, 0.92, 0.24, { tint: "#2f4448", texMode: 6 });
           s.push(); s.translate(0, 0.06, 0.13); Rigs.drawUnit(eng, m.box, 0.42, 0.56, 0.03, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.75 }); s.pop();
         } else if (p.type === "chest") {
           s.translate(0, 0.22, 0);
@@ -1025,72 +1342,92 @@
           s.push(); s.translate(0, 0.0, 0.24); Rigs.drawUnit(eng, m.box, 0.14, 0.14, 0.05, { tint: "#e4c36d", specPower: 72, texMode: 4 }); s.pop();
           s.push(); s.translate(0, 0.22, -0.22); s.rotateX(p.opened ? -1.45 : 0); s.translate(0, 0.08, 0.22); Rigs.drawUnit(eng, m.box, 0.72, 0.18, 0.52, { tint: p.opened ? "#54422c" : "#e4c36d", specPower: 72, texMode: 4 }); s.pop();
         } else if (p.type === "shrine") {
-          // Authentic Tears of the Kingdom Shrine of Light interlocking spiral arch!
-          Rigs.drawUnit(eng, m.cyl, 0.95, 0.24, 0.95, { tint: "#2a3946", texMode: 1 });
+          // Authentic Tears of the Kingdom Shrine of Light interlocking spiral arch + Zonai emerald stone!
+          Rigs.drawUnit(eng, m.cyl, 1.05, 0.26, 1.05, { tint: "#2e4148", texMode: 6 });
           const scCol = p.used ? "#4ff2c4" : "#56f275";
           s.push();
-          s.translate(0, 0.96, 0);
-          s.scale(0.85, 0.85, 0.85);
-          eng.drawMesh(m.shrineArch, s.top(), { tint: "#ffffff", emissive: scCol, emissiveIntensity: 0.26, specPower: 64, texMode: 4 });
+          s.translate(0, 0.98, 0);
+          s.scale(0.88, 0.88, 0.88);
+          eng.drawMesh(m.shrineArch, s.top(), { tint: "#ffffff", emissive: scCol, emissiveIntensity: 0.30, specPower: 64, texMode: 6 });
           s.pop();
           s.push();
-          s.translate(0, 0.88 + Math.sin(t * 3 + px) * 0.08, 0);
+          s.translate(0, 0.90 + Math.sin(t * 3 + px) * 0.08, 0);
           s.rotateY(t * 1.4);
-          Rigs.drawUnit(eng, m.diamond, 0.36, 0.64, 0.36, { tint: scCol, emissive: scCol, emissiveIntensity: 0.95 });
+          Rigs.drawUnit(eng, m.diamond, 0.36, 0.64, 0.36, { tint: scCol, emissive: scCol, emissiveIntensity: 1.05 });
           s.pop();
-          if (!p.used) {
+          if (!p.used && !isShad) {
             translucentQueue.push(() => {
               s.push();
-              s.translate(px, gy + 3.2, pz);
-              Rigs.drawUnit(eng, m.cyl, 0.14, 6.2, 0.14, { tint: "#56f275", emissive: "#56f275", emissiveIntensity: 0.95, alpha: 0.28 });
+              s.translate(px, gy + 3.4, pz);
+              s.rotateZ(0.12);
+              eng.drawMesh(m.lightShaft, s.top(), { tint: "#88ffad", emissive: "#56f275", emissiveIntensity: 0.95, alpha: 0.24, doubleSided: true, specPower: 0 });
               s.pop();
             });
           }
         } else if (p.type === "tower") {
-          // Authentic Multi-Tier Tears of the Kingdom Skyview Tower!
+          // Authentic Multi-Tier Tears of the Kingdom Skyview Tower with Zonai Buttress Framework & Holo Telemetry Crown!
           const unlocked = game.unlockedTowers && game.unlockedTowers.has(p.towerId);
           const tc = unlocked ? "#4ff2c4" : "#ff9b42";
-          s.push(); s.translate(0, 0.2, 0); Rigs.drawUnit(eng, m.cyl, 1.35, 0.4, 1.35, { tint: "#24303d", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 1.65, 0); Rigs.drawUnit(eng, m.cyl, 0.72, 3.2, 0.72, { tint: "#2d3b4d", specPower: 64, texMode: 4 }); s.pop();
+          s.push(); s.translate(0, 0.2, 0); Rigs.drawUnit(eng, m.cyl, 1.52, 0.46, 1.52, { tint: "#2e3d42", texMode: 6 }); s.pop();
+          s.push(); s.translate(0, 1.85, 0); Rigs.drawUnit(eng, m.cyl, 0.78, 3.6, 0.78, { tint: "#32444c", specPower: 68, texMode: 6 }); s.pop();
+          s.push(); s.translate(0, 2.25, 0); s.rotateX(Math.PI * 0.5); Rigs.drawUnit(eng, m.torus, 0.92, 0.92, 0.26, { tint: "#d4b054", specPower: 78, texMode: 4 }); s.pop();
           for (let b = 0; b < 4; b++) {
             s.push();
             s.rotateY(b * (Math.PI * 0.5) + 0.4);
-            s.translate(0.55, 1.1, 0);
+            s.translate(0.60, 1.25, 0);
             s.rotateZ(0.28);
-            Rigs.drawUnit(eng, m.box, 0.14, 2.2, 0.20, { tint: "#3e4f63", texMode: 4 });
+            Rigs.drawUnit(eng, m.box, 0.16, 2.5, 0.22, { tint: "#435862", texMode: 6 });
             s.pop();
           }
-          s.push(); s.translate(0, 3.35, 0); s.rotateY(t * 0.9); Rigs.drawUnit(eng, m.torus, 1.05, 1.05, 1.05, { tint: tc, emissive: tc, emissiveIntensity: 0.95 }); s.pop();
+          s.push(); s.translate(0, 3.65, 0); s.rotateY(t * 0.9); Rigs.drawUnit(eng, m.torus, 1.15, 1.15, 1.15, { tint: tc, emissive: tc, emissiveIntensity: 1.05 }); s.pop();
+          s.push(); s.translate(0, 3.85, 0); s.rotateY(-t * 1.4); Rigs.drawUnit(eng, m.diamond, 0.36, 0.58, 0.36, { tint: "#ffffff", emissive: tc, emissiveIntensity: 1.2 }); s.pop();
           translucentQueue.push(() => {
             s.push();
-            s.translate(px, gy + 4.4, pz);
-            Rigs.drawUnit(eng, m.cyl, 0.15, 4.2, 0.15, { tint: tc, emissive: tc, emissiveIntensity: 1.0, alpha: 0.42 });
+            s.translate(px, gy + 4.8, pz);
+            Rigs.drawUnit(eng, m.cyl, 0.16, 4.8, 0.16, { tint: tc, emissive: tc, emissiveIntensity: 1.05, alpha: 0.42 });
             s.pop();
           });
         } else if (p.type === "god_trace") {
+          // Traces of Gods Sacred Sanctuary: 4 Arched Zonai Monolith Pillars + Floating Goddess Relic
           const tc = p.collected ? "#4ff2c4" : p.color || "#f4d57a";
-          Rigs.drawUnit(eng, m.cyl, 1.35, 0.34, 1.35, { tint: "#2f3d48", texMode: 1 });
-          s.push(); s.translate(0, 0.24, 0); Rigs.drawUnit(eng, m.cyl, 0.92, 0.24, 0.92, { tint: "#d4b054", specPower: 64, texMode: 4 }); s.pop();
-          s.push(); s.translate(0, 1.1 + Math.sin(t * 2.8 + px) * 0.12, 0); s.rotateY(t * 1.4);
-          Rigs.drawUnit(eng, m.diamond, 0.48, 0.82, 0.48, { tint: tc, emissive: tc, emissiveIntensity: 1.25, texMode: 4 });
+          Rigs.drawUnit(eng, m.cyl, 1.48, 0.38, 1.48, { tint: "#32454a", texMode: 6 });
+          s.push(); s.translate(0, 0.24, 0); Rigs.drawUnit(eng, m.cyl, 0.96, 0.26, 0.96, { tint: "#d4b054", specPower: 68, texMode: 4 }); s.pop();
+          for (let ob = 0; ob < 4; ob++) {
+            const oa = ob * (Math.PI * 0.5) + 0.78;
+            s.push();
+            s.translate(Math.cos(oa) * 1.38, 0.98, Math.sin(oa) * 1.38);
+            s.rotateY(-oa);
+            s.rotateZ(0.24);
+            Rigs.drawUnit(eng, m.box, 0.24, 1.95, 0.24, { tint: "#3b5258", emissive: tc, emissiveIntensity: 0.22, texMode: 6 });
+            s.pop();
+          }
+          s.push(); s.translate(0, 1.2 + Math.sin(t * 2.8 + px) * 0.12, 0); s.rotateY(t * 1.4);
+          Rigs.drawUnit(eng, m.diamond, 0.48, 0.84, 0.48, { tint: tc, emissive: tc, emissiveIntensity: 1.25, texMode: 4 });
           s.pop();
           s.push(); s.translate(0, 0.12, 0); s.rotateX(Math.PI * 0.5); s.rotateZ(t * 0.9);
-          Rigs.drawUnit(eng, m.torus, 1.45, 1.45, 1.45, { tint: tc, emissive: tc, emissiveIntensity: 0.95 });
+          Rigs.drawUnit(eng, m.torus, 1.52, 1.52, 1.52, { tint: tc, emissive: tc, emissiveIntensity: 0.95 });
           s.pop();
-          if (!p.collected) {
+          if (!p.collected && !isShad) {
             translucentQueue.push(() => {
               s.push();
-              s.translate(px, gy + 5.2, pz);
-              Rigs.drawUnit(eng, m.cyl, 0.22, 10.2, 0.22, { tint: tc, emissive: tc, emissiveIntensity: 1.15, alpha: 0.34 });
+              s.translate(px, gy + 4.8, pz);
+              s.rotateZ(0.14);
+              eng.drawMesh(m.lightShaft, s.top(), { tint: tc, emissive: tc, emissiveIntensity: 1.05, alpha: 0.26, doubleSided: true, specPower: 0 });
               s.pop();
             });
           }
         } else if (p.type === "geoglyph") {
           const glowCol = p.collected ? "#4ff2c4" : "#f4d57a";
-          s.push(); s.translate(0, 0.06, 0); s.rotateX(Math.PI * 0.5); Rigs.drawUnit(eng, m.torus, 1.6, 1.6, 1.6, { tint: glowCol, emissive: glowCol, emissiveIntensity: 0.95 }); s.pop();
-          s.push(); s.translate(0, 0.06, 0); s.rotateX(Math.PI * 0.5); Rigs.drawUnit(eng, m.torus, 1.0, 1.0, 1.0, { tint: glowCol, emissive: glowCol, emissiveIntensity: 0.95 }); s.pop();
+          s.push(); s.translate(0, 0.06, 0); s.rotateX(Math.PI * 0.5); Rigs.drawUnit(eng, m.torus, 2.35, 2.35, 2.35, { tint: glowCol, emissive: glowCol, emissiveIntensity: 0.95 }); s.pop();
+          s.push(); s.translate(0, 0.06, 0); s.rotateX(Math.PI * 0.5); Rigs.drawUnit(eng, m.torus, 1.25, 1.25, 1.25, { tint: glowCol, emissive: glowCol, emissiveIntensity: 0.95 }); s.pop();
+          for (let gp = 0; gp < 4; gp++) {
+            const ga = gp * (Math.PI * 0.5);
+            s.push(); s.translate(Math.cos(ga) * 1.9, 0.35, Math.sin(ga) * 1.9);
+            Rigs.drawUnit(eng, m.box, 0.20, 0.72, 0.20, { tint: "#4b5e54", emissive: glowCol, emissiveIntensity: 0.35, texMode: 6 });
+            s.pop();
+          }
           if (!p.collected) {
-            s.push(); s.translate(0, 0.95 + Math.sin(t * 3 + px) * 0.1, 0); s.rotateY(t * 1.6); Rigs.drawUnit(eng, m.diamond, 0.36, 0.55, 0.36, { tint: "#fff3ad", emissive: "#f4d57a", emissiveIntensity: 1.15 }); s.pop();
+            s.push(); s.translate(0, 1.05 + Math.sin(t * 3 + px) * 0.12, 0); s.rotateY(t * 1.6); Rigs.drawUnit(eng, m.diamond, 0.42, 0.68, 0.42, { tint: "#fff3ad", emissive: "#f4d57a", emissiveIntensity: 1.25 }); s.pop();
           }
         } else if (p.type === "korok" && !p.found) {
           s.translate(0, 0.45, 0); s.rotateY(t * 4);
@@ -1106,9 +1443,13 @@
           s.push(); s.translate(0, 1.0 + Math.sin(t * 3.5 + px) * 0.14, 0); s.rotateY(t * 2.0); s.rotateZ(0.25); s.scale(1.15, 0.95, 1.15);
           eng.drawMesh(m.swordBlade, s.top(), { tint: "#ffffff", emissive: "#4ff2c4", emissiveIntensity: 1.15, specPower: 96 });
           s.pop();
-          translucentQueue.push(() => {
-            s.push(); s.translate(px, gy + 2.6, pz); Rigs.drawUnit(eng, m.cyl, 0.18, 4.8, 0.18, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.9, alpha: 0.35 }); s.pop();
-          });
+          if (!isShad) {
+            translucentQueue.push(() => {
+              s.push(); s.translate(px, gy + 2.8, pz); s.rotateZ(0.10);
+              eng.drawMesh(m.lightShaft, s.top(), { tint: "#9cffea", emissive: "#4ff2c4", emissiveIntensity: 0.95, alpha: 0.26, doubleSided: true, specPower: 0 });
+              s.pop();
+            });
+          }
         } else if (p.type === "updraft") {
           translucentQueue.push(() => {
             for (let i = 0; i < 3; i++) {
@@ -1126,10 +1467,10 @@
           s.push(); s.translate(0, 0.56, 0); Rigs.drawUnit(eng, m.cyl, 0.66, 0.08, 0.66, { tint: "#f0b842", emissive: "#e89228", emissiveIntensity: 0.65 }); s.pop();
         } else if (p.type === "dungeon_entrance") {
           const dc = p.color || "#4ff2c4";
-          s.push(); s.translate(0, 0.2, 0); Rigs.drawUnit(eng, m.cyl, 2.2, 0.4, 2.2, { tint: "#28333f", texMode: 1 }); s.pop();
-          s.push(); s.translate(-1.1, 1.8, 0); Rigs.drawUnit(eng, m.box, 0.55, 3.2, 0.55, { tint: "#3a4958", texMode: 1 }); s.pop();
-          s.push(); s.translate(1.1, 1.8, 0); Rigs.drawUnit(eng, m.box, 0.55, 3.2, 0.55, { tint: "#3a4958", texMode: 1 }); s.pop();
-          s.push(); s.translate(0, 3.45, 0); Rigs.drawUnit(eng, m.box, 2.9, 0.55, 0.72, { tint: "#48596a", emissive: dc, emissiveIntensity: 0.35, texMode: 4 }); s.pop();
+          s.push(); s.translate(0, 0.2, 0); Rigs.drawUnit(eng, m.cyl, 2.25, 0.42, 2.25, { tint: "#2b3d42", texMode: 6 }); s.pop();
+          s.push(); s.translate(-1.1, 1.8, 0); Rigs.drawUnit(eng, m.box, 0.58, 3.25, 0.58, { tint: "#3b5258", texMode: 6 }); s.pop();
+          s.push(); s.translate(1.1, 1.8, 0); Rigs.drawUnit(eng, m.box, 0.58, 3.25, 0.58, { tint: "#3b5258", texMode: 6 }); s.pop();
+          s.push(); s.translate(0, 3.45, 0); Rigs.drawUnit(eng, m.box, 2.95, 0.56, 0.74, { tint: "#486268", emissive: dc, emissiveIntensity: 0.4, texMode: 6 }); s.pop();
           translucentQueue.push(() => {
             s.push(); s.translate(px, gy + 1.8, pz); s.rotateY(t * 1.1);
             Rigs.drawUnit(eng, m.cyl, 0.95, 3.0, 0.95, { tint: dc, emissive: dc, emissiveIntensity: 1.05, alpha: 0.48 });
@@ -1137,29 +1478,93 @@
           });
         } else if (p.type === "dungeon_switch") {
           const sc = p.activated ? "#4ff2c4" : "#ff9b38";
-          Rigs.drawUnit(eng, m.cyl, 0.56, 0.42, 0.56, { tint: "#2a3846", texMode: 4 });
+          Rigs.drawUnit(eng, m.cyl, 0.58, 0.42, 0.58, { tint: "#2f4648", texMode: 6 });
           s.push(); s.translate(0, 0.85 + Math.sin(t * 3 + px) * 0.08, 0); s.rotateY(t * (p.activated ? 2.5 : 0.8));
           Rigs.drawUnit(eng, m.diamond, 0.44, 0.68, 0.44, { tint: sc, emissive: sc, emissiveIntensity: 1.2, texMode: 4 });
           s.pop();
         } else if (p.type === "blessing_altar") {
-          Rigs.drawUnit(eng, m.cyl, 1.4, 0.32, 1.4, { tint: "#243440", texMode: 1 });
-          s.push(); s.translate(0, 1.25, 0); eng.drawMesh(m.shrineArch, s.top(), { tint: "#ffffff", emissive: "#56f275", emissiveIntensity: 0.55, specPower: 72, texMode: 4 }); s.pop();
+          Rigs.drawUnit(eng, m.cyl, 1.45, 0.34, 1.45, { tint: "#2b4144", texMode: 6 });
+          s.push(); s.translate(0, 1.25, 0); eng.drawMesh(m.shrineArch, s.top(), { tint: "#ffffff", emissive: "#56f275", emissiveIntensity: 0.55, specPower: 72, texMode: 6 }); s.pop();
           s.push(); s.translate(0, 1.2 + Math.sin(t * 2.5) * 0.1, 0); s.rotateY(t * 1.5);
           Rigs.drawUnit(eng, m.diamond, 0.48, 0.88, 0.48, { tint: "#8effa8", emissive: "#56f275", emissiveIntensity: 1.3 });
           s.pop();
         } else if (p.type === "dungeon_exit_portal") {
           s.translate(0, 0.12, 0); s.rotateY(-t * 1.6);
           Rigs.drawUnit(eng, m.torus, 1.25, 1.25, 1.25, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 1.0 });
-          translucentQueue.push(() => {
-            s.push(); s.translate(px, gy + 1.8, pz);
-            Rigs.drawUnit(eng, m.cyl, 0.65, 3.2, 0.65, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.9, alpha: 0.32 });
-            s.pop();
-          });
+          if (!isShad) {
+            translucentQueue.push(() => {
+              s.push(); s.translate(px, gy + 1.8, pz);
+              Rigs.drawUnit(eng, m.cyl, 0.65, 3.2, 0.65, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.9, alpha: 0.32 });
+              s.pop();
+            });
+          }
+        } else if (p.type === "zonai_dispenser") {
+          // Tears of the Kingdom Zonai Device Capsule Dispenser Dome!
+          Rigs.drawUnit(eng, m.cyl, 1.48, 0.42, 1.48, { tint: "#2f4448", texMode: 6 });
+          s.push(); s.translate(0, 0.26, 0); Rigs.drawUnit(eng, m.cyl, 1.15, 0.22, 1.15, { tint: "#c8a44b", specPower: 74, texMode: 4 }); s.pop();
+          s.push(); s.translate(0, 0.38, 0); s.rotateX(Math.PI * 0.5); s.rotateZ(t * 0.85);
+          Rigs.drawUnit(eng, m.torus, 1.16, 1.16, 0.32, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.85 });
+          s.pop();
+          s.push(); s.translate(0, 0.55, 0.95); Rigs.drawUnit(eng, m.box, 0.72, 0.54, 0.45, { tint: "#374f52", emissive: "#2f7868", emissiveIntensity: 0.35, texMode: 6 }); s.pop();
+          if (!isShad) {
+            const capCols = ["#4ff2c4", "#ffd65c", "#6ec2ff", "#ff8a4c"];
+            for (let c = 0; c < 4; c++) {
+              const ca = t * 1.1 + c * 1.57;
+              s.push();
+              s.translate(Math.cos(ca) * 0.45, 0.88 + Math.sin(t * 2.2 + c) * 0.14, Math.sin(ca) * 0.45);
+              Rigs.drawUnit(eng, m.sphereLow, 0.26, 0.26, 0.26, { tint: capCols[c], emissive: capCols[c], emissiveIntensity: 0.65, specPower: 64 });
+              s.pop();
+            }
+            translucentQueue.push(() => {
+              s.push(); s.translate(px, gy + 1.05, pz);
+              Rigs.drawUnit(eng, m.sphere, 1.78, 1.72, 1.78, { tint: "#b8fff8", emissive: "#4ff2c4", emissiveIntensity: 0.36, alpha: 0.34, specPower: 96 });
+              s.pop();
+            });
+          }
         }
         s.pop();
       }
 
-      if (map.region === "sky_islands") {
+      // 4. Soaring Golden-White Light Dragon circling Hyrule & Sky Islands!
+      if (!isShad && (map.region === "hyrule" || map.region === "sky_islands") && showLushDetail) {
+        const dCenterX = map.region === "sky_islands" ? 26 : 180;
+        const dCenterZ = map.region === "sky_islands" ? 18 : 168;
+        const dRadX = map.region === "sky_islands" ? 22 : 56;
+        const dRadZ = map.region === "sky_islands" ? 16 : 44;
+        const dAlt = map.region === "sky_islands" ? 12.6 : 19.2;
+        const dPhase = t * 0.11;
+        const headX = dCenterX + Math.cos(dPhase) * dRadX;
+        const headZ = dCenterZ + Math.sin(dPhase) * dRadZ;
+        if (Math.hypot(headX - ltx, headZ - ltz) < 92) {
+          for (let seg = 0; seg < 10; seg++) {
+            const ph = dPhase - seg * 0.052;
+            const sx = dCenterX + Math.cos(ph) * dRadX;
+            const sz = dCenterZ + Math.sin(ph) * dRadZ;
+            const sy = dAlt + Math.sin(t * 1.4 - seg * 0.65) * 1.15;
+            const nextPh = ph - 0.04;
+            const yaw = Math.atan2(
+              dCenterX + Math.cos(nextPh) * dRadX - sx,
+              dCenterZ + Math.sin(nextPh) * dRadZ - sz
+            );
+            const taper = seg === 0 ? 1.08 : Math.max(0.28, 1.0 - seg * 0.085);
+            s.push();
+            s.translate(sx, sy, sz);
+            s.rotateY(yaw);
+            if (seg === 0) {
+              Rigs.drawUnit(eng, m.capsule, 0.92, 0.78, 1.48, { tint: "#f8f4e2", emissive: "#ffe494", emissiveIntensity: 0.42 });
+              s.push(); s.translate(0.32, 0.56, -0.35); s.rotateZ(-0.48); Rigs.drawUnit(eng, m.cone, 0.18, 0.85, 0.18, { tint: "#ffe68a", emissive: "#f4c842", emissiveIntensity: 0.72 }); s.pop();
+              s.push(); s.translate(-0.32, 0.56, -0.35); s.rotateZ(0.48); Rigs.drawUnit(eng, m.cone, 0.18, 0.85, 0.18, { tint: "#ffe68a", emissive: "#f4c842", emissiveIntensity: 0.72 }); s.pop();
+              s.push(); s.translate(0, 0.45, 0.35); Rigs.drawUnit(eng, m.diamond, 0.24, 0.38, 0.24, { tint: "#9cffef", emissive: "#4ff2c4", emissiveIntensity: 1.2 }); s.pop();
+            } else {
+              Rigs.drawUnit(eng, m.sphereLow, 0.96 * taper, 0.84 * taper, 1.45, { tint: seg % 2 === 0 ? "#f7f3e4" : "#efe3b4", emissive: "#ffe688", emissiveIntensity: 0.28 });
+              s.push(); s.translate(0, 0.56 * taper, 0); Rigs.drawUnit(eng, m.cone, 0.22 * taper, 0.62 * taper, 0.22 * taper, { tint: "#f7d568", emissive: "#4ff2c4", emissiveIntensity: 0.52 }); s.pop();
+            }
+            s.pop();
+          }
+        }
+      }
+
+      if (map.region === "sky_islands" && !isShad) {
         translucentQueue.push(() => {
           for (let i = 0; i < 9; i++) {
             const cx = ((i * 7.3 + t * 0.45) % 52) - 4;
@@ -1175,6 +1580,7 @@
     }
 
     drawShadowDisc(wx, wz, groundY, rad, alpha = 0.38) {
+      if (this.engine.shadowPassActive) return;
       const s = this.engine.stack;
       s.push();
       s.translate(wx, groundY + 0.028, wz);
@@ -1247,8 +1653,14 @@
         const wx = p.x / TILE_SIZE, wz = p.y / TILE_SIZE;
         const gy = getWalkableSurfaceY(game.map, p.x, p.y);
         s.push(); s.translate(wx, gy + 0.38 + Math.sin(game.time * 5 + wx) * 0.08, wz); s.rotateY(game.time * 3.0);
-        const pc = p.kind === "rupee" ? "#42e88b" : p.kind === "heart_container" ? "#f4d57a" : "#ff527a";
-        Rigs.drawUnit(eng, m.diamond, 0.34, 0.44, 0.24, { tint: pc, emissive: pc, emissiveIntensity: 0.75 });
+        if (p.kind === "arrows") {
+          s.rotateX(-0.45);
+          s.scale(0.85, 0.85, 0.85);
+          eng.drawMesh(m.arrow, s.top(), { tint: "#ffffff", emissive: "#4ff2c4", emissiveIntensity: 0.65 });
+        } else {
+          const pc = p.kind === "rupee" ? "#42e88b" : p.kind === "heart_container" ? "#f4d57a" : "#ff527a";
+          Rigs.drawUnit(eng, m.diamond, 0.34, 0.44, 0.24, { tint: pc, emissive: pc, emissiveIntensity: 0.75 });
+        }
         s.pop();
       }
 
@@ -1256,12 +1668,27 @@
         const wx = p.x / TILE_SIZE, wz = p.y / TILE_SIZE;
         const gy = getWalkableSurfaceY(game.map, p.x, p.y) + 0.75;
         s.push(); s.translate(wx, gy, wz);
-        if (p.kind === "sword_beam") {
+        if (p.kind === "player_arrow") {
+          s.rotateY(Math.atan2(p.vx, p.vy));
+          s.scale(0.95, 0.95, 0.95);
+          eng.drawMesh(m.arrow, s.top(), {
+            tint: "#ffffff",
+            emissive: p.charged ? "#4ff2c4" : "#80d8c8",
+            emissiveIntensity: p.charged ? 1.15 : 0.45,
+            specPower: 72
+          });
+        } else if (p.kind === "sword_beam") {
           s.rotateY(Math.PI * 0.5 - Math.atan2(p.vy, p.vx));
           Rigs.drawUnit(eng, m.box, 0.85, 0.14, 0.35, { tint: "#ffffff", emissive: "#4ff2c4", emissiveIntensity: 1.2 });
+        } else if (p.kind === "player_flame") {
+          Rigs.drawUnit(eng, m.sphereLow, 0.42, 0.42, 0.42, { tint: "#ffe074", emissive: "#ff661c", emissiveIntensity: 1.35 });
+          s.push(); s.translate(0, 0.18, 0); Rigs.drawUnit(eng, m.cone, 0.34, 0.52, 0.34, { tint: "#ffae32", emissive: "#ff4e14", emissiveIntensity: 1.35 }); s.pop();
         } else {
-          const pc = p.reflected ? "#4ff2c4" : p.kind === "fireball" ? "#ff7b24" : "#ff2e5c";
+          const pc = p.recalled ? "#ffe65c" : p.reflected ? "#4ff2c4" : p.kind === "fireball" ? "#ff7b24" : "#ff2e5c";
           Rigs.drawUnit(eng, m.sphereLow, 0.48, 0.48, 0.48, { tint: "#ffffff", emissive: pc, emissiveIntensity: 1.25 });
+          if (p.recalled && Rigs.drawRecallHalo3D) {
+            Rigs.drawRecallHalo3D(eng, 0, 0, 0, game.time, 0.65);
+          }
         }
         s.pop();
       }
@@ -1316,8 +1743,102 @@
         const gy = getWalkableSurfaceY(game.map, am.x, am.y) + 0.9 + Math.sin(game.time * 1.7 + am.phase) * 0.4;
         const sc = (am.size || 2) * 0.032;
         s.push(); s.translate(wx, gy, wz);
-        Rigs.drawUnit(eng, m.sphereLow, sc, sc, sc, { tint: am.gloom ? "#ff5b82" : "#78ffe4", emissive: am.gloom ? "#ff2e5c" : "#4ff2c4", emissiveIntensity: 0.85, alpha: 0.55 });
+        if (game.map.region === "hyrule" && Math.hypot(wx - 226, wz - 252) < 55) {
+          // Drifting Cherry Blossom Petals near Kakariko Sakura Groves
+          s.rotateY(game.time * 2.2 + am.phase);
+          s.rotateX(game.time * 1.8);
+          Rigs.drawUnit(eng, m.blossom, 0.55, 0.55, 0.55, { tint: "#ffb6d2", emissive: "#f285aa", emissiveIntensity: 0.35, alpha: 0.78, doubleSided: true });
+        } else {
+          const isSkyMote = game.map.region === "sky_islands";
+          const col = am.gloom ? "#ff5b82" : isSkyMote ? "#ffe888" : "#78ffe4";
+          const em = am.gloom ? "#ff2e5c" : isSkyMote ? "#ffd24d" : "#4ff2c4";
+          Rigs.drawUnit(eng, m.sphereLow, sc, sc, sc, { tint: col, emissive: em, emissiveIntensity: 0.85, alpha: 0.58 });
+        }
         s.pop();
+      }
+
+      // Dynamic Water Foam Ripples around Moving Characters in Shallows + Atmospheric Rain Streaks!
+      if (game.link && !game.link.flying) {
+        const ltX = Math.floor(game.link.x / TILE_SIZE);
+        const ltY = Math.floor(game.link.y / TILE_SIZE);
+        if (game.map.getTile(ltX, ltY) === TILE.WATER) {
+          const rip = ((game.time * 1.8) % 1);
+          const wx = game.link.x / TILE_SIZE, wz = game.link.y / TILE_SIZE;
+          s.push(); s.translate(wx, -0.05, wz); s.rotateX(Math.PI * 0.5);
+          Rigs.drawUnit(eng, m.torus, 0.45 + rip * 1.15, 0.45 + rip * 1.15, 0.25, {
+            tint: "#ffffff", emissive: "#a8f2ff", emissiveIntensity: 0.75, alpha: (1 - rip) * 0.72
+          });
+          s.pop();
+        }
+      }
+      const rainAmt = this.curAtmosphere ? this.curAtmosphere.rain : 0;
+      if (rainAmt > 0.15 && game.map.region === "hyrule") {
+        const cx = game.link ? game.link.x / TILE_SIZE : this.eyePos[0];
+        const cz = game.link ? game.link.y / TILE_SIZE : this.eyePos[2];
+        for (let r = 0; r < 18; r++) {
+          const rx = cx + Math.sin(r * 19.3 + Math.floor(game.time * 4)) * 7.5;
+          const rz = cz + Math.cos(r * 27.1 + Math.floor(game.time * 4)) * 7.5;
+          const ry = 6.0 - ((game.time * 12 + r * 0.73) % 6.2);
+          s.push(); s.translate(rx, ry, rz); s.rotateZ(0.08);
+          Rigs.drawUnit(eng, m.box, 0.025, 0.65, 0.025, { tint: "#c8e6ff", emissive: "#78b8ff", emissiveIntensity: 0.45, alpha: rainAmt * 0.42, specPower: 0 });
+          s.pop();
+        }
+      }
+
+      // Zonai Ultrahand Emerald Tractor Beam, Adhesive Snap Ring & Golden Recall Time Trails!
+      if (game.zonai && game.link) {
+        const uh = game.zonai.ultrahand;
+        if (uh && uh.active && uh.heldId) {
+          const heldObj = uh.heldKind === "vehicle"
+            ? game.zonai.vehicles.find((v) => v.id === uh.heldId)
+            : game.zonai.parts.find((pt) => pt.id === uh.heldId);
+          if (heldObj) {
+            const lx = game.link.x / TILE_SIZE;
+            const lz = game.link.y / TILE_SIZE;
+            const ly = getWalkableSurfaceY(game.map, game.link.x, game.link.y) + (game.link.flyZ || 0) * 0.055 + 0.92;
+            const hx = heldObj.x / TILE_SIZE;
+            const hz = heldObj.y / TILE_SIZE;
+            const hy = getWalkableSurfaceY(game.map, heldObj.x, heldObj.y) + (heldObj.flyZ || 0) * 0.055 + 0.46;
+            for (let b = 1; b <= 6; b++) {
+              const frac = b / 7;
+              const bx = lx + (hx - lx) * frac;
+              const bz = lz + (hz - lz) * frac;
+              const by = ly + (hy - ly) * frac + Math.sin(frac * Math.PI) * 0.32;
+              s.push(); s.translate(bx, by, bz);
+              Rigs.drawUnit(eng, m.sphereLow, 0.14, 0.14, 0.14, { tint: "#9cff9e", emissive: "#38f288", emissiveIntensity: 1.35, alpha: 0.78 });
+              s.pop();
+            }
+            if (uh.snapTarget) {
+              s.push(); s.translate(hx, hy, hz); s.rotateX(Math.PI * 0.5);
+              Rigs.drawUnit(eng, m.torus, 1.35 + Math.sin(game.time * 8) * 0.12, 1.35 + Math.sin(game.time * 8) * 0.12, 0.45, {
+                tint: "#78ff94", emissive: "#38f288", emissiveIntensity: 1.4, alpha: 0.75
+              });
+              s.pop();
+            }
+          }
+        }
+        for (const veh of game.zonai.vehicles) {
+          if (veh.recalledTimer > 0 && veh.history && veh.history.length > 1) {
+            for (let hi = 0; hi < veh.history.length; hi += 6) {
+              const hpt = veh.history[hi];
+              const hgy = getWalkableSurfaceY(game.map, hpt.x, hpt.y) + (hpt.flyZ || 0) * 0.055 + 0.35;
+              s.push(); s.translate(hpt.x / TILE_SIZE, hgy, hpt.y / TILE_SIZE);
+              Rigs.drawUnit(eng, m.sphereLow, 0.14, 0.14, 0.14, { tint: "#ffe87a", emissive: "#ffc42e", emissiveIntensity: 1.25, alpha: 0.65 });
+              s.pop();
+            }
+          }
+        }
+        for (const pt of game.zonai.parts) {
+          if (pt.recalledTimer > 0 && pt.history && pt.history.length > 1) {
+            for (let hi = 0; hi < pt.history.length; hi += 6) {
+              const hpt = pt.history[hi];
+              const hgy = getWalkableSurfaceY(game.map, hpt.x, hpt.y) + (hpt.flyZ || 0) * 0.055 + 0.25;
+              s.push(); s.translate(hpt.x / TILE_SIZE, hgy, hpt.y / TILE_SIZE);
+              Rigs.drawUnit(eng, m.sphereLow, 0.10, 0.10, 0.10, { tint: "#ffe87a", emissive: "#ffc42e", emissiveIntensity: 1.25, alpha: 0.65 });
+              s.pop();
+            }
+          }
+        }
       }
       gl.depthMask(true);
     }
@@ -1364,6 +1885,8 @@
       gl.enableVertexAttribArray(eng.litLoc.aColor);
 
       gl.uniformMatrix4fv(eng.litLoc.uViewProj, false, this.viewProjMat);
+      if (eng.litLoc.uShadowEnabled) gl.uniform1f(eng.litLoc.uShadowEnabled, 0.0);
+      if (eng.litLoc.uWeatherRain) gl.uniform1f(eng.litLoc.uWeatherRain, 0.0);
       gl.uniform3f(eng.litLoc.uCamPos, this.eyePos[0], this.eyePos[1], this.eyePos[2]);
       gl.uniform1f(eng.litLoc.uTime, gt);
       gl.uniform3f(eng.litLoc.uSunDir, 0.4, 0.9, 0.3);
@@ -1451,6 +1974,86 @@
       }
     }
 
+    drawWorldActors(game, dt, isFP, isShadowPass) {
+      const eng = this.engine;
+      const link = game.link;
+      if (link && (!isFP || isShadowPass)) {
+        const lgy = getWalkableSurfaceY(game.map, link.x, link.y);
+        if (!isShadowPass) {
+          const flyScale = Math.max(0.42, 1 - (link.flyZ || 0) * 0.025);
+          this.drawShadowDisc(link.x / TILE_SIZE, link.y / TILE_SIZE, lgy, 0.46 * flyScale, 0.42 * flyScale);
+        }
+        Rigs.drawLink3D(eng, game, dt, lgy);
+      }
+      for (const sage of game.sages) {
+        const sgy = getWalkableSurfaceY(game.map, sage.x, sage.y);
+        if (!isShadowPass) this.drawShadowDisc(sage.x / TILE_SIZE, sage.y / TILE_SIZE, sgy, 0.44);
+        Rigs.drawSageOrNpc3D(eng, sage, dt, game.time, sgy, false);
+      }
+      if (game.map.npcs) {
+        for (const npc of game.map.npcs) {
+          if (Math.hypot(npc.x / TILE_SIZE - this.smoothCamX, npc.y / TILE_SIZE - this.smoothCamZ) < 34) {
+            const ngy = getWalkableSurfaceY(game.map, npc.x, npc.y);
+            if (!isShadowPass) this.drawShadowDisc(npc.x / TILE_SIZE, npc.y / TILE_SIZE, ngy, 0.42);
+            Rigs.drawSageOrNpc3D(eng, npc, dt, game.time, ngy, true);
+          }
+        }
+      }
+      for (const sum of game.summons) {
+        Rigs.drawSummon3D(eng, sum, dt, game.time, getWalkableSurfaceY(game.map, sum.x, sum.y));
+      }
+      for (const enemy of game.enemies) {
+        if (enemy.hp > 0 && Math.hypot(enemy.x / TILE_SIZE - this.smoothCamX, enemy.y / TILE_SIZE - this.smoothCamZ) < 36) {
+          const egy = getWalkableSurfaceY(game.map, enemy.x, enemy.y);
+          if (!isShadowPass) {
+            const sr = enemy.kind === "shard_boss" || enemy.kind === "lynel" ? 1.05 : enemy.kind === "gloom_spawn" ? 0.95 : enemy.kind === "moblin" ? 0.62 : 0.44;
+            this.drawShadowDisc(enemy.x / TILE_SIZE, enemy.y / TILE_SIZE, egy, sr);
+          }
+          Rigs.drawEnemy3D(eng, enemy, dt, game.time, egy);
+          if (!isShadowPass && enemy.recallStasis > 0 && Rigs.drawRecallHalo3D) {
+            Rigs.drawRecallHalo3D(eng, enemy.x / TILE_SIZE, egy + 1.05, enemy.y / TILE_SIZE, game.time, 0.95);
+          }
+        }
+      }
+      if (game.ganondorf && game.ganondorf.visible) {
+        const ggy = getWalkableSurfaceY(game.map, game.ganondorf.x, game.ganondorf.y);
+        if (!isShadowPass) this.drawShadowDisc(game.ganondorf.x / TILE_SIZE, game.ganondorf.y / TILE_SIZE, ggy, 0.78);
+        Rigs.drawGanondorf3D(eng, game.ganondorf, dt, game.time, ggy);
+      }
+      if (window.ZeldaMultiplayer && Rigs.drawRemotePlayer3D) {
+        for (const rp of window.ZeldaMultiplayer.getVisiblePeers(game.map.region)) {
+          const rpy = getWalkableSurfaceY(game.map, rp.x, rp.y);
+          if (!isShadowPass) this.drawShadowDisc(rp.x / TILE_SIZE, rp.y / TILE_SIZE, rpy, 0.44, 0.36);
+          Rigs.drawRemotePlayer3D(eng, rp, dt, game.time, rpy);
+        }
+      }
+      if (game.zonai && Rigs.drawZonaiPart3D && Rigs.drawZonaiVehicle3D) {
+        const uHeld = game.zonai.ultrahand;
+        const heldId = uHeld && uHeld.active ? uHeld.heldId : null;
+        const snap = uHeld && uHeld.active ? uHeld.snapTarget : null;
+        for (const pt of game.zonai.parts) {
+          if (Math.hypot(pt.x / TILE_SIZE - this.smoothCamX, pt.y / TILE_SIZE - this.smoothCamZ) > 38) continue;
+          const py = getWalkableSurfaceY(game.map, pt.x, pt.y);
+          if (!isShadowPass) this.drawShadowDisc(pt.x / TILE_SIZE, pt.y / TILE_SIZE, py, 0.42, 0.34);
+          const isSnapTarget = !!(snap && snap.kind === "part" && snap.id === pt.id);
+          Rigs.drawZonaiPart3D(eng, pt, py, game.time, heldId === pt.id, isSnapTarget);
+          if (!isShadowPass && pt.recalledTimer > 0 && Rigs.drawRecallHalo3D) {
+            Rigs.drawRecallHalo3D(eng, pt.x / TILE_SIZE, py + (pt.flyZ || 0) * 0.055 + 0.55, pt.y / TILE_SIZE, game.time, 0.85);
+          }
+        }
+        for (const veh of game.zonai.vehicles) {
+          if (Math.hypot(veh.x / TILE_SIZE - this.smoothCamX, veh.y / TILE_SIZE - this.smoothCamZ) > 44) continue;
+          const vy = getWalkableSurfaceY(game.map, veh.x, veh.y);
+          if (!isShadowPass) this.drawShadowDisc(veh.x / TILE_SIZE, veh.y / TILE_SIZE, vy, 0.95, 0.38);
+          const isSnapTarget = !!(snap && snap.kind === "vehicle" && snap.id === veh.id);
+          Rigs.drawZonaiVehicle3D(eng, veh, vy, game.time, heldId === veh.id, isSnapTarget);
+          if (!isShadowPass && veh.recalledTimer > 0 && Rigs.drawRecallHalo3D) {
+            Rigs.drawRecallHalo3D(eng, veh.x / TILE_SIZE, vy + (veh.flyZ || 0) * 0.055 + 0.72, veh.y / TILE_SIZE, game.time, 1.35);
+          }
+        }
+      }
+    }
+
     renderScene(game, ctx2d, width, height, dt) {
       if (!this.ready) return false;
       const eng = this.engine;
@@ -1477,6 +2080,36 @@
 
       this.ensureTerrainFresh(game);
       this.setupCamera(game, width, height, dt);
+      const isFP = game.camera.mode === "first";
+      const atmo = this.getAtmosphereState(game);
+
+      // 0. Real-Time Directional Sun Shadow Map Pass (1024x1024 Packed RGBA PCF)
+      const shadowsOn = eng.shadowFbo && eng.beginShadowPass && (!window.ZeldaCloud || window.ZeldaCloud.settings.highDetail !== false);
+      if (shadowsOn && game.link) {
+        const sDir = atmo.sunDir;
+        const sy = Math.max(0.36, sDir[1]);
+        const sLen = Math.hypot(sDir[0], sy, sDir[2]) || 1;
+        const ldx = sDir[0] / sLen, ldy = sy / sLen, ldz = sDir[2] / sLen;
+        const cx = Math.round((game.link.x / TILE_SIZE) * 4) / 4;
+        const cz = Math.round((game.link.y / TILE_SIZE) * 4) / 4;
+        const cy = getWalkableSurfaceY(game.map, game.link.x, game.link.y);
+        const sunDist = 38;
+        Mat4.lookAt(this.lightViewMat, cx + ldx * sunDist, cy + ldy * sunDist, cz + ldz * sunDist, cx, cy, cz, 0, 1, 0);
+        Mat4.ortho(this.lightProjMat, -25, 25, -25, 25, 2.0, 94.0);
+        Mat4.multiply(this.lightViewProjMat, this.lightProjMat, this.lightViewMat);
+
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        eng.beginShadowPass(this.lightViewProjMat);
+        const shadowQueue = [];
+        this.drawOpaquePropsAndLandmarks(game, shadowQueue);
+        this.drawWorldActors(game, dt, isFP, true);
+        eng.endShadowPass(width, height);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      }
 
       // 1. Procedural 3D Skybox & Volumetric Clouds
       gl.disable(gl.DEPTH_TEST);
@@ -1501,8 +2134,8 @@
       gl.uniform3f(eng.skyLoc.uCamPos, this.eyePos[0], this.eyePos[1], this.eyePos[2]);
       gl.uniform1f(eng.skyLoc.uTime, game.time);
       gl.uniform1i(eng.skyLoc.uRegion, regId);
-      gl.uniform3f(eng.skyLoc.uSunDir, 0.55, 0.78, -0.3);
-      gl.uniform3f(eng.skyLoc.uFogColor, 0.58, 0.78, 0.92);
+      gl.uniform3f(eng.skyLoc.uSunDir, atmo.sunDir[0], atmo.sunDir[1], atmo.sunDir[2]);
+      gl.uniform3f(eng.skyLoc.uFogColor, atmo.fogCol[0], atmo.fogCol[1], atmo.fogCol[2]);
       gl.uniform1f(eng.skyLoc.uGloomMix, gloomMix);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -1525,65 +2158,7 @@
 
       const translucentQueue = [];
       this.drawOpaquePropsAndLandmarks(game, translucentQueue);
-
-      const link = game.link;
-      const isFP = game.camera.mode === "first";
-      if (link && !isFP) {
-        const lgy = getWalkableSurfaceY(game.map, link.x, link.y);
-        const flyScale = Math.max(0.42, 1 - (link.flyZ || 0) * 0.025);
-        this.drawShadowDisc(link.x / TILE_SIZE, link.y / TILE_SIZE, lgy, 0.46 * flyScale, 0.42 * flyScale);
-      }
-      for (const sage of game.sages) {
-        this.drawShadowDisc(sage.x / TILE_SIZE, sage.y / TILE_SIZE, getWalkableSurfaceY(game.map, sage.x, sage.y), 0.44);
-      }
-      if (game.map.npcs) {
-        for (const npc of game.map.npcs) {
-          if (Math.hypot(npc.x / TILE_SIZE - this.smoothCamX, npc.y / TILE_SIZE - this.smoothCamZ) < 34) {
-            this.drawShadowDisc(npc.x / TILE_SIZE, npc.y / TILE_SIZE, getWalkableSurfaceY(game.map, npc.x, npc.y), 0.42);
-          }
-        }
-      }
-      for (const en of game.enemies) {
-        if (en.hp > 0 && Math.hypot(en.x / TILE_SIZE - this.smoothCamX, en.y / TILE_SIZE - this.smoothCamZ) < 36) {
-          const sr = en.kind === "shard_boss" || en.kind === "lynel" ? 1.05 : en.kind === "gloom_spawn" ? 0.95 : en.kind === "moblin" ? 0.62 : 0.44;
-          this.drawShadowDisc(en.x / TILE_SIZE, en.y / TILE_SIZE, getWalkableSurfaceY(game.map, en.x, en.y), sr);
-        }
-      }
-      if (game.ganondorf && game.ganondorf.visible) {
-        this.drawShadowDisc(game.ganondorf.x / TILE_SIZE, game.ganondorf.y / TILE_SIZE, getWalkableSurfaceY(game.map, game.ganondorf.x, game.ganondorf.y), 0.78);
-      }
-
-      if (link && !isFP) {
-        Rigs.drawLink3D(eng, game, dt, getWalkableSurfaceY(game.map, link.x, link.y));
-      }
-      for (const sage of game.sages) {
-        Rigs.drawSageOrNpc3D(eng, sage, dt, game.time, getWalkableSurfaceY(game.map, sage.x, sage.y), false);
-      }
-      if (game.map.npcs) {
-        for (const npc of game.map.npcs) {
-          if (Math.hypot(npc.x / TILE_SIZE - this.smoothCamX, npc.y / TILE_SIZE - this.smoothCamZ) < 34) {
-            Rigs.drawSageOrNpc3D(eng, npc, dt, game.time, getWalkableSurfaceY(game.map, npc.x, npc.y), true);
-          }
-        }
-      }
-      for (const sum of game.summons) {
-        Rigs.drawSummon3D(eng, sum, dt, game.time, getWalkableSurfaceY(game.map, sum.x, sum.y));
-      }
-      for (const enemy of game.enemies) {
-        if (enemy.hp > 0 && Math.hypot(enemy.x / TILE_SIZE - this.smoothCamX, enemy.y / TILE_SIZE - this.smoothCamZ) < 36) {
-          Rigs.drawEnemy3D(eng, enemy, dt, game.time, getWalkableSurfaceY(game.map, enemy.x, enemy.y));
-        }
-      }
-      if (game.ganondorf && game.ganondorf.visible) {
-        Rigs.drawGanondorf3D(eng, game.ganondorf, dt, game.time, getWalkableSurfaceY(game.map, game.ganondorf.x, game.ganondorf.y));
-      }
-      if (window.ZeldaMultiplayer && Rigs.drawRemotePlayer3D) {
-        for (const rp of window.ZeldaMultiplayer.getVisiblePeers(game.map.region)) {
-          const rpy = getWalkableSurfaceY(game.map, rp.x, rp.y);
-          this.drawShadowDisc(rp.x / TILE_SIZE, rp.y / TILE_SIZE, rpy, 0.44, 0.36);
-          Rigs.drawRemotePlayer3D(eng, rp, dt, game.time, rpy);
-        }
-      }
+      this.drawWorldActors(game, dt, isFP, false);
 
       // 3. Fluids + Translucent FX Pass
       this.drawProjectilesAndFX(game, translucentQueue);
@@ -1663,9 +2238,66 @@
       }
       ctx.globalAlpha = 1;
 
-      // First-Person Center Crosshair Reticle & Pointer-Lock Status Hint
+      // Projected Zonai Dispenser, Vehicle Ride & Ultrahand HUD Badges
+      if (game.started && !game.dialogueActive) {
+        if (game.map.props) {
+          for (const dp of game.map.props) {
+            if (dp.type === "zonai_dispenser" && Math.hypot(dp.x - game.link.x, dp.y - game.link.y) < 320) {
+              const p = this.projectWorldToScreen(dp.x, dp.y, 2.35, map, width, height);
+              if (p.visible) {
+                ctx.font = "700 12px Segoe UI, sans-serif";
+                ctx.fillStyle = "rgba(8, 20, 22, 0.78)";
+                ctx.fillRect(p.x - 66, p.y - 14, 132, 18);
+                ctx.fillStyle = "#5affdf";
+                ctx.fillText("[F] Zonai Dispenser", p.x, p.y - 1);
+              }
+            }
+          }
+        }
+        if (game.zonai) {
+          const uh = game.zonai.ultrahand;
+          if (uh && uh.active && uh.heldId) {
+            const heldObj = uh.heldKind === "vehicle"
+              ? game.zonai.vehicles.find((v) => v.id === uh.heldId)
+              : game.zonai.parts.find((pt) => pt.id === uh.heldId);
+            if (heldObj) {
+              const p = this.projectWorldToScreen(heldObj.x, heldObj.y, 1.55, map, width, height);
+              if (p.visible) {
+                ctx.font = "700 12px Segoe UI, sans-serif";
+                ctx.fillStyle = "rgba(7, 24, 14, 0.84)";
+                ctx.fillRect(p.x - 76, p.y - 14, 152, 18);
+                ctx.fillStyle = uh.snapTarget ? "#9effa2" : "#5eff9c";
+                ctx.fillText(uh.snapTarget ? "[U] Snap Fuse! | [Z/X]" : "[U] Drop | [Z/X] Rotate", p.x, p.y - 1);
+              }
+            }
+          }
+          for (const veh of game.zonai.vehicles) {
+            if (Math.hypot(veh.x - game.link.x, veh.y - game.link.y) > 280) continue;
+            if (game.link.mountedVehicleId === veh.id) continue;
+            const p = this.projectWorldToScreen(veh.x, veh.y, 1.7, map, width, height);
+            if (p.visible) {
+              ctx.font = "700 12px Segoe UI, sans-serif";
+              ctx.fillStyle = "rgba(8, 18, 22, 0.78)";
+              ctx.fillRect(p.x - 62, p.y - 14, 124, 18);
+              ctx.fillStyle = "#5effc8";
+              ctx.fillText(`[F] Steer ${veh.name || "Zonai"}`, p.x, p.y - 1);
+            }
+          }
+        }
+      }
+
+      // First-Person Center Crosshair Reticle, Bow Charge Gauge & Pointer-Lock Status Hint
       if (isFP && game.started && !game.dialogueActive && !game.paused) {
         const cx = width * 0.5, cy = height * 0.5;
+        if (game.link && game.link.bowDrawing) {
+          const ch = game.link.bowCharge || 0;
+          const rBow = 19 - ch * 8;
+          ctx.strokeStyle = ch >= 0.85 ? "#6cfce2" : "#f4d57a";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rBow, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * Math.max(0.08, ch));
+          ctx.stroke();
+        }
         ctx.strokeStyle = "rgba(79, 242, 196, 0.72)";
         ctx.lineWidth = 1.6;
         ctx.beginPath();

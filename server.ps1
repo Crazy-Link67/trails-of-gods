@@ -169,7 +169,7 @@ try {
     if ($reqPath.StartsWith("/api/")) {
       try {
         if ($reqPath -eq "/api/health" -and $req.HttpMethod -eq "GET") {
-          Send-Json $res 200 @{ ok = $true; service = "TrailsOfGodsCloud"; version = 2; appVersion = "v0.9.2-pre" }
+          Send-Json $res 200 @{ ok = $true; service = "TrailsOfGodsCloud"; version = 2; appVersion = "v0.9.7-pre" }
           continue
         }
 

@@ -28,6 +28,20 @@
         <span id="objective-text">Speak with Zelda and the Sages</span>
       </div>
 
+      <aside id="side-quest-log" class="zelda-panel" aria-label="Side Quest Log">
+        <div class="side-quest-head" id="btn-toggle-quest-log" role="button" tabindex="0" title="Collapse or Expand Quest Log [L]">
+          <div class="side-quest-title-wrap">
+            <span class="side-quest-glyph">📜</span>
+            <span class="side-quest-heading">ADVENTURE LOG</span>
+            <span id="side-quest-count" class="side-quest-count">0/0</span>
+          </div>
+          <span class="side-quest-toggle-lbl"><kbd>L</kbd> <span id="side-quest-chevron">▾</span></span>
+        </div>
+        <div id="side-quest-body" class="side-quest-body">
+          <div id="side-quest-items" class="side-quest-items"></div>
+        </div>
+      </aside>
+
       <aside id="tutorial-panel" class="zelda-panel hidden" aria-label="Combat and Powers Tutorial">
         <div class="tutorial-header">
           <div>
@@ -41,14 +55,23 @@
       </aside>
 
       <div id="ability-bar" class="zelda-panel">
-        <div class="hotbar-group">
+        <div class="hotbar-group" id="sword-summon-group">
           <div class="group-label">SUMMON [Q] · 1-4</div>
           <div class="slot-row" id="summon-slots"></div>
         </div>
-        <div class="bar-divider"></div>
-        <div class="hotbar-group">
+        <div class="bar-divider" id="sword-ability-divider"></div>
+        <div class="hotbar-group" id="sword-terra-group">
           <div class="group-label">TERRAFORM [R] · Z/X</div>
           <div class="slot-row" id="terra-slots"></div>
+        </div>
+        <div class="bar-divider hidden" id="zonai-divider"></div>
+        <div class="hotbar-group hidden" id="zonai-ability-row">
+          <div class="group-label">RAURU'S HAND · ZONAI</div>
+          <div class="slot-row">
+            <button type="button" class="ability-slot zonai" id="btn-hud-ultrahand"><span class="slot-key">U</span><span>✋</span><span>Ultrahand</span></button>
+            <button type="button" class="ability-slot zonai" id="btn-hud-recall"><span class="slot-key">Y</span><span>⏳</span><span>Recall</span></button>
+            <button type="button" class="ability-slot zonai" id="btn-hud-zonai"><span class="slot-key">T</span><span>🛸</span><span>Zonai</span></button>
+          </div>
         </div>
       </div>
 
@@ -56,15 +79,18 @@
         <span><kbd>WASD</kbd> Move</span>
         <span><kbd>Shift</kbd> Dash</span>
         <span id="fly-control-hint" class="hidden"><kbd>Space</kbd> Fly/Glide</span>
-        <span><kbd>LMB</kbd>/<kbd>J</kbd> Sword</span>
+        <span><kbd>LMB</kbd>/<kbd>J</kbd> Attack</span>
         <span><kbd>RMB</kbd>/<kbd>K</kbd> Shield</span>
+        <span><kbd>G</kbd>/<kbd>Tab</kbd> Bow</span>
         <span id="summon-control-hint"><kbd>Q</kbd> Summon</span>
         <span id="terra-control-hint"><kbd>R</kbd> Terraform</span>
+        <span id="zonai-control-hint" class="hidden"><kbd>U</kbd> Grab · <kbd>Y</kbd> Recall · <kbd>T</kbd> Build</span>
         <span><kbd>Mouse</kbd>/<kbd>Arrows</kbd> Look</span>
         <span><kbd>C</kbd> 1P/3P View</span>
         <span><kbd>V</kbd> 3D/2D</span>
         <span><kbd>H</kbd> Heal</span>
         <span><kbd>F</kbd> Talk/Use</span>
+        <span><kbd>L</kbd> Quests</span>
         <span><kbd>E</kbd> Menu</span>
       </div>
     </div>
@@ -92,7 +118,10 @@
           <div id="dialogue-choices" class="dialogue-choices hidden"></div>
           <div class="dialogue-footer">
             <span id="dialogue-hint">[Space / Click] Continue</span>
-            <button id="btn-skip-cutscene" class="text-btn hidden" type="button">Skip Scene</button>
+            <div class="dialogue-footer-actions">
+              <span class="dialogue-next-arrow" id="dialogue-next-arrow" aria-hidden="true">▼</span>
+              <button id="btn-skip-cutscene" class="text-btn hidden" type="button">Skip Scene</button>
+            </div>
           </div>
         </div>
       </div>
@@ -104,9 +133,9 @@
       <div class="menu-window zelda-panel">
         <header class="menu-header">
           <div class="menu-brand">
-            <div class="triforce-mini" aria-hidden="true">▲<br/>▲ ▲</div>
+            <img class="menu-logo-img" src="assets/logo-emblem.png" alt="Trails of Gods" width="44" height="44" />
             <div>
-              <h2 class="menu-title">TRAILS OF GODS <span id="menu-version" class="version-pill">v0.9.2-pre</span></h2>
+              <h2 class="menu-title">TRAILS OF GODS <span id="menu-version" class="version-pill">v0.9.7-pre</span></h2>
               <p class="menu-subtitle">Adventurer's Satchel, Dungeons &amp; Online Co-op</p>
             </div>
           </div>
@@ -356,12 +385,14 @@
                   <div><kbd>W A S D</kbd><span>Move Link</span></div>
                   <div><kbd>Shift</kbd><span>Dash / Dodge (Uses Stamina)</span></div>
                   <div><kbd>Space</kbd><span>Fly / Glide across Gaps (once Wings unlocked)</span></div>
-                  <div><kbd>Left Click</kbd> / <kbd>J</kbd><span>Master Sword Combo (Hold: Spin)</span></div>
+                  <div><kbd>Left Click</kbd> / <kbd>J</kbd><span>Master Sword Combo (or Bow if toggled)</span></div>
+                  <div><kbd>G</kbd> / <kbd>Tab</kbd><span>Quick Bow Shot / Toggle Sword ↔ Bow Mode</span></div>
                   <div><kbd>Right Click</kbd> / <kbd>K</kbd><span>Hylian Shield Guard / Parry</span></div>
                   <div><kbd>Q</kbd> &amp; <kbd>1–4</kbd><span>Cast / Select Summon</span></div>
                   <div><kbd>R</kbd> &amp; <kbd>Z / X</kbd><span>Terraform / Cycle Terra Mode</span></div>
                   <div><kbd>H</kbd><span>Quick-Heal (Eat Hearty Apple / Tonic)</span></div>
                   <div><kbd>F</kbd><span>Talk to Allies, Open Chests, Pray at Shrines</span></div>
+                  <div><kbd>L</kbd><span>Toggle Side Adventure Quest Log</span></div>
                   <div><kbd>E</kbd><span>Inventory &amp; Out-of-Game Screen</span></div>
                 </div>
               </div>
@@ -376,14 +407,9 @@
       <div class="title-bg-glow"></div>
       <div class="credits-card zelda-panel">
         <div class="crest-emblem" aria-hidden="true">
-          <svg viewBox="0 0 120 110" width="76" height="70">
-            <polygon points="60,8 34,54 86,54" fill="none" stroke="#e4c36d" stroke-width="3" />
-            <polygon points="34,54 8,100 60,100" fill="none" stroke="#e4c36d" stroke-width="3" />
-            <polygon points="86,54 60,100 112,100" fill="none" stroke="#e4c36d" stroke-width="3" />
-            <circle cx="60" cy="60" r="9" fill="rgba(79, 242, 196, 0.35)" stroke="#4ff2c4" stroke-width="2" />
-          </svg>
+          <img class="logo-emblem-img credits-logo" src="assets/logo-emblem.png" alt="Trails of Gods Emblem" width="128" height="128" />
         </div>
-        <div class="credits-studio">BUILT BY CRAZY-LINK PRODUCTIONS · <span id="credits-version" class="version-pill">v0.9.2-pre</span></div>
+        <div class="credits-studio">BUILT BY CRAZY-LINK PRODUCTIONS · <span id="credits-version" class="version-pill">v0.9.7-pre</span></div>
         <h2 class="credits-title">THE LEGEND OF ZELDA: TRAILS OF GODS</h2>
 
         <div class="credits-block">
@@ -406,20 +432,15 @@
     <div id="title-screen" class="hidden">
       <div class="title-bg-glow"></div>
       <div id="title-account-bar" class="title-account-bar zelda-panel">
-        <span id="title-version" class="version-pill">v0.9.2-pre</span>
+        <span id="title-version" class="version-pill">v0.9.7-pre</span>
         <span id="title-account-pill" class="sync-badge">📱 Local Hero (Device)</span>
         <button id="btn-title-account" class="zelda-btn small primary" type="button">Customize &amp; Cloud</button>
         <button id="btn-install-pwa" class="zelda-btn small hidden" type="button">📲 Install App</button>
       </div>
 
       <div class="title-content">
-        <div class="crest-emblem" aria-hidden="true">
-          <svg viewBox="0 0 120 110" width="96" height="88">
-            <polygon points="60,8 34,54 86,54" fill="none" stroke="#e4c36d" stroke-width="3" />
-            <polygon points="34,54 8,100 60,100" fill="none" stroke="#e4c36d" stroke-width="3" />
-            <polygon points="86,54 60,100 112,100" fill="none" stroke="#e4c36d" stroke-width="3" />
-            <circle cx="60" cy="60" r="10" fill="rgba(79, 242, 196, 0.35)" stroke="#4ff2c4" stroke-width="2" />
-          </svg>
+        <div class="crest-emblem title-crest" aria-hidden="true">
+          <img class="logo-emblem-img title-logo" src="assets/logo-emblem.png" alt="The Legend of Zelda: Trails of Gods Emblem" width="176" height="176" />
         </div>
         <div class="title-kicker">THE LEGEND OF ZELDA</div>
         <h1 class="game-title">TRAILS OF GODS</h1>
@@ -439,6 +460,7 @@
           <span><kbd>Shift</kbd> Dash</span>
           <span><kbd>Space</kbd> Fly (Wings)</span>
           <span><kbd>LMB</kbd> Master Sword</span>
+          <span><kbd>G</kbd>/<kbd>Tab</kbd> Bow</span>
           <span><kbd>Q</kbd> Summon</span>
           <span><kbd>R</kbd> Terraform</span>
           <span><kbd>E</kbd> Inventory &amp; Menu</span>
@@ -550,6 +572,28 @@
       </div>
     </div>
 
+    <!-- Zonai Tech & Autobuild Vehicle Atelier Modal -->
+    <div id="zonai-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Zonai Device &amp; Autobuild">
+      <div class="menu-backdrop"></div>
+      <div class="account-window zelda-panel">
+        <header class="account-modal-head">
+          <div>
+            <h2 class="menu-title">🛸 ZONAI AUTOBUILD &amp; CAPSULES</h2>
+            <p class="menu-subtitle">Spend Battery Energy to Autobuild vehicles or drop parts to fuse with [U] Ultrahand</p>
+          </div>
+          <button id="btn-close-zonai" class="zelda-btn small" type="button">Close</button>
+        </header>
+        <div id="zonai-dispenser-banner" class="detail-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+          <span>Stand near a vehicle &amp; press <strong>[F]</strong> to Steer/Fly. Press <strong>[U]</strong> to Lift/Snap Parts &amp; <strong>[Z]/[X]</strong> to Rotate!</span>
+          <button id="btn-zonai-disassemble" class="zelda-btn small danger" type="button">Clear Unmounted</button>
+        </div>
+        <h3 class="section-heading">Autobuild Contraptions</h3>
+        <div id="zonai-blueprints-grid" class="item-grid" style="margin-bottom:14px;"></div>
+        <h3 class="section-heading">Zonai Capsule Parts (Grab &amp; Snap with [U])</h3>
+        <div id="zonai-parts-grid" class="item-grid"></div>
+      </div>
+    </div>
+
     <!-- Toast Notifications -->
     <div id="toast-container" aria-live="polite"></div>
   </div>
@@ -560,6 +604,7 @@
   <script defer src="src/map.js"></script>
   <script defer src="src/world.js"></script>
   <script defer src="src/abilities.js"></script>
+  <script defer src="src/zonai.js"></script>
   <script defer src="src/entities.js"></script>
   <script defer src="src/renderer.js"></script>
   <script defer src="src/gl3d.js"></script>

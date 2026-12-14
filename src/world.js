@@ -282,7 +282,13 @@
       buildPlaza(LM.rito.tx, LM.rito.ty, 11, TILE.FLOOR, "rito", "Rito Village");
       clearFlatPad(LM.stable.tx, LM.stable.ty, 8, TILE.FLOOR);
 
-      // Village Cooking Cauldrons & Campfires
+      // Village Cooking Cauldrons, Campfires & Zonai Device Dispenser
+      map.props.push({
+        id: "hy_zonai_dispenser_lookout",
+        type: "zonai_dispenser",
+        x: (LM.lookout.tx + 5.8) * TILE_SIZE,
+        y: (LM.lookout.ty + 1.2) * TILE_SIZE
+      });
       [
         { id: "cook_lookout", tx: LM.lookout.tx - 5, ty: LM.lookout.ty + 2 },
         { id: "cook_kakariko", tx: LM.kakariko.tx - 5, ty: LM.kakariko.ty + 2 },

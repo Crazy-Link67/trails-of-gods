@@ -204,8 +204,13 @@
       });
     },
 
-    dialogueBlip(pitch = 520) {
-      this.tone(pitch, pitch * 1.04, 0.04, "sine", 0.045);
+    dialogueBlip(pitch = 520, step = 0) {
+      const mod = 0.95 + Math.sin(step * 1.15) * 0.07;
+      this.tone(pitch * mod, pitch * mod * 1.05, 0.042, "sine", 0.045);
+    },
+
+    dialogueAdvance() {
+      this.tone(660, 880, 0.06, "sine", 0.055);
     },
 
     ganondorfAppear() {
@@ -236,6 +241,36 @@
       this.tone(587.33, 587.33, 0.25, "sine", 0.14);
       this.tone(880, 880, 0.28, "sine", 0.13, 0.09);
       this.tone(1174.66, 1174.66, 0.45, "triangle", 0.15, 0.18);
+    },
+
+    bowDraw() {
+      this.tone(190, 265, 0.08, "triangle", 0.07);
+    },
+
+    bowShoot(charged = false) {
+      this.tone(charged ? 520 : 410, 145, 0.12, "triangle", 0.14);
+      this.noise(0.09, 2600, 0.12);
+    },
+
+    ultrahandGrab() {
+      this.tone(330, 520, 0.14, "sine", 0.11);
+      this.tone(660, 880, 0.11, "triangle", 0.06, 0.04);
+    },
+
+    ultrahandFuse() {
+      this.tone(440, 880, 0.12, "sine", 0.13);
+      this.tone(659.25, 1174.66, 0.18, "triangle", 0.12, 0.06);
+      this.noise(0.07, 1800, 0.08);
+    },
+
+    recallCast() {
+      this.tone(987.77, 659.25, 0.20, "sine", 0.14);
+      this.tone(783.99, 523.25, 0.24, "triangle", 0.11, 0.06);
+    },
+
+    dispenserGacha() {
+      this.tone(523.25, 783.99, 0.14, "triangle", 0.13);
+      this.tone(880, 1318.51, 0.22, "sine", 0.12, 0.10);
     }
   };
 

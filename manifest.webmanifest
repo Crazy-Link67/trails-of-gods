@@ -2,7 +2,7 @@
   "id": "./?source=pwa",
   "name": "The Legend of Zelda: Trails of Gods",
   "short_name": "Trails of Gods",
-  "version": "0.9.2-pre",
+  "version": "0.9.7-pre",
   "description": "3D First-Person action-adventure through Hyrule, the Great Sky Islands, and The Depths. Built by Crazy-Link Productions.",
   "start_url": "./index.html",
   "scope": "./",

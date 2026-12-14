@@ -1,0 +1,128 @@
+﻿{
+    "accountId":  "goog_russellgsouthgate_gmail.com",
+    "data":  {
+                 "mapRegion":  "sky_islands",
+                 "mapSize":  42,
+                 "interiorMeta":  {
+
+                                  },
+                 "hyruleReturnSnapshot":  null,
+                 "customPin":  null,
+                 "link":  {
+                              "x":  946,
+                              "y":  844.8,
+                              "hp":  12,
+                              "maxHp":  20,
+                              "bonusHp":  0,
+                              "lightBlessings":  0,
+                              "attackBuffTimer":  0,
+                              "speedBuffTimer":  0,
+                              "arrows":  24,
+                              "weaponMode":  "sword",
+                              "energy":  100,
+                              "stamina":  100,
+                              "maxStamina":  100,
+                              "wingsUnlocked":  true,
+                              "swordBroken":  true,
+                              "swordShards":  0,
+                              "armorLevel":  0
+                          },
+                 "cameraMode":  "third",
+                 "rupees":  20,
+                 "inventory":  {
+                                   "hearty_apple":  2,
+                                   "hylian_shroom":  1,
+                                   "courser_honey":  1
+                               },
+                 "activeVows":  [
+                                    "zelda",
+                                    "tulin",
+                                    "sidon",
+                                    "yunobo",
+                                    "riju",
+                                    "mineru",
+                                    "rauru"
+                                ],
+                 "unlockedNewSages":  [
+                                          "rauru"
+                                      ],
+                 "unlockedTowers":  [
+                                        "lookout"
+                                    ],
+                 "completedQuests":  [
+
+                                     ],
+                 "collectedTraces":  [
+
+                                     ],
+                 "completedShrines":  [
+
+                                      ],
+                 "completedDungeons":  [
+
+                                       ],
+                 "flags":  {
+                               "awakeningDone":  true,
+                               "crossedRiver":  false,
+                               "ganondorfAwakened":  true,
+                               "ganondorfDefeated":  true,
+                               "eastChestOpened":  false,
+                               "skyAwakened":  true,
+                               "zeldaLost":  true,
+                               "hyruleEntered":  false,
+                               "finaleStarted":  false,
+                               "gameCompleted":  false,
+                               "dinPowerBoost":  false
+                           },
+                 "tutorial":  {
+                                  "active":  false,
+                                  "skipped":  false,
+                                  "completed":  false,
+                                  "done":  [
+                                               "sword",
+                                               "dash",
+                                               "move"
+                                           ]
+                              },
+                 "terraDiffs":  [
+
+                                ],
+                 "openedChests":  [
+
+                                  ],
+                 "brokenPots":  [
+
+                                ],
+                 "brokenOres":  [
+
+                                ],
+                 "usedShrines":  [
+
+                                 ],
+                 "foundKoroks":  [
+
+                                 ],
+                 "collectedShards":  [
+
+                                     ],
+                 "collectedGeoglyphs":  [
+
+                                        ],
+                 "defeatedBossIds":  [
+
+                                     ]
+             },
+    "ok":  true,
+    "summary":  {
+                    "region":  "sky_islands",
+                    "regionLabel":  "Great Sky Islands",
+                    "hearts":  "3/5",
+                    "shards":  0,
+                    "traces":  0,
+                    "rupees":  20,
+                    "towers":  1,
+                    "completed":  false
+                },
+    "slot":  "autosave",
+    "updatedAt":  1797290694175
+}

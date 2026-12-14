@@ -117,8 +117,8 @@
 
     s.push();
     s.translate(opts.sx, opts.sy, opts.sz);
-    // Shoulder cap / pauldron
-    drawUnit(gl3d, m.sphereLow, rad * 1.12, rad * 1.12, rad * 1.12, opts.shoulderOpts || opts.upOpts);
+    // Snug shoulder cap / pauldron
+    drawUnit(gl3d, m.sphereLow, rad * 0.96, rad * 0.96, rad * 0.96, opts.shoulderOpts || opts.upOpts);
 
     s.rotateX(opts.shX || 0);
     s.rotateY(opts.shY || 0);
@@ -130,14 +130,14 @@
     // Elbow Joint (negative X pitch flexes forearm cleanly forward toward +Z)
     s.push();
     s.translate(0, -upLen, 0);
-    drawUnit(gl3d, m.sphereLow, rad * 1.04, rad * 1.04, rad * 1.04, opts.foreOpts || opts.upOpts);
+    drawUnit(gl3d, m.sphereLow, rad * 0.88, rad * 0.88, rad * 0.88, opts.foreOpts || opts.upOpts);
     s.rotateX(-(opts.elbow || 0));
-    drawLimb(gl3d, m.capsule, 0, 0.015, 0, rad * 0.92, foreLen + 0.03, rad * 0.92, opts.foreOpts || opts.upOpts);
+    drawLimb(gl3d, m.capsule, 0, 0.015, 0, rad * 0.90, foreLen + 0.03, rad * 0.90, opts.foreOpts || opts.upOpts);
 
     // Wrist & Hand / Held Weapon
     s.push();
     s.translate(0, -foreLen, 0);
-    drawUnit(gl3d, m.sphereLow, rad * 0.85, rad * 0.85, rad * 0.85, opts.handOpts || opts.foreOpts || opts.upOpts);
+    drawUnit(gl3d, m.sphereLow, rad * 0.78, rad * 0.78, rad * 0.78, opts.handOpts || opts.foreOpts || opts.upOpts);
     if (opts.wristX) s.rotateX(opts.wristX);
     if (opts.wristY) s.rotateY(opts.wristY);
     if (opts.wristZ) s.rotateZ(opts.wristZ);
@@ -252,8 +252,11 @@
     const sR = Math.sin(phase + Math.PI) * wb;
     const hitFlash = link.invulnTimer > 0.55 ? (Math.sin(t * 45) > 0 ? 0.75 : 0.0) : 0;
 
+    const isMounted = Boolean(link.mountedVehicleId);
     // Target Joint Angles across all Link limbs!
-    let tPelvisY = link.wakingTimer > 0
+    let tPelvisY = isMounted
+      ? 0.22
+      : link.wakingTimer > 0
       ? -Math.min(1, link.wakingTimer / 1.4) * 0.26
       : link.flying
       ? Math.sin(t * 4.5) * 0.05
@@ -261,38 +264,58 @@
       ? -0.05
       : Math.abs(Math.sin(phase)) * 0.055 * wb + Math.sin(t * 2.4) * 0.014;
 
-    // Legs: human gait (swing forward lifts knee cleanly; kick back trails knee)
-    let tHipL = link.flying ? -0.35 + Math.sin(t * 5) * 0.08 : link.shielding ? -0.25 : sL * 0.68;
-    let tKneeL = link.flying ? 0.45 : link.shielding ? 0.42 : Math.max(0.06, -Math.cos(phase) * 0.85 * wb + 0.12);
-    let tAnkleL = link.flying ? 0.42 : -tHipL * 0.35;
+    // Legs: human gait (or wide seated stance gripping Zonai Steering Stick!)
+    let tHipL = isMounted ? -0.58 : link.flying ? -0.35 + Math.sin(t * 5) * 0.08 : link.shielding ? -0.25 : sL * 0.68;
+    let tKneeL = isMounted ? 0.68 : link.flying ? 0.45 : link.shielding ? 0.42 : Math.max(0.06, -Math.cos(phase) * 0.85 * wb + 0.12);
+    let tAnkleL = isMounted ? 0.12 : link.flying ? 0.42 : -tHipL * 0.35;
 
-    let tHipR = link.flying ? -0.22 + Math.cos(t * 5) * 0.08 : link.shielding ? 0.18 : sR * 0.68;
-    let tKneeR = link.flying ? 0.32 : link.shielding ? 0.32 : Math.max(0.06, -Math.cos(phase + Math.PI) * 0.85 * wb + 0.12);
-    let tAnkleR = link.flying ? 0.42 : -tHipR * 0.35;
+    let tHipR = isMounted ? -0.58 : link.flying ? -0.22 + Math.cos(t * 5) * 0.08 : link.shielding ? 0.18 : sR * 0.68;
+    let tKneeR = isMounted ? 0.68 : link.flying ? 0.32 : link.shielding ? 0.32 : Math.max(0.06, -Math.cos(phase + Math.PI) * 0.85 * wb + 0.12);
+    let tAnkleR = isMounted ? 0.12 : link.flying ? 0.42 : -tHipR * 0.35;
 
     let tTorsoTwist = 0;
-    let tTorsoPitch = link.wakingTimer > 0 ? 0.42 * Math.min(1, link.wakingTimer / 1.4) : anim.lean;
+    let tTorsoPitch = isMounted ? 0.14 : link.wakingTimer > 0 ? 0.42 * Math.min(1, link.wakingTimer / 1.4) : anim.lean;
     let tHeadPitch = Math.sin(t * 2.1) * 0.04;
     let tHeadYaw = 0;
 
-    // Left Arm (Shield) targets
-    let tLShX = link.shielding ? -0.95 : sR * 0.48 - 0.08;
-    let tLShY = link.shielding ? -0.55 : 0.12;
-    let tLShZ = link.shielding ? 0.25 : -0.18;
-    let tLElbow = link.shielding ? 1.25 : 0.36 + Math.max(0, -sR) * 0.38;
+    // Left Arm (Shield / Steering Yoke) targets
+    let tLShX = isMounted ? -1.05 : link.shielding ? -0.95 : sR * 0.48 - 0.08;
+    let tLShY = isMounted ? -0.22 : link.shielding ? -0.55 : 0.12;
+    let tLShZ = isMounted ? 0.05 : link.shielding ? 0.25 : -0.18;
+    let tLElbow = isMounted ? 0.38 : link.shielding ? 1.25 : 0.36 + Math.max(0, -sR) * 0.38;
 
-    // Right Arm (Master Sword) targets
-    let tRShX = sL * 0.48 - 0.10;
-    let tRShY = -0.12;
-    let tRShZ = 0.22;
-    let tRElbow = 0.38 + Math.max(0, -sL) * 0.38;
+    // Right Arm (Master Sword / Steering Yoke) targets
+    let tRShX = isMounted ? -1.05 : sL * 0.48 - 0.10;
+    let tRShY = isMounted ? 0.22 : -0.12;
+    let tRShZ = isMounted ? -0.05 : 0.22;
+    let tRElbow = isMounted ? 0.38 : 0.38 + Math.max(0, -sL) * 0.38;
     let tRWristX = 0.35;
     let tRWristY = 0;
     let tRWristZ = 0;
     let bodySpin = 0;
 
-    const isCharge = !isSwinging && link.spinCharge > 0.12;
-    if (isSwinging) {
+    const showBow = link.weaponMode === "bow" || link.bowDrawing;
+    const isCharge = !isSwinging && !showBow && link.spinCharge > 0.12;
+    if (showBow && !isSwinging) {
+      const pull = link.bowDrawing ? (link.bowCharge || 0) : 0;
+      tTorsoTwist = -0.36;
+      tHeadYaw = 0.32;
+      tLShX = -1.42;
+      tLShY = -0.22;
+      tLShZ = 0.05;
+      tLElbow = 0.14;
+      if (link.bowDrawing) {
+        tRShX = -1.40;
+        tRShY = 0.24;
+        tRShZ = -0.08;
+        tRElbow = 0.38 + pull * 1.12;
+      } else {
+        tRShX = -0.28;
+        tRShY = -0.10;
+        tRShZ = 0.16;
+        tRElbow = 0.65;
+      }
+    } else if (isSwinging) {
       const atkProg = 1 - Math.max(0, link.attackTimer / (link.attackDuration || 0.22));
       const combo = link.comboStep || 0;
       if (link.isSpinAttack) {
@@ -417,12 +440,25 @@
     s.rotateY(j.torsoTwist * 0.65);
     s.rotateX(j.torsoPitch);
 
-    // Chest Tunic (Champion's Leathers + Collar Clasp + Zonai Bracer)
+    // Chest Tunic (Champion's Leathers + Collar Clasp + Tunic Tails + Back Quiver!)
     s.push();
     s.translate(0, 0.21, 0);
     drawUnit(gl3d, m.capsule, 0.41, 0.44, 0.26, { tint: tunicColor, flash: hitFlash, specPower: 18 });
-    s.push(); s.translate(0, 0.16, 0.08); drawUnit(gl3d, m.box, 0.16, 0.07, 0.14, { tint: "#e4c36d", flash: hitFlash, specPower: 52 }); s.pop();
+    s.push(); s.translate(0, 0.16, 0.08); drawUnit(gl3d, m.box, 0.17, 0.075, 0.15, { tint: "#e4c36d", flash: hitFlash, specPower: 52, texMode: 4 }); s.pop();
     s.push(); s.translate(0, -0.02, 0.135); drawUnit(gl3d, m.box, 0.08, 0.28, 0.02, { tint: "#d6ebfa", flash: hitFlash }); s.pop();
+    s.push(); s.translate(0, -0.18, 0); drawUnit(gl3d, m.cyl, 0.41, 0.16, 0.27, { tint: tunicColor, flash: hitFlash }); s.pop();
+    s.pop();
+
+    // Quiver with Arrows strapped neatly on back
+    s.push();
+    s.translate(-0.12, 0.24, -0.18);
+    s.rotateZ(-0.42);
+    drawUnit(gl3d, m.cyl, 0.075, 0.34, 0.075, { tint: "#5c3b22", flash: hitFlash });
+    if ((link.arrows ?? 0) > 0) {
+      for (let ar = -1; ar <= 1; ar++) {
+        s.push(); s.translate(ar * 0.022, 0.20, ar * 0.014); drawUnit(gl3d, m.box, 0.026, 0.08, 0.026, { tint: "#4ff2c4", emissive: "#1f856c", emissiveIntensity: 0.4 }); s.pop();
+      }
+    }
     s.pop();
 
     // Shoulder Leather Baldric Sash
@@ -450,67 +486,116 @@
       drawMultiJointWing(gl3d, -1, j.wingSpread, j.wingIn, j.wingOut, 0, 0.72 + j.wingSpread * 0.32, wOpts);
     }
 
-    // Neck -> Articulated Head Joint
+    // Neck -> Articulated Head Joint (Lifelike Skin Subsurface Shading)
     s.push();
     s.translate(0, 0.48, 0.01);
-    drawUnit(gl3d, m.cyl, 0.14, 0.12, 0.14, { tint: "#f0c2a2", flash: hitFlash });
+    drawUnit(gl3d, m.cyl, 0.14, 0.12, 0.14, { tint: "#f0c2a2", flash: hitFlash, texMode: 5 });
     s.translate(0, 0.12, 0);
     s.rotateY(j.headYaw);
     s.rotateX(j.headPitch);
 
-    drawUnit(gl3d, m.sphere, 0.31, 0.33, 0.31, { tint: "#f6cfb2", flash: hitFlash, specPower: 8 });
-    // Crisp Hylian Blue Eyes & Brows
-    s.push(); s.translate(0.062, 0.01, 0.135); drawUnit(gl3d, m.sphereLow, 0.042, 0.052, 0.03, { tint: "#1c5ca8" }); s.pop();
-    s.push(); s.translate(-0.062, 0.01, 0.135); drawUnit(gl3d, m.sphereLow, 0.042, 0.052, 0.03, { tint: "#1c5ca8" }); s.pop();
+    drawUnit(gl3d, m.sphere, 0.31, 0.33, 0.31, { tint: "#f6cfb2", flash: hitFlash, specPower: 12, texMode: 5 });
+    // Crisp Hylian Blue Eyes, Periodic Blink & Brows
+    const linkBlink = (t % 4.3) > 4.18 ? 0.18 : 1.0;
+    s.push(); s.translate(0.062, 0.01, 0.135); drawUnit(gl3d, m.sphereLow, 0.042, 0.052 * linkBlink, 0.03, { tint: "#1c5ca8" }); s.pop();
+    s.push(); s.translate(-0.062, 0.01, 0.135); drawUnit(gl3d, m.sphereLow, 0.042, 0.052 * linkBlink, 0.03, { tint: "#1c5ca8" }); s.pop();
     s.push(); s.translate(0.062, 0.052, 0.138); drawUnit(gl3d, m.box, 0.055, 0.016, 0.02, { tint: "#c99834" }); s.pop();
     s.push(); s.translate(-0.062, 0.052, 0.138); drawUnit(gl3d, m.box, 0.055, 0.016, 0.02, { tint: "#c99834" }); s.pop();
     // Pointed Hylian Ears
-    s.push(); s.translate(0.16, 0, 0); s.rotateZ(-1.1); drawUnit(gl3d, m.cone, 0.06, 0.18, 0.05, { tint: "#f0c2a2", flash: hitFlash }); s.pop();
-    s.push(); s.translate(-0.16, 0, 0); s.rotateZ(1.1); drawUnit(gl3d, m.cone, 0.06, 0.18, 0.05, { tint: "#f0c2a2", flash: hitFlash }); s.pop();
+    s.push(); s.translate(0.16, 0, 0); s.rotateZ(-1.1); drawUnit(gl3d, m.cone, 0.06, 0.18, 0.05, { tint: "#f0c2a2", flash: hitFlash, texMode: 5 }); s.pop();
+    s.push(); s.translate(-0.16, 0, 0); s.rotateZ(1.1); drawUnit(gl3d, m.cone, 0.06, 0.18, 0.05, { tint: "#f0c2a2", flash: hitFlash, texMode: 5 }); s.pop();
     // Sculpted Golden Hair & Cheek Locks
     s.push(); s.translate(0, 0.055, -0.02); drawUnit(gl3d, m.sphere, 0.34, 0.31, 0.34, { tint: "#e9be56", flash: hitFlash }); s.pop();
     s.push(); s.translate(0.08, 0.08, 0.1); s.rotateX(0.5); s.rotateZ(-0.4); drawUnit(gl3d, m.cone, 0.11, 0.18, 0.11, { tint: "#f4ce6a", flash: hitFlash }); s.pop();
     s.push(); s.translate(-0.08, 0.08, 0.1); s.rotateX(0.5); s.rotateZ(0.4); drawUnit(gl3d, m.cone, 0.11, 0.18, 0.11, { tint: "#f4ce6a", flash: hitFlash }); s.pop();
     s.push(); s.translate(0.125, -0.04, 0.09); drawUnit(gl3d, m.capsule, 0.045, 0.18, 0.045, { tint: "#e6b84e", flash: hitFlash }); s.pop();
     s.push(); s.translate(-0.125, -0.04, 0.09); drawUnit(gl3d, m.capsule, 0.045, 0.18, 0.045, { tint: "#e6b84e", flash: hitFlash }); s.pop();
-    // 2-Segment Articulated Ponytail
-    drawChain2Seg(gl3d, 0, 0.04, -0.17, -0.85 - wb * 0.35, 0, -0.25 + Math.sin(t * 9) * 0.14, 0.10, 0.16, 0.16, 0.09, {
+    // 2-Segment Articulated Ponytail (positive rx1 trails behind -Z)
+    drawChain2Seg(gl3d, 0, 0.04, -0.17, 0.85 + wb * 0.35, 0, 0.25 + Math.sin(t * 9) * 0.14, 0.10, 0.16, 0.16, 0.09, {
       tint: "#dfb044", flash: hitFlash
     });
     s.pop(); // end Head
 
-    // Left Multi-Joint Arm + Hylian Shield (+X side)
+    // Stowed Hylian Shield + Master Sword on back while wielding Bow
+    if (showBow && !isSwinging) {
+      s.push();
+      s.translate(0.02, 0.22, -0.21);
+      s.rotateY(Math.PI);
+      s.rotateX(-0.08);
+      s.scale(1.04, 1.04, 1.04);
+      gl3d.drawMesh(m.hylianShield, s.top(), { tint: "#ffffff", specPower: 72, texMode: 4 });
+      s.pop();
+      if (!link.swordBroken && game.cinematicScene !== "cavern_break" && game.cinematicScene !== "cavern_scatter") {
+        s.push();
+        s.translate(-0.14, 0.32, -0.20);
+        s.rotateZ(-0.52);
+        s.rotateX(-0.12);
+        s.scale(0.82, 0.72, 0.82);
+        gl3d.drawMesh(m.masterSword, s.top(), { tint: "#ffffff", specPower: 86, texMode: 4 });
+        s.pop();
+      }
+    }
+
+    // Left Multi-Joint Arm + Hylian Shield or Hero Bow (+X side)
     drawArticulatedArm(gl3d, {
       sx: 0.24, sy: 0.38, sz: 0,
       shX: j.lShX, shY: j.lShY, shZ: j.lShZ, elbow: j.lElbow,
       upLen: 0.18, foreLen: 0.18, rad: 0.11,
+      shoulderOpts: { tint: "#23364a", flash: hitFlash, specPower: 42 },
       upOpts: { tint: tunicColor, flash: hitFlash },
       foreOpts: { tint: "#3d2b1f", flash: hitFlash },
-      handOpts: { tint: "#f6cfb2", flash: hitFlash }
+      handOpts: { tint: "#f6cfb2", flash: hitFlash, texMode: 5 }
     }, (g3, meshLib, stack) => {
-      stack.translate(0.08, 0.03, 0.09);
-      stack.rotateY(link.shielding ? 0.15 : 1.15);
-      const parryGlow = link.parryWindow > 0 ? "#4ff2c4" : "#000000";
-      stack.scale(1.15, 1.15, 1.15);
-      g3.drawMesh(meshLib.hylianShield, stack.top(), {
-        tint: "#ffffff",
-        emissive: parryGlow,
-        emissiveIntensity: link.parryWindow > 0 ? 0.75 : 0.04,
-        specPower: 78,
-        texMode: 4
-      });
+      if (showBow && !isSwinging) {
+        stack.rotateX(Math.PI * 0.5);
+        stack.rotateZ(-0.18);
+        stack.scale(0.95, 0.95, 0.95);
+        g3.drawMesh(meshLib.heroBow, stack.top(), {
+          tint: "#ffffff",
+          emissive: link.bowCharge >= 0.85 ? "#4ff2c4" : "#12423a",
+          emissiveIntensity: link.bowDrawing ? (0.35 + (link.bowCharge || 0) * 0.6) : 0.12,
+          specPower: 74,
+          texMode: 4
+        });
+        if (link.bowDrawing) {
+          stack.push();
+          stack.translate(0, 0, 0.14 - (link.bowCharge || 0) * 0.28);
+          stack.scale(0.92, 0.92, 0.92);
+          g3.drawMesh(meshLib.arrow, stack.top(), {
+            tint: "#ffffff",
+            emissive: link.bowCharge >= 0.85 ? "#4ff2c4" : "#225548",
+            emissiveIntensity: 0.45 + (link.bowCharge || 0) * 0.55,
+            specPower: 72
+          });
+          stack.pop();
+        }
+      } else {
+        stack.translate(0.08, 0.03, 0.09);
+        stack.rotateY(link.shielding ? 0.15 : 1.15);
+        const parryGlow = link.parryWindow > 0 ? "#4ff2c4" : "#000000";
+        stack.scale(1.15, 1.15, 1.15);
+        g3.drawMesh(meshLib.hylianShield, stack.top(), {
+          tint: "#ffffff",
+          emissive: parryGlow,
+          emissiveIntensity: link.parryWindow > 0 ? 0.75 : 0.04,
+          specPower: 78,
+          texMode: 4
+        });
+      }
     });
 
-    // Right Multi-Joint Arm + Master Sword (-X side)
+    // Right Multi-Joint Arm + Rauru Emerald Zonai Arm + Master Sword (-X side)
     drawArticulatedArm(gl3d, {
       sx: -0.24, sy: 0.38, sz: 0,
       shX: j.rShX, shY: j.rShY, shZ: j.rShZ, elbow: j.rElbow,
       wristX: j.rWristX, wristY: j.rWristY, wristZ: j.rWristZ,
       upLen: 0.18, foreLen: 0.18, rad: 0.11,
+      shoulderOpts: { tint: "#e4c36d", flash: hitFlash, texMode: 4 },
       upOpts: { tint: tunicColor, flash: hitFlash },
-      foreOpts: { tint: "#3d2b1f", flash: hitFlash },
-      handOpts: { tint: "#f6cfb2", flash: hitFlash }
+      foreOpts: { tint: "#1e3a38", emissive: "#4ff2c4", emissiveIntensity: 0.28, flash: hitFlash, texMode: 6 },
+      handOpts: { tint: "#233e3b", flash: hitFlash, texMode: 6 }
     }, (g3, meshLib, stack) => {
+      if (showBow && !isSwinging) return;
       stack.rotateX(Math.PI * 0.42);
       if (link.swordBroken) {
         drawUnit(g3, meshLib.cyl, 0.045, 0.22, 0.045, { tint: "#184688" });
@@ -664,9 +749,23 @@
       emissiveIntensity: isNpc ? 0.12 : 0.24,
       specPower: 20
     });
-    // Distinct Chest Emblems (Zonai Secret Stone / Tech Tie / Smith Apron)
-    if (ent.id === "zelda" || ent.id === "sonia" || ent.id === "tulin" || ent.id === "sidon" || ent.id === "riju" || ent.id === "yunobo" || ent.id === "mineru") {
+    // Distinct Chest Emblems, Armor Plates & Sash Regalia
+    if (ent.id === "zelda" || ent.id === "sonia" || ent.id === "tulin" || ent.id === "sidon" || ent.id === "riju" || ent.id === "yunobo" || ent.id === "mineru" || ent.id === "rauru") {
       s.push(); s.translate(0, 0.08, 0.14 * robeScale); drawUnit(gl3d, m.diamond, 0.075, 0.12, 0.05, { tint: col, emissive: col, emissiveIntensity: 0.9, texMode: 4 }); s.pop();
+    }
+    if (ent.id === "zelda") {
+      s.push(); s.translate(0, 0.17, 0); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.torus, 0.24, 0.24, 0.12, { tint: "#e4c36d", specPower: 76, texMode: 4 }); s.pop();
+    } else if (ent.id === "rauru") {
+      s.push(); s.translate(0, 0.17, 0); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.torus, 0.27, 0.27, 0.16, { tint: "#e4c36d", emissive: "#4ff2c4", emissiveIntensity: 0.28, texMode: 4 }); s.pop();
+      drawChain2Seg(gl3d, 0, 0.36, -0.15, 0.55 + Math.sin(gameTime * 2) * 0.08, 0, 0.25, 0.28, 0.34, 0.34, 0.10, { tint: "#dce6e0", texMode: 5 });
+    } else if (ent.id === "sidon") {
+      s.push(); s.translate(0, 0.14, 0.04); drawUnit(gl3d, m.box, 0.42, 0.10, 0.24, { tint: "#c4d6e8", specPower: 84, texMode: 4 }); s.pop();
+    } else if (ent.id === "riju") {
+      s.push(); s.translate(0.18, -0.04, -0.05); s.rotateX(0.5); drawUnit(gl3d, m.swordBlade, 0.45, 0.45, 0.45, { tint: "#e4c36d", texMode: 4 }); s.pop();
+      s.push(); s.translate(-0.18, -0.04, -0.05); s.rotateX(0.5); drawUnit(gl3d, m.swordBlade, 0.45, 0.45, 0.45, { tint: "#e4c36d", texMode: 4 }); s.pop();
+    } else if (ent.id === "tulin") {
+      s.push(); s.translate(0, 0.14, 0.02); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.torus, 0.22, 0.22, 0.14, { tint: "#3b8a82" }); s.pop();
+      s.push(); s.translate(0.12, 0.12, -0.16); s.rotateZ(0.45); s.scale(0.52, 0.52, 0.52); gl3d.drawMesh(m.heroBow, s.top(), { tint: "#ffffff", texMode: 4 }); s.pop();
     } else if (ent.id === "sayge") {
       s.push(); s.translate(0, -0.03, 0.14); drawUnit(gl3d, m.box, 0.24, 0.30, 0.04, { tint: "#3b281a", texMode: 1 }); s.pop();
     }
@@ -720,15 +819,16 @@
       : ent.id === "rauru"
       ? "#dce3da"
       : "#f2ccb0";
-    drawUnit(gl3d, m.sphere, 0.29 * (ent.id === "dorephan" ? 1.18 : 1), 0.3, 0.29 * (ent.id === "dorephan" ? 1.18 : 1), { tint: skinTint });
+    drawUnit(gl3d, m.sphere, 0.29 * (ent.id === "dorephan" ? 1.18 : 1), 0.3, 0.29 * (ent.id === "dorephan" ? 1.18 : 1), { tint: skinTint, specPower: 14, texMode: 5 });
 
-    // Expressive Facial Eyes & Irises
+    // Expressive Facial Eyes, Blinks & Irises
     if (ent.id !== "rauru" && ent.id !== "mineru") {
-      s.push(); s.translate(0.065, 0.02, 0.132); drawUnit(gl3d, m.sphereLow, 0.048, 0.054, 0.024, { tint: "#ffffff" }); s.pop();
-      s.push(); s.translate(-0.065, 0.02, 0.132); drawUnit(gl3d, m.sphereLow, 0.048, 0.054, 0.024, { tint: "#ffffff" }); s.pop();
+      const npcBlink = ((gameTime + wx) % 4.7) > 4.58 ? 0.16 : 1.0;
+      s.push(); s.translate(0.065, 0.02, 0.132); drawUnit(gl3d, m.sphereLow, 0.048, 0.054 * npcBlink, 0.024, { tint: "#ffffff" }); s.pop();
+      s.push(); s.translate(-0.065, 0.02, 0.132); drawUnit(gl3d, m.sphereLow, 0.048, 0.054 * npcBlink, 0.024, { tint: "#ffffff" }); s.pop();
       const irisTint = isRito ? "#ffd858" : ent.id === "zelda" ? "#26a678" : isZora ? "#ffe474" : "#1e3a52";
-      s.push(); s.translate(0.065, 0.02, 0.143); drawUnit(gl3d, m.sphereLow, 0.026, 0.032, 0.015, { tint: irisTint }); s.pop();
-      s.push(); s.translate(-0.065, 0.02, 0.143); drawUnit(gl3d, m.sphereLow, 0.026, 0.032, 0.015, { tint: irisTint }); s.pop();
+      s.push(); s.translate(0.065, 0.02, 0.143); drawUnit(gl3d, m.sphereLow, 0.026, 0.032 * npcBlink, 0.015, { tint: irisTint }); s.pop();
+      s.push(); s.translate(-0.065, 0.02, 0.143); drawUnit(gl3d, m.sphereLow, 0.026, 0.032 * npcBlink, 0.015, { tint: irisTint }); s.pop();
     }
 
     // Distinct Headgear, Horns, Hair & Crowns per Character!
@@ -738,9 +838,11 @@
       s.push(); s.translate(-0.11, -0.04, 0.08); drawUnit(gl3d, m.capsule, 0.05, 0.22, 0.05, { tint: ent.id === "sonia" ? "#dfd2b4" : "#f0cb68" }); s.pop();
       s.push(); s.translate(0, 0.19, 0.04); drawUnit(gl3d, m.prism, 0.15, 0.15, 0.15, { tint: "#ffe680", emissive: "#f4d57a", emissiveIntensity: 0.45, texMode: 4 }); s.pop();
     } else if (ent.id === "sidon") {
-      s.push(); s.translate(0, 0.15, -0.14); s.rotateX(-0.65); drawUnit(gl3d, m.cone, 0.12, 0.40, 0.22, { tint: "#e84a64" }); s.pop();
-      s.push(); s.translate(0.14, 0.08, 0.02); s.rotateZ(-0.9); drawUnit(gl3d, m.cone, 0.06, 0.20, 0.06, { tint: "#e4c36d" }); s.pop();
-      s.push(); s.translate(-0.14, 0.08, 0.02); s.rotateZ(0.9); drawUnit(gl3d, m.cone, 0.06, 0.20, 0.06, { tint: "#e4c36d" }); s.pop();
+      s.push(); s.translate(0, 0.16, -0.14); s.rotateX(-0.72); drawUnit(gl3d, m.cone, 0.13, 0.44, 0.24, { tint: "#e84a64" }); s.pop();
+      s.push(); s.translate(0, 0.24, -0.22); s.rotateX(-0.85); drawUnit(gl3d, m.cone, 0.08, 0.28, 0.14, { tint: "#ffffff" }); s.pop();
+      s.push(); s.translate(0.14, 0.08, 0.02); s.rotateZ(-0.9); drawUnit(gl3d, m.cone, 0.06, 0.22, 0.06, { tint: "#e4c36d", texMode: 4 }); s.pop();
+      s.push(); s.translate(-0.14, 0.08, 0.02); s.rotateZ(0.9); drawUnit(gl3d, m.cone, 0.06, 0.22, 0.06, { tint: "#e4c36d", texMode: 4 }); s.pop();
+      s.push(); s.translate(0, -0.02, 0.14); drawUnit(gl3d, m.box, 0.09, 0.024, 0.03, { tint: "#ffffff", emissive: "#ffe474", emissiveIntensity: 0.25 }); s.pop();
     } else if (ent.id === "dorephan") {
       s.push(); s.translate(0.14, 0.22, -0.08); s.rotateZ(-0.4); drawUnit(gl3d, m.cone, 0.12, 0.48, 0.14, { tint: "#f0d478", specPower: 64 }); s.pop();
       s.push(); s.translate(-0.14, 0.22, -0.08); s.rotateZ(0.4); drawUnit(gl3d, m.cone, 0.12, 0.48, 0.14, { tint: "#f0d478", specPower: 64 }); s.pop();
@@ -752,13 +854,13 @@
       s.push(); s.translate(0, -0.02, 0.16); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.cone, 0.09, ent.id === "penn" ? 0.20 : 0.14, 0.09, { tint: "#f5b841" }); s.pop();
       s.push(); s.translate(0, 0.15, -0.05); drawUnit(gl3d, m.cone, 0.10, 0.24, 0.16, { tint: ent.id === "tulin" ? "#4ff2c4" : ent.id === "teba" ? "#3b706c" : "#f8e05a" }); s.pop();
     } else if (ent.id === "rauru") {
-      s.push(); s.translate(0.18, 0.06, 0); s.rotateZ(-0.9); drawUnit(gl3d, m.cone, 0.1, 0.36, 0.08, { tint: "#dce6e0" }); s.pop();
-      s.push(); s.translate(-0.18, 0.06, 0); s.rotateZ(0.9); drawUnit(gl3d, m.cone, 0.1, 0.36, 0.08, { tint: "#dce6e0" }); s.pop();
-      s.push(); s.translate(0, 0.06, 0.15); drawUnit(gl3d, m.sphereLow, 0.065, 0.065, 0.03, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.95 }); s.pop();
+      s.push(); s.translate(0.16, 0.04, 0); s.rotateZ(-1.05); drawUnit(gl3d, m.horn, 0.65, 0.56, 0.65, { tint: "#dce6e0", texMode: 5 }); s.pop();
+      s.push(); s.translate(-0.16, 0.04, 0); s.rotateZ(1.05); drawUnit(gl3d, m.horn, 0.65, 0.56, 0.65, { tint: "#dce6e0", texMode: 5 }); s.pop();
+      s.push(); s.translate(0, 0.06, 0.15); drawUnit(gl3d, m.sphereLow, 0.065, 0.065, 0.03, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 1.05 }); s.pop();
     } else if (ent.id === "mineru") {
-      s.push(); s.translate(0, 0.05, 0.14); drawUnit(gl3d, m.box, 0.24, 0.26, 0.06, { tint: "#d4b054", emissive: "#4ff2c4", emissiveIntensity: 0.45, texMode: 4 }); s.pop();
-      s.push(); s.translate(0.14, 0.14, 0); s.rotateZ(-0.7); drawUnit(gl3d, m.cone, 0.08, 0.28, 0.08, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.45 }); s.pop();
-      s.push(); s.translate(-0.14, 0.14, 0); s.rotateZ(0.7); drawUnit(gl3d, m.cone, 0.08, 0.28, 0.08, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.45 }); s.pop();
+      s.push(); s.translate(0, 0.05, 0.14); drawUnit(gl3d, m.box, 0.24, 0.26, 0.06, { tint: "#d4b054", emissive: "#4ff2c4", emissiveIntensity: 0.45, texMode: 6 }); s.pop();
+      s.push(); s.translate(0.14, 0.14, 0); s.rotateZ(-0.5); drawUnit(gl3d, m.horn, 0.52, 0.48, 0.52, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.45, texMode: 6 }); s.pop();
+      s.push(); s.translate(-0.14, 0.14, 0); s.rotateZ(0.5); drawUnit(gl3d, m.horn, 0.52, 0.48, 0.52, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.45, texMode: 6 }); s.pop();
     } else if (isGerudo) {
       s.push(); s.translate(0, 0.08, -0.05); drawUnit(gl3d, m.sphere, 0.32, 0.28, 0.32, { tint: "#c83244" }); s.pop();
       s.push(); s.translate(0, 0.16, -0.18); s.rotateX(-0.7); drawUnit(gl3d, m.cone, 0.14, 0.38, 0.14, { tint: "#c83244" }); s.pop();
@@ -899,17 +1001,17 @@
       headYaw: -tSpineTwist * 0.55,
       lShX: tLShX, lElbow: tLElbow,
       rShX: tRShX, rShY: tRShY, rElbow: tRElbow,
-      cape1: 0.32 + (g.state === "orb_cast" ? 0.42 : 0.15) + Math.sin(gameTime * 6.5) * 0.1,
-      cape2: 0.2 + Math.sin(gameTime * 6.5 - 0.9) * 0.18,
-      mane1: -0.58 + Math.sin(gameTime * 5) * 0.08,
-      mane2: -0.25 + Math.sin(gameTime * 5 - 0.8) * 0.14
+      cape1: 0.34 + (g.state === "orb_cast" ? 0.42 : 0.16) + Math.sin(gameTime * 6.5) * 0.09,
+      cape2: 0.22 + Math.sin(gameTime * 6.5 - 0.9) * 0.16,
+      mane1: 0.48 + Math.sin(gameTime * 5) * 0.08,
+      mane2: 0.28 + Math.sin(gameTime * 5 - 0.8) * 0.12
     }, g.state === "slash" ? 26 : 12, dt);
 
     if (g.dashGhosts && g.dashGhosts.length > 0) {
       for (const gh of g.dashGhosts) {
         s.push();
-        s.translate(gh.x / TILE_SIZE, groundY + 0.72, gh.y / TILE_SIZE);
-        drawUnit(gl3d, m.capsule, 0.72, 1.45, 0.52, {
+        s.translate(gh.x / TILE_SIZE, groundY + 0.78, gh.y / TILE_SIZE);
+        drawUnit(gl3d, m.capsule, 0.72, 1.50, 0.52, {
           tint: "#600d20", emissive: "#ff2e5c", emissiveIntensity: 0.8 * gh.alpha, alpha: gh.alpha * 0.45
         });
         s.pop();
@@ -919,96 +1021,141 @@
     s.push();
     s.translate(wx, groundY + j.pelvisY, wz);
     s.rotateY(anim.ry);
-    s.scale(1.42, 1.42, 1.42);
+    s.scale(1.48, 1.48, 1.48);
 
-    // Multi-Joint Legs + Armored Greaves
+    // Multi-Joint Legs + Crimson Hakama & Gerudo Armored Greaves (flush on groundY!)
     drawArticulatedLeg(gl3d, {
-      hx: 0.14, hy: 0.52, hz: 0,
+      hx: 0.16, hy: 0.57, hz: 0,
       hipPitch: j.hipL, kneePitch: j.kneeL, anklePitch: -j.hipL * 0.3,
-      thighLen: 0.26, shinLen: 0.24, rad: 0.16,
-      thighOpts: { tint: "#1c121a", flash },
-      shinOpts: { tint: "#2f1b28", flash },
-      bootOpts: { tint: "#d49b3e", flash, specPower: 48 }
+      thighLen: 0.27, shinLen: 0.26, rad: 0.14,
+      thighOpts: { tint: "#23121b", flash },
+      shinOpts: { tint: "#3b1b26", flash },
+      bootOpts: { tint: "#d8ae4e", flash, specPower: 64, texMode: 4 }
     });
     drawArticulatedLeg(gl3d, {
-      hx: -0.14, hy: 0.52, hz: 0,
+      hx: -0.16, hy: 0.57, hz: 0,
       hipPitch: j.hipR, kneePitch: j.kneeR, anklePitch: -j.hipR * 0.3,
-      thighLen: 0.26, shinLen: 0.24, rad: 0.16,
-      thighOpts: { tint: "#1c121a", flash },
-      shinOpts: { tint: "#2f1b28", flash },
-      bootOpts: { tint: "#d49b3e", flash, specPower: 48 }
+      thighLen: 0.27, shinLen: 0.26, rad: 0.14,
+      thighOpts: { tint: "#23121b", flash },
+      shinOpts: { tint: "#3b1b26", flash },
+      bootOpts: { tint: "#d8ae4e", flash, specPower: 64, texMode: 4 }
     });
 
-    // Articulated Spine & Armored Torso
+    // Articulated Spine & Regal ToTK Gerudo Warlord Torso
     s.push();
-    s.translate(0, 0.58, 0);
+    s.translate(0, 0.56, 0);
     s.rotateY(j.spineTwist);
     s.rotateX(j.spinePitch);
 
+    // Crimson & Gold Gerudo Obi Belt + Flared Hakama Skirt Plates
     s.push();
-    s.translate(0, 0.28, 0);
-    drawUnit(gl3d, m.capsule, 0.48, 0.56, 0.34, { tint: "#2e1824", emissive: "#550c1f", emissiveIntensity: 0.35, flash });
+    s.translate(0, 0.05, 0);
+    drawUnit(gl3d, m.cyl, 0.46, 0.16, 0.34, { tint: "#96142b", flash });
+    s.push(); s.translate(0, 0.04, 0.16); drawUnit(gl3d, m.box, 0.14, 0.11, 0.06, { tint: "#e6c35c", specPower: 80, texMode: 4 }); s.pop();
+    s.pop();
+    s.push(); s.translate(0.17, -0.10, 0); s.rotateZ(0.22); drawUnit(gl3d, m.box, 0.12, 0.34, 0.32, { tint: "#2a131f", flash }); s.pop();
+    s.push(); s.translate(-0.17, -0.10, 0); s.rotateZ(-0.22); drawUnit(gl3d, m.box, 0.12, 0.34, 0.32, { tint: "#2a131f", flash }); s.pop();
+
+    // Muscular Bare Olive-Bronze Gerudo Chest + Broad Shoulders
+    const skinTint = g.isFinaleForm ? "#56433a" : "#6c5845";
+    s.push();
+    s.translate(0, 0.30, 0);
+    drawUnit(gl3d, m.capsule, 0.48, 0.54, 0.32, { tint: skinTint, emissive: g.isFinaleForm ? "#4a0518" : "#000000", emissiveIntensity: g.isFinaleForm ? 0.38 : 0, flash, texMode: 5 });
     s.pop();
 
-    // Glowing Gloom Core
+    // Asymmetrical Crimson-Gold Gerudo Shoulder Sash / Half-Tunic across Left Torso (+X)
     s.push();
-    s.translate(0, 0.32, 0.17);
-    drawUnit(gl3d, m.diamond, 0.16, 0.22, 0.09, { tint: "#ff2e5c", emissive: "#ff2e5c", emissiveIntensity: 1.0 });
+    s.translate(0.10, 0.33, 0.02);
+    s.rotateZ(-0.48);
+    drawUnit(gl3d, m.box, 0.30, 0.44, 0.35, { tint: "#6e1022", flash });
+    s.push(); s.translate(-0.15, 0, 0); drawUnit(gl3d, m.box, 0.04, 0.46, 0.37, { tint: "#e4c25e", texMode: 4, specPower: 82 }); s.pop();
     s.pop();
 
-    // 2-Segment Billowing Scarlet Cape
-    drawChain2Seg(gl3d, 0, 0.48, -0.18, j.cape1, 0, j.cape2, 0.56, 0.45, 0.45, 0.05, {
-      tint: "#5a0b1d", emissive: "#28030a", emissiveIntensity: 0.4
+    // Glowing Gloom Core / Demon King Crest on chest (intense in Finale, subtle dark ember pre-finale)
+    if (g.isFinaleForm || g.state === "gloom_wave" || g.state === "orb_cast") {
+      s.push();
+      s.translate(0, 0.34, 0.17);
+      drawUnit(gl3d, m.diamond, 0.13, 0.18, 0.08, { tint: "#ff2e5c", emissive: "#ff2e5c", emissiveIntensity: g.isFinaleForm ? 1.15 : 0.65 });
+      s.pop();
+    }
+
+    // 2-Segment Regal Demon King Scarlet & Gold-Trimmed Cape
+    drawChain2Seg(gl3d, 0, 0.49, -0.18, j.cape1, 0, j.cape2, 0.54, 0.44, 0.44, 0.05, {
+      tint: "#610b1f", emissive: "#28030a", emissiveIntensity: 0.35
     });
 
-    // Left Multi-Joint Arm (+X)
+    // Left Multi-Joint Arm (+X: Armored Pauldron & Gold Bracer)
     drawArticulatedArm(gl3d, {
-      sx: 0.33, sy: 0.44, sz: 0,
-      shX: j.lShX, shZ: -0.24, elbow: j.lElbow,
-      upLen: 0.23, foreLen: 0.23, rad: 0.15,
-      shoulderOpts: { tint: "#d49b3e", flash, specPower: 78, texMode: 4 },
-      upOpts: { tint: "#40312c", flash },
-      foreOpts: { tint: "#2b1c22", flash }
+      sx: 0.33, sy: 0.45, sz: 0,
+      shX: j.lShX, shZ: -0.22, elbow: j.lElbow,
+      upLen: 0.23, foreLen: 0.23, rad: 0.13,
+      shoulderOpts: { tint: "#d8ae4e", flash, specPower: 84, texMode: 4 },
+      upOpts: { tint: "#6e1022", flash },
+      foreOpts: { tint: "#2f1922", flash, texMode: 4, specPower: 68 },
+      handOpts: { tint: skinTint, flash, texMode: 5 }
     });
 
-    // Right Multi-Joint Arm + Demon Gloom Katana (-X)
+    // Right Multi-Joint Arm + ToTK Gloom Katana (-X: Bare Gerudo Shoulder, Gauntlet & Curved Odachi)
     drawArticulatedArm(gl3d, {
-      sx: -0.33, sy: 0.44, sz: 0,
-      shX: j.rShX, shY: j.rShY, shZ: 0.24, elbow: j.rElbow,
-      upLen: 0.23, foreLen: 0.23, rad: 0.15,
-      shoulderOpts: { tint: "#d49b3e", flash, specPower: 78, texMode: 4 },
-      upOpts: { tint: "#40312c", flash },
-      foreOpts: { tint: "#2b1c22", flash }
+      sx: -0.33, sy: 0.45, sz: 0,
+      shX: j.rShX, shY: j.rShY, shZ: 0.22, elbow: j.rElbow,
+      upLen: 0.23, foreLen: 0.23, rad: 0.13,
+      shoulderOpts: { tint: skinTint, flash, texMode: 5 },
+      upOpts: { tint: skinTint, flash, texMode: 5 },
+      foreOpts: { tint: "#2f1922", flash, texMode: 4, specPower: 68 },
+      handOpts: { tint: skinTint, flash, texMode: 5 }
     }, (g3, meshLib, stack) => {
-      stack.rotateX(Math.PI * 0.45);
-      stack.scale(1.15, 1.1, 1.15);
-      g3.drawMesh(meshLib.swordBlade, stack.top(), {
-        tint: "#280510",
+      stack.rotateX(Math.PI * 0.44);
+      stack.scale(1.08, 1.08, 1.08);
+      g3.drawMesh(meshLib.gloomKatana, stack.top(), {
+        tint: "#ffffff",
         emissive: "#ff2e5c",
-        emissiveIntensity: g.state === "slash" || g.state === "windup" || g.state === "dash" ? 1.2 : 0.68,
+        emissiveIntensity: g.state === "slash" || g.state === "windup" || g.state === "dash" ? 1.1 : 0.45,
         texMode: 4, specPower: 96
       });
     });
 
-    // Neck -> Horned Crowned Head -> 2-Segment Demon Mane
+    // Neck -> Chiseled Human Gerudo Warlord Face, Secret Stone Circlet & Trailing Crimson Mane
     s.push();
-    s.translate(0, 0.58, 0.02);
+    s.translate(0, 0.54, 0.01);
+    drawUnit(gl3d, m.cyl, 0.17, 0.14, 0.16, { tint: skinTint, flash, texMode: 5 });
+    s.translate(0, 0.16, 0.01);
     s.rotateY(j.headYaw);
     s.rotateX(j.headPitch);
-    s.translate(0, 0.12, 0);
-    drawUnit(gl3d, m.sphere, 0.34, 0.36, 0.34, { tint: "#4e473f", flash });
-    s.push(); s.translate(0.07, 0.02, 0.16); drawUnit(gl3d, m.sphereLow, 0.05, 0.035, 0.02, { tint: "#ff2e5c", emissive: "#ff2e5c", emissiveIntensity: 1.2 }); s.pop();
-    s.push(); s.translate(-0.07, 0.02, 0.16); drawUnit(gl3d, m.sphereLow, 0.05, 0.035, 0.02, { tint: "#ff2e5c", emissive: "#ff2e5c", emissiveIntensity: 1.2 }); s.pop();
-    // Demon King Crimson Beard & Secret Stone Crown Gem (+ Crimson Horns in Finale Form!)
-    s.push(); s.translate(0, -0.14, 0.13); s.rotateX(0.25); drawUnit(gl3d, m.cone, 0.18, 0.22, 0.12, { tint: "#9c162d" }); s.pop();
-    s.push(); s.translate(0, 0.11, 0.16); drawUnit(gl3d, m.diamond, 0.14, 0.20, 0.09, { tint: "#ff5522", emissive: "#ff2e5c", emissiveIntensity: g.isFinaleForm ? 1.55 : 1.15 }); s.pop();
-    const hTint = g.isFinaleForm ? "#ff2e5c" : "#e4c36d";
-    const hEm = g.isFinaleForm ? "#ff1f4a" : "#000000";
-    s.push(); s.translate(0.14, 0.16, 0.02); s.rotateZ(-0.45); drawUnit(gl3d, m.cone, g.isFinaleForm ? 0.14 : 0.1, g.isFinaleForm ? 0.42 : 0.28, 0.1, { tint: hTint, emissive: hEm, emissiveIntensity: 0.7, texMode: 4 }); s.pop();
-    s.push(); s.translate(-0.14, 0.16, 0.02); s.rotateZ(0.45); drawUnit(gl3d, m.cone, g.isFinaleForm ? 0.14 : 0.1, g.isFinaleForm ? 0.42 : 0.28, 0.1, { tint: hTint, emissive: hEm, emissiveIntensity: 0.7, texMode: 4 }); s.pop();
-    // 2-Segment Crimson Demon Mane
-    drawChain2Seg(gl3d, 0, 0.02, -0.17, j.mane1, 0, j.mane2, 0.34, 0.32, 0.32, 0.16, {
-      tint: "#b81d38", emissive: "#4f0512", emissiveIntensity: 0.5
+
+    // Sculpted Cranium & Strong Gerudo Jaw (no snout!)
+    drawUnit(gl3d, m.sphere, 0.30, 0.34, 0.30, { tint: skinTint, flash, specPower: 16, texMode: 5 });
+    s.push(); s.translate(0, -0.08, 0.04); drawUnit(gl3d, m.box, 0.17, 0.13, 0.20, { tint: "#604e3d", flash, texMode: 5 }); s.pop();
+    // Aquiline Human Nose Bridge
+    s.push(); s.translate(0, -0.015, 0.155); drawUnit(gl3d, m.box, 0.042, 0.088, 0.052, { tint: "#6e5a47", flash, texMode: 5 }); s.pop();
+    // Pointed Gerudo Ears
+    s.push(); s.translate(0.16, 0.01, 0); s.rotateZ(-0.28); drawUnit(gl3d, m.capsule, 0.032, 0.10, 0.032, { tint: skinTint, texMode: 5 }); s.pop();
+    s.push(); s.translate(-0.16, 0.01, 0); s.rotateZ(0.28); drawUnit(gl3d, m.capsule, 0.032, 0.10, 0.032, { tint: skinTint, texMode: 5 }); s.pop();
+    // Stern Furrowed Crimson Eyebrows & Glowing Golden-Red Eyes
+    s.push(); s.translate(0.062, 0.052, 0.148); s.rotateZ(-0.22); drawUnit(gl3d, m.box, 0.075, 0.024, 0.025, { tint: "#7a1224" }); s.pop();
+    s.push(); s.translate(-0.062, 0.052, 0.148); s.rotateZ(0.22); drawUnit(gl3d, m.box, 0.075, 0.024, 0.025, { tint: "#7a1224" }); s.pop();
+    s.push(); s.translate(0.058, 0.022, 0.148); drawUnit(gl3d, m.sphereLow, 0.038, 0.022, 0.016, { tint: "#ffb838", emissive: "#ff3a22", emissiveIntensity: 1.15 }); s.pop();
+    s.push(); s.translate(-0.058, 0.022, 0.148); drawUnit(gl3d, m.sphereLow, 0.038, 0.022, 0.016, { tint: "#ffb838", emissive: "#ff3a22", emissiveIntensity: 1.15 }); s.pop();
+
+    // Sculpted Crimson Gerudo Chin Beard & Lush Temple Hair
+    s.push(); s.translate(0, -0.15, 0.105); drawUnit(gl3d, m.box, 0.095, 0.09, 0.068, { tint: "#8c152a", texMode: 5 }); s.pop();
+    s.push(); s.translate(0, 0.085, -0.02); drawUnit(gl3d, m.sphere, 0.33, 0.25, 0.34, { tint: "#9e1730", flash }); s.pop();
+    s.push(); s.translate(0.125, -0.02, 0.07); drawUnit(gl3d, m.capsule, 0.055, 0.18, 0.055, { tint: "#8e152c", flash }); s.pop();
+    s.push(); s.translate(-0.125, -0.02, 0.07); drawUnit(gl3d, m.capsule, 0.055, 0.18, 0.055, { tint: "#8e152c", flash }); s.pop();
+
+    // Gold Gerudo Forehead Circlet & Glowing Secret Stone of Darkness
+    s.push(); s.translate(0, 0.095, 0.01); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.torus, 0.295, 0.295, 0.22, { tint: "#e4c25e", specPower: 88, texMode: 4 }); s.pop();
+    s.push(); s.translate(0, 0.105, 0.155); drawUnit(gl3d, m.diamond, 0.11, 0.16, 0.07, { tint: "#ff4422", emissive: "#ff2e5c", emissiveIntensity: g.isFinaleForm ? 1.5 : 1.0 }); s.pop();
+
+    // Demon King Curved Gloom Horns ONLY in Finale Demon King transformation!
+    if (g.isFinaleForm) {
+      s.push(); s.translate(0.13, 0.15, 0.02); s.rotateZ(-0.44); drawUnit(gl3d, m.horn, 0.92, 0.92, 0.92, { tint: "#ff2e5c", emissive: "#ff1f4a", emissiveIntensity: 0.72, texMode: 4 }); s.pop();
+      s.push(); s.translate(-0.13, 0.15, 0.02); s.rotateZ(0.44); drawUnit(gl3d, m.horn, 0.92, 0.92, 0.92, { tint: "#ff2e5c", emissive: "#ff1f4a", emissiveIntensity: 0.72, texMode: 4 }); s.pop();
+    }
+
+    // 2-Segment Crimson Demon Mane trailing cleanly down back (+rx1)
+    drawChain2Seg(gl3d, 0, 0.03, -0.16, j.mane1, 0, j.mane2, 0.34, 0.34, 0.34, 0.14, {
+      tint: "#9e1730", emissive: "#3a040e", emissiveIntensity: 0.35
     });
     s.pop(); // end Head
 
@@ -1246,13 +1393,13 @@
         hx: 0.11, hy: 0.42, hz: 0,
         hipPitch: j.hipL, kneePitch: j.kneeL, kneeBackSign: isLiz ? -1 : 1,
         thighLen: isMob ? 0.23 : 0.20, shinLen: isMob ? 0.23 : 0.20, rad: 0.125,
-        thighOpts: { tint: darkCol, flash, texMode: isElite ? 4 : 0 }
+        thighOpts: { tint: darkCol, flash, texMode: isElite ? 4 : 5 }
       });
       drawArticulatedLeg(gl3d, {
         hx: -0.11, hy: 0.42, hz: 0,
         hipPitch: j.hipR, kneePitch: j.kneeR, kneeBackSign: isLiz ? -1 : 1,
         thighLen: isMob ? 0.23 : 0.20, shinLen: isMob ? 0.23 : 0.20, rad: 0.125,
-        thighOpts: { tint: darkCol, flash, texMode: isElite ? 4 : 0 }
+        thighOpts: { tint: darkCol, flash, texMode: isElite ? 4 : 5 }
       });
 
       s.push();
@@ -1260,7 +1407,7 @@
       s.rotateY(j.spineTwist);
       s.rotateX(j.spinePitch);
 
-      s.push(); s.translate(0, 0.20, 0); drawUnit(gl3d, m.capsule, isMob ? 0.42 : 0.39, isMob ? 0.54 : 0.45, 0.31, { tint: bodyCol, flash, texMode: isGib ? 1 : 0 }); s.pop();
+      s.push(); s.translate(0, 0.20, 0); drawUnit(gl3d, m.capsule, isMob ? 0.42 : 0.39, isMob ? 0.54 : 0.45, 0.31, { tint: bodyCol, flash, texMode: isGib ? 1 : 5 }); s.pop();
       // Leather harness / rib armor belt + species silhouettes
       s.push(); s.translate(0, 0.08, 0); drawUnit(gl3d, m.cyl, 0.35, 0.10, 0.28, { tint: darkCol, flash, texMode: 4 }); s.pop();
       if (isMob) {
@@ -1293,66 +1440,81 @@
         s.push(); s.translate(0, 0.24, 0.16); drawUnit(gl3d, m.box, 0.24, 0.22, 0.05, { tint: e.stunTimer > 0 ? "#ffe066" : "#dfd0b2", flash }); s.pop();
       }
 
-      // Left Arm (+X)
-      const armL = isHor ? 0.27 : isMob ? 0.20 : 0.16;
-      drawArticulatedArm(gl3d, {
-        sx: 0.24, sy: isMob ? 0.38 : 0.32, sz: 0.02,
-        shX: j.lShX, shZ: -0.22, elbow: j.lElbow,
-        upLen: armL, foreLen: armL, rad: 0.10,
-        upOpts: { tint: bodyCol, flash }
-      });
-      // Right Arm + Signature Weapon (-X)
-      drawArticulatedArm(gl3d, {
-        sx: -0.24, sy: isMob ? 0.38 : 0.32, sz: 0.04,
-        shX: j.rShX, shZ: 0.22, elbow: j.rElbow,
-        upLen: armL, foreLen: armL, rad: 0.10,
-        upOpts: { tint: bodyCol, flash }
-      }, !isGib ? (g3, mL, st) => {
-        st.rotateX(1.05);
-        if (isLiz || isHor) {
-          g3.drawMesh(mL.swordBlade, st.top(), { tint: isHor ? "#a8b4c8" : "#a4b8b0", emissive: windUp > 0.2 ? "#ff527a" : "#225548", emissiveIntensity: windUp > 0.2 ? 0.75 : 0.3, texMode: 4, specPower: 76 });
-        } else if (isMob) {
-          st.scale(1.15, 1.45, 1.15);
-          drawUnit(g3, mL.cone, 0.16, 0.58, 0.16, { tint: "#3c291e", flash, texMode: 1 });
-          st.push(); st.translate(0, 0.26, 0); drawUnit(g3, mL.boulder, 0.22, 0.22, 0.22, { tint: "#6e7382", emissive: windUp > 0.2 ? "#ff4e6a" : "#000000", texMode: 4 }); st.pop();
+        // Left & Right Arms (+Bone claws on Gibdo wrists)
+        const armL = isHor ? 0.27 : isMob ? 0.20 : 0.16;
+        if (isGib) {
+          drawArticulatedArm(gl3d, {
+            sx: 0.24, sy: 0.32, sz: 0.02, shX: j.lShX, shZ: -0.22, elbow: j.lElbow, upLen: armL, foreLen: armL, rad: 0.095, upOpts: { tint: bodyCol, flash }
+          }, (g3, mL, st) => {
+            st.rotateX(0.8); drawUnit(g3, mL.cone, 0.04, 0.16, 0.04, { tint: "#ede2cb", flash });
+          });
         } else {
-          drawUnit(g3, mL.cone, 0.14, 0.50, 0.14, { tint: isElite ? "#3d3f4d" : "#7a593c", flash, texMode: 1 });
-          st.push(); st.translate(0, 0.24, 0); drawUnit(g3, mL.sphereLow, 0.16, 0.16, 0.16, { tint: isElite ? "#d6d9ea" : "#4b3828", texMode: 4 }); st.pop();
+          drawArticulatedArm(gl3d, {
+            sx: 0.24, sy: isMob ? 0.38 : 0.32, sz: 0.02,
+            shX: j.lShX, shZ: -0.22, elbow: j.lElbow,
+            upLen: armL, foreLen: armL, rad: 0.10,
+            upOpts: { tint: bodyCol, flash }
+          });
         }
-      } : null);
+        // Right Arm + Signature Weapon (-X)
+        drawArticulatedArm(gl3d, {
+          sx: -0.24, sy: isMob ? 0.38 : 0.32, sz: 0.04,
+          shX: j.rShX, shZ: 0.22, elbow: j.rElbow,
+          upLen: armL, foreLen: armL, rad: 0.10,
+          upOpts: { tint: bodyCol, flash }
+        }, !isGib ? (g3, mL, st) => {
+          st.rotateX(1.05);
+          if (isLiz || isHor) {
+            g3.drawMesh(mL.swordBlade, st.top(), { tint: isHor ? "#a8b4c8" : "#a4b8b0", emissive: windUp > 0.2 ? "#ff527a" : "#225548", emissiveIntensity: windUp > 0.2 ? 0.75 : 0.3, texMode: 4, specPower: 76 });
+          } else if (isMob) {
+            st.scale(1.15, 1.45, 1.15);
+            drawUnit(g3, mL.cone, 0.16, 0.58, 0.16, { tint: "#3c291e", flash, texMode: 1 });
+            st.push(); st.translate(0, 0.26, 0); drawUnit(g3, mL.boulder, 0.22, 0.22, 0.22, { tint: "#6e7382", emissive: windUp > 0.2 ? "#ff4e6a" : "#000000", texMode: 4 }); st.pop();
+          } else {
+            drawUnit(g3, mL.cone, 0.14, 0.50, 0.14, { tint: isElite ? "#3d3f4d" : "#7a593c", flash, texMode: 1 });
+            st.push(); st.translate(0, 0.24, 0); drawUnit(g3, mL.sphereLow, 0.16, 0.16, 0.16, { tint: isElite ? "#d6d9ea" : "#4b3828", texMode: 4 }); st.pop();
+          }
+        } : (g3, mL, st) => {
+          st.rotateX(0.8); drawUnit(g3, mL.cone, 0.045, 0.18, 0.045, { tint: "#ede2cb", flash });
+        });
 
-      // Detailed Head (Moblin snout, Horriblin rhino-horn, Bokoblin snout+tusks, Lizalfos, Gibdo)
+      // Detailed Head (ToTK Snouts, Curved Ridged Horns, Chameleon Fin Crest & Ears!)
       s.push();
       s.translate(0, isMob ? 0.52 : 0.44, 0.06);
       s.rotateY(j.headYaw);
       s.rotateX(j.headPitch);
-      drawUnit(gl3d, m.sphere, isMob ? 0.28 : 0.32, 0.28, isMob ? 0.36 : 0.34, { tint: bodyCol, flash });
+      drawUnit(gl3d, m.sphere, isMob ? 0.28 : 0.32, 0.28, isMob ? 0.36 : 0.34, { tint: bodyCol, flash, texMode: isGib ? 1 : 5 });
       if (isLiz) {
-        s.push(); s.translate(0, -0.02, 0.20); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.cone, 0.18, 0.30, 0.14, { tint: bodyCol, flash }); s.pop();
+        s.push(); s.translate(0, -0.02, 0.08); drawUnit(gl3d, m.snout, 0.95, 0.72, 1.15, { tint: bodyCol, flash, texMode: 5 }); s.pop();
+        s.push(); s.translate(0, 0.12, -0.05); s.rotateX(-0.45); drawUnit(gl3d, m.horn, 0.55, 0.52, 0.55, { tint: "#d9e858", flash, texMode: 5 }); s.pop();
       } else if (isGib) {
         s.push(); s.translate(0.06, -0.09, 0.17); s.rotateX(0.4); drawUnit(gl3d, m.cone, 0.05, 0.12, 0.05, { tint: "#ede2cb", flash }); s.pop();
         s.push(); s.translate(-0.06, -0.09, 0.17); s.rotateX(0.4); drawUnit(gl3d, m.cone, 0.05, 0.12, 0.05, { tint: "#ede2cb", flash }); s.pop();
       } else if (isHor) {
-        s.push(); s.translate(0, -0.02, 0.20); s.rotateX(0.95); drawUnit(gl3d, m.cone, 0.12, 0.32, 0.12, { tint: "#c49d72", texMode: 1, flash }); s.pop();
-        s.push(); s.translate(0.16, 0.06, 0); s.rotateZ(-0.9); drawUnit(gl3d, m.cone, 0.07, 0.18, 0.06, { tint: darkCol }); s.pop();
-        s.push(); s.translate(-0.16, 0.06, 0); s.rotateZ(0.9); drawUnit(gl3d, m.cone, 0.07, 0.18, 0.06, { tint: darkCol }); s.pop();
+        s.push(); s.translate(0, -0.03, 0.09); drawUnit(gl3d, m.snout, 0.92, 0.85, 0.72, { tint: darkCol, flash, texMode: 5 }); s.pop();
+        s.push(); s.translate(0, 0.06, 0.12); s.rotateX(0.75); drawUnit(gl3d, m.horn, 0.85, 0.75, 0.85, { tint: "#c49d72", texMode: 1, flash }); s.pop();
+        s.push(); s.translate(0.16, 0.06, 0); s.rotateZ(-0.9); drawUnit(gl3d, m.cone, 0.07, 0.18, 0.06, { tint: darkCol, texMode: 5 }); s.pop();
+        s.push(); s.translate(-0.16, 0.06, 0); s.rotateZ(0.9); drawUnit(gl3d, m.cone, 0.07, 0.18, 0.06, { tint: darkCol, texMode: 5 }); s.pop();
       } else if (isMob) {
-        s.push(); s.translate(0, -0.04, 0.20); drawUnit(gl3d, m.box, 0.16, 0.12, 0.22, { tint: darkCol, flash }); s.pop();
-        s.push(); s.translate(0, 0.20, 0.02); s.rotateX(0.28); drawUnit(gl3d, m.cone, 0.10, 0.34, 0.10, { tint: "#e8dfc8", flash }); s.pop();
-        s.push(); s.translate(0.18, 0.04, 0); s.rotateZ(-0.95); drawUnit(gl3d, m.cone, 0.09, 0.28, 0.07, { tint: bodyCol, flash }); s.pop();
-        s.push(); s.translate(-0.18, 0.04, 0); s.rotateZ(0.95); drawUnit(gl3d, m.cone, 0.09, 0.28, 0.07, { tint: bodyCol, flash }); s.pop();
+        s.push(); s.translate(0, -0.04, 0.08); drawUnit(gl3d, m.snout, 0.92, 0.88, 1.05, { tint: darkCol, flash, texMode: 5 }); s.pop();
+        s.push(); s.translate(0, 0.14, 0.02); s.rotateX(0.22); drawUnit(gl3d, m.horn, 0.85, 0.78, 0.85, { tint: "#e8dfc8", flash, texMode: 1 }); s.pop();
+        s.push(); s.translate(0.18, 0.04, 0); s.rotateZ(-0.95); drawUnit(gl3d, m.cone, 0.09, 0.28, 0.07, { tint: bodyCol, flash, texMode: 5 }); s.pop();
+        s.push(); s.translate(-0.18, 0.04, 0); s.rotateZ(0.95); drawUnit(gl3d, m.cone, 0.09, 0.28, 0.07, { tint: bodyCol, flash, texMode: 5 }); s.pop();
       } else {
-        s.push(); s.translate(0, -0.03, 0.17); drawUnit(gl3d, m.box, 0.15, 0.09, 0.10, { tint: darkCol, flash }); s.pop();
+        s.push(); s.translate(0, -0.04, 0.09); drawUnit(gl3d, m.snout, 0.82, 0.74, 0.62, { tint: darkCol, flash, texMode: 5 }); s.pop();
         s.push(); s.translate(0.05, -0.01, 0.22); drawUnit(gl3d, m.cone, 0.035, 0.07, 0.035, { tint: "#f5efe0" }); s.pop();
         s.push(); s.translate(-0.05, -0.01, 0.22); drawUnit(gl3d, m.cone, 0.035, 0.07, 0.035, { tint: "#f5efe0" }); s.pop();
-        s.push(); s.translate(0, 0.18, 0.04); s.rotateX(0.35);
-        drawUnit(gl3d, m.cone, isElite ? 0.11 : 0.09, isElite ? 0.34 : 0.26, 0.09, {
-          tint: isElite ? "#b8c6ff" : "#e8dfc8", emissive: isElite ? "#8050ff" : "#000000", emissiveIntensity: 0.45, texMode: 4, flash
+        s.push(); s.translate(0, 0.14, 0.02); s.rotateX(0.18);
+        drawUnit(gl3d, m.horn, isElite ? 1.02 : 0.76, isElite ? 0.90 : 0.68, isElite ? 1.02 : 0.76, {
+          tint: isElite ? "#b8c6ff" : "#e8dfc8", emissive: isElite ? "#8050ff" : "#000000", emissiveIntensity: 0.45, texMode: isElite ? 4 : 1, flash
         });
+        if (isElite) {
+          s.push(); s.translate(0, 0.28, 0.06); s.rotateZ(0.45); drawUnit(gl3d, m.box, 0.26, 0.07, 0.05, { tint: "#c8d6ff", emissive: "#9068ff", emissiveIntensity: 0.5, texMode: 4 }); s.pop();
+        }
         s.pop();
         const earWig = Math.sin(gameTime * 9 + wx) * 0.18 + wb * 0.14 * Math.sin(phase);
-        s.push(); s.translate(0.18, 0.04, 0); s.rotateZ(-1.0 + earWig); drawUnit(gl3d, m.cone, 0.08, 0.21, 0.06, { tint: bodyCol, flash }); s.pop();
-        s.push(); s.translate(-0.18, 0.04, 0); s.rotateZ(1.0 - earWig); drawUnit(gl3d, m.cone, 0.08, 0.21, 0.06, { tint: bodyCol, flash }); s.pop();
+        s.push(); s.translate(0.18, 0.04, 0); s.rotateZ(-1.0 + earWig); drawUnit(gl3d, m.cone, 0.08, 0.22, 0.06, { tint: bodyCol, flash, texMode: 5 }); s.pop();
+        s.push(); s.translate(-0.18, 0.04, 0); s.rotateZ(1.0 - earWig); drawUnit(gl3d, m.cone, 0.08, 0.22, 0.06, { tint: bodyCol, flash, texMode: 5 }); s.pop();
       }
       s.push(); s.translate(0.07, 0.03, 0.15); drawUnit(gl3d, m.sphereLow, 0.055, 0.055, 0.03, { tint: "#ffda58", emissive: isGib ? "#ff4e6a" : windUp > 0.2 ? "#ff2244" : "#ff9b20", emissiveIntensity: 0.95 }); s.pop();
       s.push(); s.translate(-0.07, 0.03, 0.15); drawUnit(gl3d, m.sphereLow, 0.055, 0.055, 0.03, { tint: "#ffda58", emissive: isGib ? "#ff4e6a" : windUp > 0.2 ? "#ff2244" : "#ff9b20", emissiveIntensity: 0.95 }); s.pop();
@@ -1384,7 +1546,7 @@
       s.push(); s.translate(0, 0.04, 0.32); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.cone, 0.14, 0.34, 0.14, { tint: "#6b7ea8", flash }); s.pop();
       s.push(); s.translate(0.06, 0.05, 0.25); drawUnit(gl3d, m.sphereLow, 0.05, 0.05, 0.03, { tint: "#ffe058", emissive: "#ff8822", emissiveIntensity: 1.1 }); s.pop();
       s.push(); s.translate(-0.06, 0.05, 0.25); drawUnit(gl3d, m.sphereLow, 0.05, 0.05, 0.03, { tint: "#ffe058", emissive: "#ff8822", emissiveIntensity: 1.1 }); s.pop();
-      drawChain2Seg(gl3d, 0, -0.02, -0.24, -1.25, j.tail, j.tail * 1.2, 0.08, 0.24, 0.22, 0.06, { tint: "#3b425c", flash });
+      drawChain2Seg(gl3d, 0, -0.02, -0.24, 1.25, j.tail, j.tail * 1.2, 0.08, 0.24, 0.22, 0.06, { tint: "#3b425c", flash });
       drawMultiJointWing(gl3d, 1, 0.96, j.wIn, j.wOut, 0, 0.92, { tint: "#485478", flash, doubleSided: true });
       drawMultiJointWing(gl3d, -1, 0.96, j.wIn, j.wOut, 0, 0.92, { tint: "#485478", flash, doubleSided: true });
       s.pop();
@@ -1484,7 +1646,7 @@
       drawArticulatedLeg(gl3d, { hx: -0.22, hy: 0.56, hz: -0.36, hipPitch: -j.galB * 0.8, kneePitch: 0.4, thighLen: 0.28, shinLen: 0.28, rad: 0.13, footForward: 0.03, thighOpts: { tint: "#1c181d", flash }, bootOpts: { tint: "#c9b89e" } });
 
       s.push(); s.translate(0, 0.64, 0); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.capsule, 0.48, 0.96, 0.42, { tint: "#2d282e", flash }); s.pop();
-      drawChain2Seg(gl3d, 0, 0.70, -0.52, -0.95, Math.sin(gameTime * 7) * 0.3, Math.sin(gameTime * 7 - 0.8) * 0.4, 0.12, 0.26, 0.28, 0.09, { tint: "#e8e8ee", flash });
+      drawChain2Seg(gl3d, 0, 0.70, -0.52, 0.95, Math.sin(gameTime * 7) * 0.3, Math.sin(gameTime * 7 - 0.8) * 0.4, 0.12, 0.26, 0.28, 0.09, { tint: "#e8e8ee", flash });
 
       s.push();
       s.translate(0, 0.78, 0.26);
@@ -1509,9 +1671,10 @@
         drawUnit(gl3d, m.cone, 0.12, 0.28, 0.12, { tint: mn % 2 === 0 ? "#f4eef6" : "#d9d2e0", flash });
         s.pop();
       }
-      s.push(); s.translate(0, -0.02, 0.14); drawUnit(gl3d, m.sphere, 0.30, 0.30, 0.30, { tint: "#382c32", flash }); s.pop();
-      s.push(); s.translate(0.18, 0.18, 0.02); s.rotateZ(-0.75); drawUnit(gl3d, m.cone, 0.11, 0.38, 0.11, { tint: "#d6cab8", texMode: 4 }); s.pop();
-      s.push(); s.translate(-0.18, 0.18, 0.02); s.rotateZ(0.75); drawUnit(gl3d, m.cone, 0.11, 0.38, 0.11, { tint: "#d6cab8", texMode: 4 }); s.pop();
+      s.push(); s.translate(0, -0.02, 0.14); drawUnit(gl3d, m.sphere, 0.30, 0.30, 0.30, { tint: "#382c32", flash, texMode: 5 }); s.pop();
+      s.push(); s.translate(0, -0.06, 0.18); drawUnit(gl3d, m.snout, 0.85, 0.78, 0.65, { tint: "#2f2429", flash, texMode: 5 }); s.pop();
+      s.push(); s.translate(0.18, 0.16, 0.02); s.rotateZ(-0.68); drawUnit(gl3d, m.horn, 0.85, 0.82, 0.85, { tint: "#d6cab8", texMode: 1 }); s.pop();
+      s.push(); s.translate(-0.18, 0.16, 0.02); s.rotateZ(0.68); drawUnit(gl3d, m.horn, 0.85, 0.82, 0.85, { tint: "#d6cab8", texMode: 1 }); s.pop();
       s.push(); s.translate(0.08, 0.02, 0.28); drawUnit(gl3d, m.sphereLow, 0.05, 0.05, 0.03, { tint: "#ff5522", emissive: "#ff2e10", emissiveIntensity: 1.4 }); s.pop();
       s.push(); s.translate(-0.08, 0.02, 0.28); drawUnit(gl3d, m.sphereLow, 0.05, 0.05, 0.03, { tint: "#ff5522", emissive: "#ff2e10", emissiveIntensity: 1.4 }); s.pop();
       s.pop();
@@ -1545,26 +1708,26 @@
 
       drawArticulatedLeg(gl3d, {
         hx: 0.12, hy: 0.22, hz: 0, hipPitch: j.hipL, kneePitch: j.kneeL,
-        thighLen: 0.15, shinLen: 0.15, rad: 0.10, thighOpts: { tint: "#3b4e48", flash, texMode: 4 }
+        thighLen: 0.15, shinLen: 0.15, rad: 0.10, thighOpts: { tint: "#3b4e48", flash, texMode: 6 }
       });
       drawArticulatedLeg(gl3d, {
         hx: -0.12, hy: 0.22, hz: 0, hipPitch: j.hipR, kneePitch: j.kneeR,
-        thighLen: 0.15, shinLen: 0.15, rad: 0.10, thighOpts: { tint: "#3b4e48", flash, texMode: 4 }
+        thighLen: 0.15, shinLen: 0.15, rad: 0.10, thighOpts: { tint: "#3b4e48", flash, texMode: 6 }
       });
 
       s.push();
       s.translate(0, 0.38, 0);
       s.rotateY(j.waistY);
-      drawUnit(gl3d, m.cyl, 0.35, 0.45, 0.31, { tint: isCap ? "#344642" : "#445c56", flash, specPower: 64, texMode: 4 });
-      s.push(); s.translate(0, 0.04, 0.16); drawUnit(gl3d, m.sphereLow, 0.08, 0.08, 0.04, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 1.0 }); s.pop();
+      drawUnit(gl3d, m.cyl, 0.35, 0.45, 0.31, { tint: isCap ? "#344642" : "#445c56", flash, specPower: 64, texMode: 6 });
+      s.push(); s.translate(0, 0.04, 0.16); drawUnit(gl3d, m.sphereLow, 0.08, 0.08, 0.04, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 1.05 }); s.pop();
 
       drawArticulatedArm(gl3d, {
         sx: 0.24, sy: 0.16, sz: 0, shX: j.lShX, shZ: -0.22, elbow: j.lElbow,
-        upLen: 0.16, foreLen: 0.16, rad: 0.095, shoulderOpts: { tint: "#e4c36d", texMode: 4 }, upOpts: { tint: "#546e66", flash, texMode: 4 }
+        upLen: 0.16, foreLen: 0.16, rad: 0.095, shoulderOpts: { tint: "#e4c36d", texMode: 4 }, upOpts: { tint: "#546e66", flash, texMode: 6 }
       });
       drawArticulatedArm(gl3d, {
         sx: -0.24, sy: 0.16, sz: 0, shX: j.rShX, shZ: 0.22, elbow: j.rElbow,
-        upLen: 0.16, foreLen: 0.16, rad: 0.095, shoulderOpts: { tint: "#e4c36d", texMode: 4 }, upOpts: { tint: "#546e66", flash, texMode: 4 }
+        upLen: 0.16, foreLen: 0.16, rad: 0.095, shoulderOpts: { tint: "#e4c36d", texMode: 4 }, upOpts: { tint: "#546e66", flash, texMode: 6 }
       }, (g3, mL, st) => {
         st.rotateX(Math.PI * 0.4);
         st.scale(0.88, 0.78, 0.88);
@@ -1574,7 +1737,9 @@
       s.push();
       s.translate(0, 0.34, 0);
       s.rotateX(j.headPitch);
-      drawUnit(gl3d, m.prism, 0.42, 0.36, 0.42, { tint: "#607c74", flash, texMode: 4 });
+      drawUnit(gl3d, m.prism, 0.42, 0.36, 0.42, { tint: "#607c74", flash, texMode: 6 });
+      s.push(); s.translate(0.14, 0.14, 0); s.rotateZ(-0.4); drawUnit(gl3d, m.horn, 0.48, 0.46, 0.48, { tint: "#e4c36d", texMode: 6 }); s.pop();
+      s.push(); s.translate(-0.14, 0.14, 0); s.rotateZ(0.4); drawUnit(gl3d, m.horn, 0.48, 0.46, 0.48, { tint: "#e4c36d", texMode: 6 }); s.pop();
       s.push(); s.translate(0, 0.02, 0.18); drawUnit(gl3d, m.sphereLow, 0.09, 0.09, 0.04, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 1.15 }); s.pop();
       s.push(); s.translate(0, 0.25, 0); s.rotateX(Math.PI * 0.5); s.rotateZ(gameTime * 3); drawUnit(gl3d, m.torus, 0.38, 0.38, 0.38, { tint: "#e4c36d", emissive: "#4ff2c4", emissiveIntensity: 0.45, texMode: 4 }); s.pop();
       s.pop();
@@ -1747,7 +1912,7 @@
       s.push(); s.translate(0, -0.02, 0.16); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.cone, 0.12, 0.18, 0.12, { tint: "#a8ffff", emissive: "#48f0ff", emissiveIntensity: 0.8 }); s.pop();
       s.pop();
 
-      drawChain2Seg(gl3d, 0, 0.36, -0.26, -0.95, j.tail1, j.tail2, 0.08, 0.18, 0.18, 0.07, wolfOpts);
+      drawChain2Seg(gl3d, 0, 0.36, -0.26, 0.95, j.tail1, j.tail2, 0.08, 0.18, 0.18, 0.07, wolfOpts);
     } else if (sum.kind === "bomb") {
       const pulse = 1 + Math.sin(gameTime * 22) * 0.14;
       s.translate(0, 0.3, 0);
@@ -1826,10 +1991,21 @@
       tYaw = 0.24 - 0.65 * ch;
     }
 
-    const tShieldX = link.shielding ? -0.14 : -0.42;
-    const tShieldY = link.shielding ? -0.16 : -0.38;
-    const tShieldZ = link.shielding ? -0.40 : -0.56;
-    const tShieldRotY = link.shielding ? 0.18 : 0.85;
+    const showFpBow = !isSwinging && (link.bowDrawing || link.weaponMode === "bow");
+    const fpPull = link.bowDrawing ? (link.bowCharge || 0) : 0;
+    if (showFpBow) {
+      tSwordX = link.bowDrawing ? 0.16 : 0.30;
+      tSwordY = link.bowDrawing ? -0.10 + bobY * 0.2 : -0.34;
+      tSwordZ = link.bowDrawing ? -0.34 + fpPull * 0.16 : -0.52;
+      tPitch = -1.28;
+      tYaw = -0.35;
+      tRoll = 0.08;
+    }
+
+    const tShieldX = showFpBow ? (link.bowDrawing ? -0.14 : -0.28) : (link.shielding ? -0.14 : -0.42);
+    const tShieldY = showFpBow ? (link.bowDrawing ? -0.05 : -0.15) : (link.shielding ? -0.16 : -0.38);
+    const tShieldZ = showFpBow ? (link.bowDrawing ? -0.45 : -0.52) : (link.shielding ? -0.40 : -0.56);
+    const tShieldRotY = showFpBow ? (link.bowDrawing ? -0.10 : 0.32) : (link.shielding ? 0.18 : 0.85);
 
     const vj = dampPose(anim.j, {
       fpSX: tSwordX, fpSY: tSwordY, fpSZ: tSwordZ,
@@ -1841,7 +2017,7 @@
     s.reset();
     s.top().set(camToWorldMat);
 
-    // Right Forearm + Master Sword (or Broken Shard Hilt)
+    // Right Forearm + Master Sword (or Broken Shard Hilt, or Draw Hand in Bow Mode)
     const fpTunicColor = (window.ZeldaCloud && window.ZeldaCloud.profile && window.ZeldaCloud.profile.tunicColor) || "#238be0";
     s.push();
     s.translate(vj.fpSX + bobX, vj.fpSY - bobY, vj.fpSZ);
@@ -1854,30 +2030,32 @@
     s.translate(0, -0.14, 0.16);
     s.rotateX(Math.PI * 0.5);
     drawUnit(gl3d, m.capsule, 0.11, 0.28, 0.11, { tint: fpTunicColor });
-    s.push(); s.translate(0, -0.10, 0); drawUnit(gl3d, m.cyl, 0.12, 0.12, 0.12, { tint: "#1e3a38", emissive: "#4ff2c4", emissiveIntensity: zonaiGlow, texMode: 4 }); s.pop();
+    s.push(); s.translate(0, -0.10, 0); drawUnit(gl3d, m.cyl, 0.12, 0.12, 0.12, { tint: "#1e3a38", emissive: "#4ff2c4", emissiveIntensity: zonaiGlow, texMode: 6 }); s.pop();
     s.push(); s.translate(0, -0.15, 0); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.torus, 0.085, 0.085, 0.085, { tint: "#e4c36d", emissive: "#4ff2c4", emissiveIntensity: zonaiGlow }); s.pop();
     s.pop();
-    if (link.swordBroken) {
-      drawUnit(gl3d, m.cyl, 0.04, 0.20, 0.04, { tint: "#184688" });
-      s.push(); s.translate(0, 0.10, 0); drawUnit(gl3d, m.box, 0.24, 0.05, 0.06, { tint: "#e6c45c" }); s.pop();
-      s.push(); s.translate(0, 0.12, 0); s.scale(0.8, 0.22, 0.8); gl3d.drawMesh(m.swordBlade, s.top(), { tint: "#95a8b8", emissive: "#ff3b5c", emissiveIntensity: 0.65 }); s.pop();
-    } else {
-      s.push();
-      s.translate(0, 0.14, 0);
-      s.scale(0.68, 0.64, 0.68);
-      gl3d.drawMesh(m.masterSword, s.top(), {
-        tint: "#ffffff",
-        emissive: isSwinging ? "#4ff2c4" : "#188878",
-        emissiveIntensity: isSwinging ? 0.95 : 0.25,
-        specPower: 96,
-        rim: 0.9,
-        texMode: 4
-      });
-      s.pop();
+    if (!showFpBow) {
+      if (link.swordBroken) {
+        drawUnit(gl3d, m.cyl, 0.04, 0.20, 0.04, { tint: "#184688" });
+        s.push(); s.translate(0, 0.10, 0); drawUnit(gl3d, m.box, 0.24, 0.05, 0.06, { tint: "#e6c45c" }); s.pop();
+        s.push(); s.translate(0, 0.12, 0); s.scale(0.8, 0.22, 0.8); gl3d.drawMesh(m.swordBlade, s.top(), { tint: "#95a8b8", emissive: "#ff3b5c", emissiveIntensity: 0.65 }); s.pop();
+      } else {
+        s.push();
+        s.translate(0, 0.14, 0);
+        s.scale(0.68, 0.64, 0.68);
+        gl3d.drawMesh(m.masterSword, s.top(), {
+          tint: "#ffffff",
+          emissive: isSwinging ? "#4ff2c4" : "#188878",
+          emissiveIntensity: isSwinging ? 0.95 : 0.25,
+          specPower: 96,
+          rim: 0.9,
+          texMode: 4
+        });
+        s.pop();
+      }
     }
     s.pop();
 
-    // Left Forearm Sleeve, Bracer Strap + Tapered Hylian Shield
+    // Left Forearm Sleeve, Bracer Strap + Hero Bow / Tapered Hylian Shield
     s.push();
     s.translate(vj.fpLX - bobX, vj.fpLY - bobY, vj.fpLZ);
     s.rotateY(vj.fpLRY);
@@ -1887,15 +2065,40 @@
     drawUnit(gl3d, m.capsule, 0.105, 0.26, 0.105, { tint: fpTunicColor });
     s.push(); s.translate(0, -0.10, 0); drawUnit(gl3d, m.cyl, 0.115, 0.09, 0.115, { tint: "#5a3922" }); s.pop();
     s.pop();
-    const parryGlow = link.parryWindow > 0 ? "#4ff2c4" : "#000000";
-    s.scale(0.88, 0.88, 0.88);
-    gl3d.drawMesh(m.hylianShield, s.top(), {
-      tint: "#ffffff",
-      emissive: parryGlow,
-      emissiveIntensity: link.parryWindow > 0 ? 0.85 : 0.05,
-      specPower: 78,
-      texMode: 4
-    });
+    if (showFpBow) {
+      s.rotateZ(link.bowDrawing ? -0.26 : -0.14);
+      s.rotateY(Math.PI);
+      s.scale(0.56, 0.56, 0.56);
+      gl3d.drawMesh(m.heroBow, s.top(), {
+        tint: "#ffffff",
+        emissive: fpPull >= 0.85 ? "#4ff2c4" : "#12423a",
+        emissiveIntensity: link.bowDrawing ? (0.35 + fpPull * 0.65) : 0.12,
+        specPower: 74,
+        texMode: 4
+      });
+      if (link.bowDrawing) {
+        s.push();
+        s.translate(0, 0, 0.08 - fpPull * 0.34);
+        s.scale(0.86, 0.86, 0.86);
+        gl3d.drawMesh(m.arrow, s.top(), {
+          tint: "#ffffff",
+          emissive: fpPull >= 0.85 ? "#4ff2c4" : "#245548",
+          emissiveIntensity: 0.45 + fpPull * 0.6,
+          specPower: 74
+        });
+        s.pop();
+      }
+    } else {
+      const parryGlow = link.parryWindow > 0 ? "#4ff2c4" : "#000000";
+      s.scale(0.88, 0.88, 0.88);
+      gl3d.drawMesh(m.hylianShield, s.top(), {
+        tint: "#ffffff",
+        emissive: parryGlow,
+        emissiveIntensity: link.parryWindow > 0 ? 0.85 : 0.05,
+        specPower: 78,
+        texMode: 4
+      });
+    }
     s.pop();
 
     // Divine Wing Edges visible at peripheral view when Flying!
@@ -1962,12 +2165,135 @@
     s.pop();
   }
 
+  function drawZonaiPartMesh(gl3d, m, s, kind, gameTime, active, opts = {}) {
+    const texOpts = {
+      tint: opts.tint || "#ffffff",
+      emissive: opts.emissive || "#000000",
+      emissiveIntensity: opts.emissiveIntensity || 0,
+      specPower: opts.specPower ?? 52,
+      texMode: 6
+    };
+    if (kind === "fan") {
+      s.push();
+      if (active) s.rotateY(gameTime * 18);
+      gl3d.drawMesh(m.zonaiFan, s.top(), { ...texOpts, emissive: opts.emissive || (active ? "#4ff2c4" : "#124238"), emissiveIntensity: opts.emissiveIntensity || (active ? 0.65 : 0.22) });
+      s.pop();
+    } else if (kind === "wheel") {
+      s.push();
+      s.translate(0, 0.34, 0);
+      s.rotateZ(Math.PI * 0.5);
+      if (active) s.rotateY(gameTime * 11);
+      gl3d.drawMesh(m.zonaiWheel, s.top(), texOpts);
+      s.pop();
+    } else if (kind === "wing") {
+      s.push();
+      s.scale(1.15, 1.0, 1.15);
+      gl3d.drawMesh(m.zonaiWing, s.top(), texOpts);
+      s.pop();
+    } else if (kind === "stick") {
+      gl3d.drawMesh(m.zonaiStick, s.top(), { ...texOpts, emissive: opts.emissive || "#2bf2d4", emissiveIntensity: opts.emissiveIntensity || 0.38 });
+    } else if (kind === "flame" || kind === "shock") {
+      const ec = kind === "flame" ? "#ff7b24" : "#58e8ff";
+      gl3d.drawMesh(m.zonaiEmitter, s.top(), { ...texOpts, emissive: opts.emissive || ec, emissiveIntensity: opts.emissiveIntensity || (active ? 0.95 : 0.42) });
+    } else if (kind === "balloon") {
+      gl3d.drawMesh(m.zonaiBalloon, s.top(), texOpts);
+    } else {
+      gl3d.drawMesh(m.zonaiSled, s.top(), texOpts);
+    }
+  }
+
+  function drawRecallHalo3D(gl3d, m, s, wx, y, wz, gameTime) {
+    s.push();
+    s.translate(wx, y, wz);
+    s.rotateX(Math.PI * 0.5);
+    s.rotateZ(gameTime * 3.8);
+    drawUnit(gl3d, m.torus, 1.15, 1.15, 0.55, { tint: "#ffe058", emissive: "#f4c832", emissiveIntensity: 1.15 });
+    s.push();
+    s.rotateZ(0.78);
+    drawUnit(gl3d, m.box, 1.05, 0.06, 0.06, { tint: "#fff2a8", emissive: "#ffe058", emissiveIntensity: 1.0 });
+    s.pop();
+    s.pop();
+  }
+
+  function drawZonaiPart3D(gl3d, pt, groundY, gameTime, isHeld, isSnap) {
+    const m = gl3d.meshes;
+    const s = gl3d.stack;
+    const wx = pt.x / TILE_SIZE;
+    const wz = pt.y / TILE_SIZE;
+    const elev = (pt.flyZ || 0) * 0.06;
+    const rotY = Math.PI * 0.5 - (pt.angle || 0);
+    s.push();
+    s.translate(wx, groundY + elev + 0.06, wz);
+    s.rotateY(rotY);
+    const uhCol = isHeld || isSnap ? "#52ff75" : pt.recalledTimer > 0 ? "#ffe058" : "#000000";
+    const uhInt = isHeld ? 0.72 : isSnap ? 0.95 : pt.recalledTimer > 0 ? 0.65 : 0;
+    drawZonaiPartMesh(gl3d, m, s, pt.kind, gameTime, false, { emissive: uhCol, emissiveIntensity: uhInt });
+    s.pop();
+    if (pt.recalledTimer > 0) {
+      drawRecallHalo3D(gl3d, m, s, wx, groundY + elev + 0.85, wz, gameTime);
+    }
+  }
+
+  function drawZonaiVehicle3D(gl3d, veh, groundY, gameTime, isHeld, isSnap) {
+    const m = gl3d.meshes;
+    const s = gl3d.stack;
+    const wx = veh.x / TILE_SIZE;
+    const wz = veh.y / TILE_SIZE;
+    const elev = (veh.flyZ || 0) * 0.06;
+    const rotY = Math.PI * 0.5 - (veh.angle || 0);
+    const spd = Math.hypot(veh.vx || 0, veh.vy || 0);
+
+    s.push();
+    s.translate(wx, groundY + elev + 0.08, wz);
+    s.rotateY(rotY);
+    // Slight forward aero pitch when flying fast!
+    if (elev > 0.15 && spd > 25) s.rotateX(0.08);
+
+    const uhEm = isHeld || isSnap ? "#52ff75" : veh.recalledTimer > 0 ? "#ffe058" : "#000000";
+    const uhInt = isHeld ? 0.65 : isSnap ? 0.9 : veh.recalledTimer > 0 ? 0.58 : 0;
+
+    // Draw every component + shimmering ToTK Lime-Green Ultrahand Adhesive Glue Webs between adjacent parts!
+    veh.parts.forEach((p, idx) => {
+      s.push();
+      s.translate(p.ox, p.oy, p.oz);
+      drawZonaiPartMesh(gl3d, m, s, p.kind, gameTime, veh.active, {
+        emissive: uhInt > 0 ? uhEm : undefined,
+        emissiveIntensity: uhInt > 0 ? uhInt : undefined
+      });
+      s.pop();
+
+      if (idx > 0) {
+        const prev = veh.parts[0];
+        const mx = (p.ox + prev.ox) * 0.5;
+        const my = (p.oy + prev.oy) * 0.5 + 0.12;
+        const mz = (p.oz + prev.oz) * 0.5;
+        const pulse = 0.72 + Math.sin(gameTime * 6 + idx) * 0.25;
+        s.push();
+        s.translate(mx, my, mz);
+        drawUnit(gl3d, m.sphereLow, 0.22, 0.18, 0.22, {
+          tint: "#58ff72",
+          emissive: "#48ff66",
+          emissiveIntensity: 0.95 * pulse
+        });
+        s.pop();
+      }
+    });
+
+    s.pop();
+
+    if (veh.recalledTimer > 0) {
+      drawRecallHalo3D(gl3d, m, s, wx, groundY + elev + 1.15, wz, gameTime);
+    }
+  }
+
   window.ZeldaRigs3D = {
     drawLink3D,
     drawSageOrNpc3D,
     drawGanondorf3D,
     drawEnemy3D,
     drawSummon3D,
+    drawZonaiPart3D,
+    drawZonaiVehicle3D,
     drawRemotePlayer3D,
     drawFirstPersonViewmodel,
     drawUnit,

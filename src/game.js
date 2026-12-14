@@ -14,6 +14,9 @@
 
       this.map = new CavernMap();
       this.abilities = new window.ZeldaAbilities(this);
+      this.zonai = window.ZeldaZonai ? new window.ZeldaZonai.ZonaiSystem(this) : null;
+      this.builtZonaiVehicle = false;
+      this.rodeZonaiVehicle = false;
 
       this.started = false;
       this.paused = false;
@@ -84,6 +87,9 @@
 
       this.cinematicScene = null;
       this.cinematicTimer = 0;
+      this.builtZonaiVehicle = false;
+      this.rodeZonaiVehicle = false;
+      if (this.zonai) this.zonai.reset();
 
       // Dialogue queue state
       this.dialogueQueue = [];
@@ -208,6 +214,7 @@
           if (e.code === "Escape") {
             this.ui.closeAccountModal();
             this.ui.closeCookingModal();
+            if (this.ui.closeZonaiModal) this.ui.closeZonaiModal();
           }
           return;
         }
@@ -267,9 +274,35 @@
           this.abilities.castSummon();
         }
 
+        // L = Toggle Side Quest Log
+        if (e.code === "KeyL" && !e.repeat) {
+          e.preventDefault();
+          if (this.ui && this.ui.toggleSideQuestLog) {
+            this.ui.toggleSideQuestLog();
+          }
+        }
+
         // R = Cast Terraform
         if (e.code === "KeyR" && !e.repeat) {
           this.abilities.castTerraform();
+        }
+
+        // U = Toggle Rauru Ultrahand; Y = Cast Sonia Recall; T = Zonai Vehicle / Capsule Menu
+        if (e.code === "KeyU" && !e.repeat && this.zonai) {
+          e.preventDefault();
+          this.zonai.toggleUltrahand();
+        }
+        if (e.code === "KeyY" && !e.repeat && this.zonai) {
+          e.preventDefault();
+          this.zonai.castRecall();
+        }
+        if (e.code === "KeyT" && !e.repeat) {
+          e.preventDefault();
+          if (this.hasZonaiPowers() && this.ui && this.ui.openZonaiModal) {
+            this.ui.openZonaiModal(false);
+          } else {
+            this.showToast("Rauru's Zonai Builder unlocks on the Great Sky Islands!");
+          }
         }
 
         // 1-4 Select Summon
@@ -278,11 +311,22 @@
         if (e.code === "Digit3") this.selectSummon("bomb");
         if (e.code === "Digit4") this.selectSummon("beacon");
 
-        // Z / X Cycle Terraform Mode
+        // Z / X Rotate Ultrahand Held Part OR Cycle Terraform Mode
         if ((e.code === "KeyZ" || e.code === "KeyX") && !e.repeat) {
-          if (this.hasSwordPowers()) {
+          if (this.zonai && this.zonai.ultrahand.active) {
+            this.zonai.rotateHeld(e.code === "KeyX" ? 1 : -1);
+          } else if (this.hasSwordPowers()) {
             this.cycleTerraMode(e.code === "KeyX" ? 1 : -1);
           }
+        }
+
+        // Tab or B = Toggle Sword / Bow Weapon Mode; Hold G = Quick Bow Shot
+        if ((e.code === "Tab" || e.code === "KeyB") && !e.repeat) {
+          e.preventDefault();
+          Entities.toggleWeaponMode(this);
+        }
+        if (e.code === "KeyG" && !e.repeat) {
+          Entities.startBowDraw(this);
         }
 
         // H = Quick Heal (Hearty Apple or Fairy Tonic)
@@ -304,29 +348,41 @@
           this.resetCamera3D();
         }
 
-        // F = Talk / Open Chest / Read Mural / Pray at Shrine; Space = Fly/Glide (once Wings unlocked) or Interact
+        // F = Talk / Open Chest / Use Dispenser / Board or Dismount Zonai Vehicle; Space = Fly/Glide or Hover Vehicle
         if (e.code === "KeyF" && !e.repeat) {
           e.preventDefault();
-          if (this.nearbyInteract) {
+          if (this.link.mountedVehicleId && this.zonai) {
+            this.zonai.dismountVehicle();
+          } else if (this.nearbyInteract) {
             this.nearbyInteract();
           }
         }
         if (e.code === "Space" && !e.repeat) {
           e.preventDefault();
-          if (this.link.wingsUnlocked) {
+          if (this.link.mountedVehicleId) {
+            // Space controls vertical hover/lift while piloting a Zonai craft
+          } else if (this.link.wingsUnlocked) {
             Entities.toggleFlight(this);
           } else if (this.nearbyInteract) {
             this.nearbyInteract();
           }
         }
 
-        // Keyboard fallback for Sword (J) & Shield (K)
+        // Keyboard fallback for Sword / Bow (J) & Shield (K)
         if (e.code === "KeyJ" && !e.repeat) {
-          this.attackHeld = true;
-          this.link.spinCharge = 0;
-          Entities.triggerMasterSword(this, false);
+          if (this.link.weaponMode === "bow") {
+            Entities.startBowDraw(this);
+          } else {
+            this.attackHeld = true;
+            this.link.spinCharge = 0;
+            Entities.triggerMasterSword(this, false);
+          }
         }
         if (e.code === "KeyK") {
+          if (this.link.bowDrawing) {
+            this.link.bowDrawing = false;
+            this.link.bowCharge = 0;
+          }
           if (!this.link.shielding) {
             this.link.shielding = true;
             this.link.parryWindow = 0.24;
@@ -336,12 +392,19 @@
 
       window.addEventListener("keyup", (e) => {
         this.keys[e.code] = false;
-        if (e.code === "KeyJ" && this.attackHeld) {
-          this.attackHeld = false;
-          if (this.started && !this.paused && !this.dialogueActive && this.link.spinCharge >= 0.55) {
-            Entities.triggerMasterSword(this, true);
+        if (e.code === "KeyG") {
+          Entities.releaseBowArrow(this);
+        }
+        if (e.code === "KeyJ") {
+          if (this.link.bowDrawing) {
+            Entities.releaseBowArrow(this);
+          } else if (this.attackHeld) {
+            this.attackHeld = false;
+            if (this.started && !this.paused && !this.dialogueActive && this.link.spinCharge >= 0.55) {
+              Entities.triggerMasterSword(this, true);
+            }
+            this.link.spinCharge = 0;
           }
-          this.link.spinCharge = 0;
         }
         if (e.code === "KeyK") {
           this.link.shielding = false;
@@ -393,10 +456,18 @@
         }
         window.ZeldaAudio.ensureContext();
         if (e.button === 0) {
-          this.attackHeld = true;
-          this.link.spinCharge = 0;
-          Entities.triggerMasterSword(this, false);
+          if (this.link.weaponMode === "bow") {
+            Entities.startBowDraw(this);
+          } else {
+            this.attackHeld = true;
+            this.link.spinCharge = 0;
+            Entities.triggerMasterSword(this, false);
+          }
         } else if (e.button === 2) {
+          if (this.link.bowDrawing) {
+            this.link.bowDrawing = false;
+            this.link.bowCharge = 0;
+          }
           this.link.shielding = true;
           this.link.parryWindow = 0.24;
         }
@@ -406,12 +477,16 @@
         if (this.orbitDrag.active && (e.button === 1 || e.button === 0)) {
           this.orbitDrag.active = false;
         }
-        if (e.button === 0 && this.attackHeld) {
-          this.attackHeld = false;
-          if (this.started && !this.paused && !this.dialogueActive && this.link.spinCharge >= 0.55) {
-            Entities.triggerMasterSword(this, true);
+        if (e.button === 0) {
+          if (this.link.bowDrawing) {
+            Entities.releaseBowArrow(this);
+          } else if (this.attackHeld) {
+            this.attackHeld = false;
+            if (this.started && !this.paused && !this.dialogueActive && this.link.spinCharge >= 0.55) {
+              Entities.triggerMasterSword(this, true);
+            }
+            this.link.spinCharge = 0;
           }
-          this.link.spinCharge = 0;
         } else if (e.button === 2) {
           this.link.shielding = false;
         }
@@ -524,6 +599,9 @@
       };
       this.cinematicScene = null;
       this.cinematicTimer = 0;
+      this.builtZonaiVehicle = false;
+      this.rodeZonaiVehicle = false;
+      if (this.zonai) this.zonai.reset();
 
       this.camera.x = this.link.x;
       this.camera.y = this.link.y - 32;
@@ -573,6 +651,12 @@
       this.showToast("Tutorial skipped — Ganondorf enters full duel speed!");
     }
 
+    hasZonaiPowers() {
+      if (!this.map) return false;
+      if (this.map.region !== "cavern") return true;
+      return Boolean(this.flags && (this.flags.skyAwakened || this.flags.hyruleEntered));
+    }
+
     releasePointerLock() {
       if (document.pointerLockElement && document.exitPointerLock) {
         try { document.exitPointerLock(); } catch (_) {}
@@ -586,6 +670,9 @@
       this.dialogueActive = false;
       this.cinematicScene = null;
       this.cinematicTimer = 0;
+      this.builtZonaiVehicle = false;
+      this.rodeZonaiVehicle = false;
+      if (this.zonai) this.zonai.reset();
       this.ui.setPauseVisible(false);
       this.ui.renderDialogue(null, "", false);
       this.ui.showTitle(true);
@@ -704,6 +791,10 @@
       this.activeVows.add("rauru");
       this.recalcBatteryMax();
       this.link.energy = this.link.maxEnergy;
+      if (this.zonai) {
+        this.zonai.reset();
+        this.zonai.ensureRegionInitialDevices();
+      }
 
       this.camera.x = this.link.x;
       this.camera.y = this.link.y;
@@ -865,6 +956,9 @@
       }
       this.dialogueIndex += 1;
       this.dialogueCharCount = 0;
+      if (window.ZeldaAudio && window.ZeldaAudio.dialogueAdvance) {
+        window.ZeldaAudio.dialogueAdvance();
+      }
       if (this.dialogueIndex >= this.dialogueQueue.length) {
         this.endDialogue();
       } else {
@@ -1158,7 +1252,7 @@
           this.inventory.monster_horn = (this.inventory.monster_horn || 0) + 1;
           this.showToast("Defeated the Captain Construct! +1 Horn");
         } else {
-          this.pickups.push({ kind: Math.random() < 0.45 ? "heart" : "rupee", x: e.x, y: e.y, value: 8 });
+          this.pickups.push({ kind: Math.random() < 0.3 ? "arrows" : Math.random() < 0.5 ? "heart" : "rupee", x: e.x, y: e.y, value: Math.random() < 0.3 ? 5 : 8 });
           if (Math.random() < 0.55) {
             const dropPool = ["monster_horn", "hylian_shroom", "mighty_banana", "endura_carrot", "rock_roast", "sunshroom"];
             const dropId = dropPool[Math.floor(Math.random() * dropPool.length)];
@@ -1428,9 +1522,25 @@
       this.nearbyPrompt = null;
       this.nearbyInteract = null;
 
+      if (link.mountedVehicleId && this.zonai) {
+        this.nearbyPrompt = "[F] Dismount Zonai Vehicle";
+        this.nearbyInteract = () => this.zonai.dismountVehicle();
+        return;
+      }
+
       // Check Chests & Lore Tablets
       for (const p of this.map.props) {
         const d = Math.hypot(p.x - link.x, p.y - link.y);
+        if (p.type === "zonai_dispenser" && d < 68) {
+          this.nearbyPrompt = "[F] Zonai Capsule Dispenser & Autobuild";
+          this.nearbyInteract = () => {
+            try { window.ZeldaAudio.dispenserGacha(); } catch (_) {}
+            if (this.ui && this.ui.openZonaiModal) {
+              this.ui.openZonaiModal(true);
+            }
+          };
+          return;
+        }
         if (p.type === "chest" && !p.opened && d < 52) {
           this.nearbyPrompt = "[F] Open Treasure Chest";
           this.nearbyInteract = () => {
@@ -1900,6 +2010,16 @@
         }
       }
 
+      // Check Nearby Assembled Zonai Contraption / Vehicle
+      if (this.zonai) {
+        const nearVeh = this.zonai.findNearbyVehicleInteract();
+        if (nearVeh) {
+          this.nearbyPrompt = `[F] Board ${nearVeh.name || "Zonai Craft"}`;
+          this.nearbyInteract = () => this.zonai.mountOrToggleVehicle(nearVeh);
+          return;
+        }
+      }
+
       // Check Hyrule Castle Chasm (in Hyrule Open World)
       const chasmLm = (window.ZeldaWorld && window.ZeldaWorld.LANDMARKS && window.ZeldaWorld.LANDMARKS.chasm) || { tx: 180, ty: 68 };
       if (this.map.region === "hyrule" && Math.hypot(link.x - (chasmLm.tx + 0.5) * TILE_SIZE, link.y - (chasmLm.ty + 0.5) * TILE_SIZE) < 8.5 * TILE_SIZE) {
@@ -1980,7 +2100,7 @@
       const shopItems = window.ZeldaData.SHOP_ITEMS || [];
       const choices = shopItems.map((entry) => {
         const item = window.ZeldaData.ITEMS[entry.id];
-        const held = this.inventory[entry.id] || 0;
+        const held = entry.id === "arrow_bundle_10" ? (this.link.arrows || 0) : (this.inventory[entry.id] || 0);
         return {
           label: `${item.icon} ${item.name} (${entry.price}💎 · x${held})`,
           action: () => {
@@ -1990,9 +2110,14 @@
               return;
             }
             this.rupees -= entry.price;
-            this.inventory[entry.id] = (this.inventory[entry.id] || 0) + 1;
+            if (entry.id === "arrow_bundle_10") {
+              this.link.arrows = (this.link.arrows || 0) + (item.arrowCount || 10);
+              this.showToast(`Bought +${item.arrowCount || 10} Arrows (Total: ${this.link.arrows})!`);
+            } else {
+              this.inventory[entry.id] = (this.inventory[entry.id] || 0) + 1;
+              this.showToast(`Bought ${item.name}!`);
+            }
             window.ZeldaAudio.pickupRupee();
-            this.showToast(`Bought ${item.name}!`);
             this.openShopDialogue(npc);
           }
         };
@@ -2186,6 +2311,18 @@
           }
         );
       }
+      if (this.hasZonaiPowers()) {
+        const vehBuilt = Boolean(this.builtZonaiVehicle || (this.zonai && this.zonai.vehicles.length > 0));
+        quests.push({
+          id: "zonai_engineering",
+          cat: "side",
+          done: vehBuilt && Boolean(this.rodeZonaiVehicle),
+          title: "Zonai Engineering: Ultrahand & Vehicles",
+          progress: vehBuilt ? (this.rodeZonaiVehicle ? "Crafted & Piloted" : "Vehicle Ready [F]") : "Craft or Press [T]",
+          desc: "Lift Zonai Parts with Ultrahand [U], snap-fuse custom Hoverbikes & Tanks, rewind hazards with Recall [Y], or Autobuild via [T].",
+          hint: "Zonai Dispensers at Sky Isle & Lookout Landing"
+        });
+      }
       return quests;
     }
 
@@ -2209,6 +2346,8 @@
           lightBlessings: this.link.lightBlessings || 0,
           attackBuffTimer: this.link.attackBuffTimer || 0,
           speedBuffTimer: this.link.speedBuffTimer || 0,
+          arrows: this.link.arrows ?? 24,
+          weaponMode: this.link.weaponMode || "sword",
           energy: this.link.energy,
           stamina: this.link.stamina,
           maxStamina: this.link.maxStamina,
@@ -2242,7 +2381,11 @@
         foundKoroks: this.map.props.filter((p) => p.type === "korok" && p.found).map((p) => p.id),
         collectedShards: this.map.props.filter((p) => p.type === "sword_shard" && p.collected).map((p) => p.id),
         collectedGeoglyphs: this.map.props.filter((p) => p.type === "geoglyph" && p.collected).map((p) => p.id),
-        defeatedBossIds: this.enemies.filter((e) => e.hp <= 0 && (e.kind === "shard_boss" || e.kind === "lynel" || e.kind === "gloom_spawn" || e.kind === "captain_construct" || e.id.startsWith("fin_"))).map((e) => e.id)
+        defeatedBossIds: this.enemies.filter((e) => e.hp <= 0 && (e.kind === "shard_boss" || e.kind === "lynel" || e.kind === "gloom_spawn" || e.kind === "captain_construct" || e.id.startsWith("fin_"))).map((e) => e.id),
+        builtZonaiVehicle: Boolean(this.builtZonaiVehicle),
+        rodeZonaiVehicle: Boolean(this.rodeZonaiVehicle),
+        zonaiParts: this.zonai ? this.zonai.parts.map((pt) => ({ id: pt.id, kind: pt.kind, x: pt.x, y: pt.y, angle: pt.angle || 0 })) : [],
+        zonaiVehicles: this.zonai ? this.zonai.vehicles.map((v) => ({ id: v.id, name: v.name, parts: v.parts, x: v.x, y: v.y, angle: v.angle || 0 })) : []
       };
       if (window.ZeldaCloud) {
         window.ZeldaCloud.saveSlot(slotId, payload);
@@ -2336,6 +2479,8 @@
         this.link.lightBlessings = data.link.lightBlessings || 0;
         this.link.attackBuffTimer = data.link.attackBuffTimer || 0;
         this.link.speedBuffTimer = data.link.speedBuffTimer || 0;
+        this.link.arrows = data.link.arrows ?? 24;
+        this.link.weaponMode = data.link.weaponMode || "sword";
         this.link.energy = data.link.energy;
         this.link.maxStamina = data.link.maxStamina || 100;
         this.link.stamina = data.link.stamina ?? this.link.maxStamina;
@@ -2466,6 +2611,23 @@
           });
         }
 
+        this.builtZonaiVehicle = Boolean(data.builtZonaiVehicle);
+        this.rodeZonaiVehicle = Boolean(data.rodeZonaiVehicle);
+        if (this.zonai) {
+          this.zonai.reset();
+          this.zonai.spawnedForRegion = region;
+          if (Array.isArray(data.zonaiParts) && data.zonaiParts.length > 0) {
+            this.zonai.parts = data.zonaiParts.map((pt) => ({ ...pt, flyZ: 0, history: [] }));
+          }
+          if (Array.isArray(data.zonaiVehicles) && data.zonaiVehicles.length > 0) {
+            this.zonai.vehicles = data.zonaiVehicles.map((v) => this.zonai.createVehicleObj(v.name, v.parts || [], v.x, v.y, v.angle || 0, 0));
+          }
+          if ((!data.zonaiParts || data.zonaiParts.length === 0) && (!data.zonaiVehicles || data.zonaiVehicles.length === 0)) {
+            this.zonai.spawnedForRegion = null;
+            this.zonai.ensureRegionInitialDevices();
+          }
+        }
+
         this.camera.x = this.link.x;
         this.camera.y = this.link.y;
         this.started = true;
@@ -2546,12 +2708,14 @@
         const line = this.dialogueQueue[this.dialogueIndex];
         if (line && this.dialogueCharCount < line.text.length) {
           const prev = Math.floor(this.dialogueCharCount);
-          this.dialogueCharCount = Math.min(line.text.length, this.dialogueCharCount + dt * 56);
+          const curCh = line.text[Math.max(0, prev - 1)] || "";
+          const cadenceMul = curCh === "." || curCh === "!" || curCh === "?" ? 0.35 : curCh === "," || curCh === "—" ? 0.58 : 1.0;
+          this.dialogueCharCount = Math.min(line.text.length, this.dialogueCharCount + dt * 62 * cadenceMul);
           const next = Math.floor(this.dialogueCharCount);
           if (next > prev && next % 3 === 0) {
             const allSages = [...window.ZeldaData.SAGES, ...(window.ZeldaData.NEW_SAGES || [])];
             const sage = allSages.find((s) => s.id === line.speakerId);
-            window.ZeldaAudio.dialogueBlip(line.pitch || (sage ? sage.pitch : 520));
+            window.ZeldaAudio.dialogueBlip(line.pitch || (sage ? sage.pitch : 520), next);
           }
           this.refreshDialogueDisplay();
         }
@@ -2574,6 +2738,7 @@
         }
         if (!this.dialogueActive) {
           Entities.updateLink(this, dt);
+          if (this.zonai) this.zonai.update(dt);
           Entities.updateSummons(this, dt);
           Entities.updateEnemies(this, dt);
           Entities.updateGanondorf(this, dt);
