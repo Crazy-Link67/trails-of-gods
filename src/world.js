@@ -121,8 +121,12 @@
             continue;
           }
 
-          // Central Hyrule Field: Rolling Highlands & Scattered Oak Groves
-          if (ridge > 6.0 && Math.hypot(x - LM.lookout.tx, y - LM.lookout.ty) > 26 && Math.hypot(x - LM.castle.tx, y - LM.chasm.ty) > 24) {
+          // Central Hyrule Field: Rolling Highlands, Dueling Peaks & Scattered Oak Groves
+          const dPeakW = Math.hypot(x - 224, y - 186);
+          const dPeakE = Math.hypot(x - 252, y - 178);
+          if (dPeakW < 15 || dPeakE < 15) {
+            map.tiles[y][x] = (dPeakW < 6 || dPeakE < 6) ? TILE.SNOW : TILE.HIGHLAND;
+          } else if (ridge > 5.8 && Math.hypot(x - LM.lookout.tx, y - LM.lookout.ty) > 26 && Math.hypot(x - LM.castle.tx, y - LM.chasm.ty) > 24) {
             map.tiles[y][x] = TILE.HIGHLAND;
           }
           if (n > 0.962 && Math.hypot(x - LM.lookout.tx, y - LM.lookout.ty) > 24) {
@@ -315,7 +319,7 @@
         { id: "temple_lightning", dungeonKey: "dungeon_lightning", title: "Lightning Temple · Gerudo Pyramid", color: "#ffe05a", tx: 54, ty: 304, pad: TILE.SAND },
         { id: "temple_forest", dungeonKey: "dungeon_forest", title: "Forest Temple · Deepwood Sanctum", color: "#58d46e", tx: 66, ty: 64, pad: TILE.FOREST_GRASS }
       ].forEach((tm) => {
-        clearFlatPad(tm.tx, tm.ty, 3, tm.pad);
+        clearFlatPad(tm.tx, tm.ty, 4, tm.pad);
         map.props.push({
           id: tm.id,
           type: "dungeon_entrance",
@@ -324,6 +328,44 @@
           color: tm.color,
           x: (tm.tx + 0.5) * TILE_SIZE,
           y: (tm.ty + 0.5) * TILE_SIZE
+        });
+      });
+
+      // 3 Towering Gerudo Desert Pyramids (Visible Multi-Tier Step Pyramids & Desert Relics)
+      [
+        { id: "pyramid_lightning", name: "Great Pyramid of Lightning", tx: 54, ty: 297, scale: 1.5 },
+        { id: "pyramid_sunburst", name: "Sunburst King's Pyramid", tx: 28, ty: 264, scale: 1.25 },
+        { id: "pyramid_colossus", name: "Colossus Sunken Pyramid", tx: 96, ty: 326, scale: 1.35 }
+      ].forEach((pm) => {
+        clearFlatPad(pm.tx, pm.ty, 6, TILE.SAND);
+        map.props.push({
+          id: pm.id,
+          type: "pyramid",
+          name: pm.name,
+          scale: pm.scale,
+          x: (pm.tx + 0.5) * TILE_SIZE,
+          y: (pm.ty + 0.5) * TILE_SIZE
+        });
+      });
+
+      // 6 Enterable Caves & Deep Subterranean Caverns Packed with Monsters & Legendary Weapons!
+      [
+        { id: "cave_hebra_grotto", caveKey: "cave_hebra_grotto", title: "Hebra Frozen Peak Cavern", tx: 34, ty: 88, pad: TILE.SNOW, color: "#8ae8ff" },
+        { id: "cave_eldin_caldera", caveKey: "cave_eldin_caldera", title: "Eldin Obsidian Deep Cavern", tx: 296, ty: 52, pad: TILE.VOLCANIC, color: "#ff7a3c" },
+        { id: "cave_kakariko_well", caveKey: "cave_kakariko_well", title: "Kakariko Ring Abyssal Cavern", tx: 242, ty: 238, pad: TILE.FLOOR, color: "#a7b4ff" },
+        { id: "cave_deepwood_root", caveKey: "cave_deepwood_root", title: "Deepwood Hollow Sanctuary", tx: 92, ty: 62, pad: TILE.FOREST_GRASS, color: "#58d46e" },
+        { id: "cave_gerudo_tomb", caveKey: "cave_gerudo_tomb", title: "Gerudo Pyramid Inner Crypt", tx: 32, ty: 272, pad: TILE.SAND, color: "#f8e05a" },
+        { id: "cave_lanayru_chasm", caveKey: "cave_lanayru_chasm", title: "Mount Lanayru Crystal Depths", tx: 310, ty: 214, pad: TILE.HIGHLAND, color: "#4ff2c4" }
+      ].forEach((cv) => {
+        clearFlatPad(cv.tx, cv.ty, 3, cv.pad);
+        map.props.push({
+          id: cv.id,
+          type: "cave_entrance",
+          caveKey: cv.caveKey,
+          title: cv.title,
+          color: cv.color,
+          x: (cv.tx + 0.5) * TILE_SIZE,
+          y: (cv.ty + 0.5) * TILE_SIZE
         });
       });
 
@@ -571,14 +613,16 @@
       });
 
       const chestCoords = [
-        [173, 187, "chest_hy_field", "Lookout Cache: 50 Rupees & 2 Hearty Apples!", { rupees: 50, items: { hearty_apple: 2 } }],
-        [219, 258, "chest_hy_kakariko", "Sheikah Cache: Fairy Tonic & 60 Rupees!", { rupees: 60, items: { fairy_tonic: 1 } }],
-        [71, 85, "chest_hy_forest", "Forest Relic: +1 Heart Container & 50 Rupees!", { rupees: 50, heartContainer: true }],
-        [279, 89, "chest_hy_eldin", "Goron Vault: Zonai Charge Elixir & 80 Rupees!", { rupees: 80, items: { energizing_elixir: 1 } }],
-        [287, 269, "chest_hy_zora", "Zora Pearl Cache: +1 Heart Container & 80 Rupees!", { rupees: 80, heartContainer: true }],
-        [65, 299, "chest_hy_gerudo", "Gerudo Armory: Fairy Tonic & 100 Rupees!", { rupees: 100, items: { fairy_tonic: 1 } }],
-        [259, 321, "chest_hy_hateno", "Hateno Treasure: +1 Heart Container & 90 Rupees!", { rupees: 90, heartContainer: true }],
-        [33, 125, "chest_hy_rito", "Rito Nest Vault: 2 Fairy Tonics & 100 Rupees!", { rupees: 100, items: { fairy_tonic: 2 } }]
+        [173, 187, "chest_hy_field", "Lookout Arsenal: Soldier's Broadsword, 50 Rupees & 2 Hearty Apples!", { rupees: 50, items: { soldiers_broadsword: 1, hearty_apple: 2 } }],
+        [219, 258, "chest_hy_kakariko", "Sheikah Vault: Spiked Moblin Club, Fairy Tonic & 60 Rupees!", { rupees: 60, items: { spiked_moblin_club: 1, fairy_tonic: 1 } }],
+        [71, 85, "chest_hy_forest", "Forest Relic: +1 Heart Container, Boko Bow & 50 Rupees!", { rupees: 50, arrows: 15, items: { boko_bow: 1 }, heartContainer: true }],
+        [279, 89, "chest_hy_eldin", "Goron Vault: Construct Bow, Charge Elixir & 80 Rupees!", { rupees: 80, arrows: 15, items: { construct_bow: 1, energizing_elixir: 1 } }],
+        [287, 269, "chest_hy_zora", "Zora Pearl Cache: +1 Heart Container, Mighty Zonaite Shield & 80 Rupees!", { rupees: 80, items: { zonai_wing_shield: 1 }, heartContainer: true }],
+        [65, 299, "chest_hy_gerudo", "Gerudo Armory: Royal Hyrulean Bow, Fairy Tonic & 100 Rupees!", { rupees: 100, arrows: 18, items: { royal_bow: 1, fairy_tonic: 1 } }],
+        [259, 321, "chest_hy_hateno", "Hateno Treasure: +1 Heart Container, Royal Broadsword & 90 Rupees!", { rupees: 90, items: { royal_broadsword: 1 }, heartContainer: true }],
+        [33, 125, "chest_hy_rito", "Rito Nest Vault: Swallow Bow, 2 Fairy Tonics & 100 Rupees!", { rupees: 100, arrows: 20, items: { swallow_bow: 1, fairy_tonic: 2 } }],
+        [31, 276, "chest_pyramid_sunburst", "Sunburst Pyramid Cache: Royal Guard Shield & 120 Rupees!", { rupees: 120, items: { royal_shield: 1, fairy_tonic: 1 } }],
+        [96, 333, "chest_pyramid_colossus", "Colossus Tomb Vault: Royal Broadsword, +1 Heart Container & 150 Rupees!", { rupees: 150, items: { royal_broadsword: 1, golden_apple: 1 }, heartContainer: true }]
       ];
       chestCoords.forEach(([cx, cy, id, rewardText, rewards]) => {
         map.props.push({
@@ -619,19 +663,19 @@
         const x = (tx + 0.5) * TILE_SIZE;
         const y = (ty + 0.5) * TILE_SIZE;
         const defs = {
-          evermean: { radius: 15, hp: 18, speed: 102, dmg: 4, disguised: true },
-          bokoblin: { radius: 13, hp: 14, speed: 108, dmg: 4 },
-          moblin: { radius: 17, hp: 28, speed: 94, dmg: 6 },
-          horriblin: { radius: 14, hp: 20, speed: 122, dmg: 5 },
-          lizalfos: { radius: 13, hp: 18, speed: 138, dmg: 5, rangedKind: "water_bolt", fireRate: 2.6 },
-          gibdo: { radius: 14, hp: 22, speed: 88, dmg: 5, armored: true },
-          keese: { radius: 11, hp: 6, speed: 150, dmg: 3, flies: true },
-          aerocuda: { radius: 15, hp: 12, speed: 162, dmg: 4, flies: true },
-          like_like: { radius: 16, hp: 24, speed: 32, dmg: 5, armored: true, rangedKind: "fireball", fireRate: 2.8 },
-          gloom_spawn: { radius: 19, hp: 36, speed: 116, dmg: 7 },
-          lynel: { radius: 22, hp: 86, speed: 128, dmg: 8, rangedKind: "fireball", fireRate: 2.1 },
-          chuchu: { radius: 12, hp: 8, speed: 92, dmg: 3 },
-          shard_boss: { radius: 22, hp: 68, speed: 108, dmg: 6, fireRate: 2.0 }
+          evermean: { radius: 15, hp: 22, speed: 106, dmg: 5, disguised: true },
+          bokoblin: { radius: 13, hp: 16, speed: 112, dmg: 4 },
+          moblin: { radius: 17, hp: 34, speed: 98, dmg: 7 },
+          horriblin: { radius: 14, hp: 24, speed: 126, dmg: 5 },
+          lizalfos: { radius: 13, hp: 23, speed: 144, dmg: 5, rangedKind: "water_bolt", fireRate: 2.3 },
+          gibdo: { radius: 14, hp: 28, speed: 92, dmg: 6, armored: true },
+          keese: { radius: 11, hp: 7, speed: 154, dmg: 3, flies: true },
+          aerocuda: { radius: 15, hp: 15, speed: 166, dmg: 4, flies: true },
+          like_like: { radius: 16, hp: 30, speed: 34, dmg: 6, armored: true, rangedKind: "fireball", fireRate: 2.4 },
+          gloom_spawn: { radius: 19, hp: 44, speed: 122, dmg: 8 },
+          lynel: { radius: 22, hp: 115, speed: 134, dmg: 9, rangedKind: "fireball", fireRate: 1.9 },
+          chuchu: { radius: 12, hp: 10, speed: 96, dmg: 3 },
+          shard_boss: { radius: 22, hp: 86, speed: 114, dmg: 7, fireRate: 1.85 }
         };
         const d = defs[kind] || defs.bokoblin;
         list.push({
@@ -661,11 +705,15 @@
         });
       };
 
-      // 3 Towering Shard Guardians + White-Maned Lynel & Gloom Spawn Ambushes!
-      add("boss_forest", "shard_boss", 54, 56, { bossName: "Evermean Elder", bossColor: "#58d46e", rangedKind: "gloom_orb", fireRate: 2.2 });
-      add("boss_eldin", "shard_boss", 314, 50, { bossName: "Igneo Stone Golem", bossColor: "#ff9e44", rangedKind: "fireball", fireRate: 1.9, hp: 74 });
-      add("boss_gerudo", "shard_boss", 42, 313, { bossName: "Sand Gibdo Queen", bossColor: "#f8e05a", rangedKind: "gloom_orb", fireRate: 1.7 });
+      // 3 Towering Shard Guardians + Regional White/Silver Lynels & Pyramid/Gloom Ambushes!
+      add("boss_forest", "shard_boss", 54, 56, { bossName: "Evermean Elder", bossColor: "#58d46e", rangedKind: "gloom_orb", fireRate: 2.0, hp: 92 });
+      add("boss_eldin", "shard_boss", 314, 50, { bossName: "Igneo Stone Golem", bossColor: "#ff9e44", rangedKind: "fireball", fireRate: 1.75, hp: 98 });
+      add("boss_gerudo", "shard_boss", 42, 313, { bossName: "Sand Gibdo Queen", bossColor: "#f8e05a", rangedKind: "gloom_orb", fireRate: 1.6, hp: 102 });
       add("hy_lynel_north", "lynel", 152, 112, { bossName: "White-Maned Lynel", bossColor: "#ff5c7c" });
+      add("hy_lynel_gerudo", "lynel", 104, 294, { bossName: "Silver Canyon Lynel", bossColor: "#ff7ae6", hp: 130, dmg: 10 });
+      add("hy_lynel_lanayru", "lynel", 308, 198, { bossName: "Silver Peak Lynel", bossColor: "#ff7ae6", hp: 130, dmg: 10 });
+      add("hy_pyr_guard1", "gibdo", 92, 330, { elite: true, hp: 40, dmg: 7 });
+      add("hy_pyr_guard2", "moblin", 36, 272, { elite: true, hp: 46, dmg: 8 });
       add("hy_gloom_west", "gloom_spawn", 168, 82, { bossName: "Gloom Hands", bossColor: "#ff2e5c" });
       add("hy_gloom_east", "gloom_spawn", 192, 82, { bossName: "Gloom Hands", bossColor: "#ff2e5c" });
       // Guardians watching the 4 Sacred Traces of Gods Altars!
@@ -720,8 +768,27 @@
         else if (i % 5 === 0) kind = "aerocuda";
         else if (i % 4 === 0) kind = "chuchu";
 
-        const elite = kind === "bokoblin" && i % 6 === 0;
-        add(`hy_mob_${i}`, kind, tx, ty, elite ? { hp: 24, dmg: 6, speed: 122, elite: true } : {});
+        const distFromLookout = Math.hypot(tx - LM.lookout.tx, ty - LM.lookout.ty);
+        const elite = (kind === "bokoblin" || kind === "moblin" || kind === "lizalfos") && (i % 5 === 0 || distFromLookout > 135);
+        const tierBoost = distFromLookout > 140 ? 1.45 : distFromLookout > 90 ? 1.2 : 1.0;
+        const baseD = defs[kind] || defs.bokoblin;
+        add(
+          `hy_mob_${i}`,
+          kind,
+          tx,
+          ty,
+          elite
+            ? {
+                hp: Math.round(baseD.hp * 1.45 * tierBoost),
+                dmg: Math.round((baseD.dmg + 2) * (distFromLookout > 140 ? 1.2 : 1)),
+                speed: baseD.speed + 12,
+                elite: true
+              }
+            : {
+                hp: Math.round(baseD.hp * tierBoost),
+                dmg: baseD.dmg + (distFromLookout > 140 ? 1 : 0)
+              }
+        );
       }
 
       return list;
@@ -811,9 +878,17 @@
       return list;
     },
 
+    getShrineVariant(shrineId = "") {
+      let acc = 0;
+      for (let i = 0; i < shrineId.length; i++) {
+        acc = (acc * 31 + shrineId.charCodeAt(i)) >>> 0;
+      }
+      return acc % 4;
+    },
+
     buildShrineTrial(map, meta = {}) {
       const { TILE, TILE_SIZE } = window.ZeldaMap;
-      const S = 28;
+      const S = 30;
       map.width = S;
       map.height = S;
       map.region = "shrine_trial";
@@ -825,65 +900,125 @@
       map.gateCoords = [];
       map.tiles = Array.from({ length: S }, () => Array(S).fill(TILE.WALL));
 
-      // Entry Foyer (south)
-      map.fillRect(10, 20, 17, 25, TILE.FLOOR);
-      map.fillRect(12, 22, 15, 24, TILE.DAIS);
-      // Central Water/Chasm Crossing (bridgeable by Wings / Dash / Pillar!)
-      map.fillRect(10, 16, 17, 19, TILE.WATER);
-      map.fillRect(13, 16, 14, 19, TILE.DAIS);
-      // Twin Rune Wing Chambers
-      map.fillRect(4, 11, 23, 15, TILE.FLOOR);
-      map.setTile(10, 12, TILE.PILLAR);
-      map.setTile(17, 12, TILE.PILLAR);
-      // Cracked Vault & Locked Inner Gate leading to Light of Blessing Altar
-      map.fillRect(11, 9, 16, 10, TILE.FLOOR);
-      for (let gx = 12; gx <= 15; gx++) {
+      const variant = this.getShrineVariant(meta.shrineId || "trial");
+      meta.shrineVariant = variant;
+
+      // Entry Foyer (south) + Blessing Inner Sanctum (north)
+      map.fillRect(11, 22, 18, 27, TILE.FLOOR);
+      map.fillRect(13, 24, 16, 26, TILE.DAIS);
+      map.fillRect(12, 9, 17, 11, TILE.FLOOR);
+      for (let gx = 13; gx <= 16; gx++) {
         map.setTile(gx, 9, TILE.GATE);
         map.gateCoords.push([gx, 9]);
       }
-      map.fillRect(10, 3, 17, 8, TILE.FLOOR);
-      map.fillRect(12, 4, 15, 6, TILE.DAIS);
-      map.baseTiles = map.tiles.map((r) => r.slice());
+      map.fillRect(11, 3, 18, 8, TILE.FLOOR);
+      map.fillRect(13, 4, 16, 6, TILE.DAIS);
 
-      [
-        [11, 21], [16, 21], [5, 11], [22, 11], [11, 4], [16, 4]
-      ].forEach(([bx, by], idx) => {
+      const braziers = [[12, 23], [17, 23], [12, 4], [17, 4]];
+
+      if (variant === 0) {
+        // Variant 0: Ranged Bow Conduit Trial (Shoot West & East Crystal Runes across Chasm!)
+        map.fillRect(4, 12, 25, 20, TILE.CHASM);
+        map.fillRect(12, 11, 17, 21, TILE.FLOOR);
+        map.fillRect(4, 14, 7, 17, TILE.DAIS);
+        map.fillRect(22, 14, 25, 17, TILE.DAIS);
+        map.setTile(12, 15, TILE.PILLAR);
+        map.setTile(17, 15, TILE.PILLAR);
+        braziers.push([5, 14], [24, 14]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Conduit Bow Trial", text: "Wide chasms seal the West & East Runes! Draw your Bow [Q + Click] to shoot the Crystal Switches across the void, or glide with Wings [Space]!" });
+        map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Conduit Rune", x: 5.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
+        map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Conduit Rune", x: 23.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
+      } else if (variant === 1) {
+        // Variant 1: Cracked Vault & Construct Proving Grounds
+        map.fillRect(4, 12, 25, 20, TILE.FLOOR);
+        map.fillRect(13, 18, 16, 21, TILE.WATER);
+        map.fillRect(14, 18, 15, 21, TILE.BRIDGE);
+        map.setTile(9, 14, TILE.CRACKED_ROCK);
+        map.setTile(9, 15, TILE.CRACKED_ROCK);
+        map.setTile(9, 16, TILE.CRACKED_ROCK);
+        map.setTile(20, 14, TILE.CRACKED_ROCK);
+        map.setTile(20, 15, TILE.CRACKED_ROCK);
+        map.setTile(20, 16, TILE.CRACKED_ROCK);
+        braziers.push([5, 13], [24, 13]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Cracked Vault Trial", text: "Shatter the Cracked Stone vaults using Remote Bombs, Terraform Smash, or a heavy Boulder Breaker to uncover both Shrine Runes!" });
+        map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Vault Rune", x: 6.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
+        map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Vault Rune", x: 23.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
+      } else if (variant === 2) {
+        // Variant 2: Lava & Precision Stepping Stones
+        map.fillRect(4, 12, 25, 20, TILE.LAVA);
+        map.fillRect(13, 18, 16, 21, TILE.DAIS);
+        map.fillRect(8, 16, 11, 18, TILE.DAIS);
+        map.fillRect(18, 16, 21, 18, TILE.DAIS);
+        map.fillRect(5, 13, 8, 15, TILE.FLOOR);
+        map.fillRect(21, 13, 24, 15, TILE.FLOOR);
+        map.fillRect(12, 11, 17, 14, TILE.FLOOR);
+        map.fillRect(13, 14, 16, 17, TILE.BRIDGE);
+        braziers.push([6, 13], [23, 13]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Magma Crossing Trial", text: "Time your Wing glides [Space] and Terraform Pillars across the boiling magma islands under Construct fire!" });
+        map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Magma Rune", x: 6.5 * TILE_SIZE, y: 14.0 * TILE_SIZE, activated: false });
+        map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Magma Rune", x: 22.5 * TILE_SIZE, y: 14.0 * TILE_SIZE, activated: false });
+      } else {
+        // Variant 3: Gloom & Mirror Wing Labyrinth
+        map.fillRect(4, 12, 25, 20, TILE.FLOOR);
+        map.fillRect(7, 13, 11, 19, TILE.GLOOM);
+        map.fillRect(18, 13, 22, 19, TILE.WATER);
+        map.fillRect(4, 14, 6, 18, TILE.DAIS);
+        map.fillRect(23, 14, 25, 18, TILE.DAIS);
+        map.setTile(14, 14, TILE.PILLAR);
+        map.setTile(15, 17, TILE.PILLAR);
+        braziers.push([5, 13], [24, 13]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Miasma & Tide Trial", text: "Bridge the Gloom and rushing Tide on each flank, or glide over obstacles to awaken all Three Seal Switches!" });
+        map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "Miasma Wing Rune", x: 5.5 * TILE_SIZE, y: 16.0 * TILE_SIZE, activated: false });
+        map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "Tidal Wing Rune", x: 24.5 * TILE_SIZE, y: 16.0 * TILE_SIZE, activated: false });
+        map.props.push({ id: "shr_sw_mid", type: "dungeon_switch", label: "Center Crown Rune", x: 14.5 * TILE_SIZE, y: 12.5 * TILE_SIZE, activated: false });
+      }
+
+      map.baseTiles = map.tiles.map((r) => r.slice());
+      braziers.forEach(([bx, by], idx) => {
         map.props.push({ id: `shr_br_${idx}`, type: "brazier", x: (bx + 0.5) * TILE_SIZE, y: (by + 0.5) * TILE_SIZE, lit: true });
       });
 
-      map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Shrine Rune", x: 5.5 * TILE_SIZE, y: 13.5 * TILE_SIZE, activated: false });
-      map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Shrine Rune", x: 22.5 * TILE_SIZE, y: 13.5 * TILE_SIZE, activated: false });
+      const shrineWeapons = [
+        { item: { zonai_saber: 1 }, name: "Mighty Zonaite Sword" },
+        { item: { boulder_breaker: 1 }, name: "Goron Boulder Breaker" },
+        { item: { royal_bow: 1 }, name: "Royal Hyrulean Bow" },
+        { item: { feathered_edge: 1, zonai_wing_shield: 1 }, name: "Feathered Edge & Shield" }
+      ][variant];
       map.props.push({
         id: `chest_shrine_${meta.shrineId || "trial"}`,
         type: "chest",
-        x: 21.5 * TILE_SIZE,
-        y: 11.5 * TILE_SIZE,
+        x: 15.5 * TILE_SIZE,
+        y: 6.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Shrine Relic Vault: Golden Apple & 75 Rupees!",
-        rewards: { rupees: 75, items: { golden_apple: 1, mighty_banana: 1 } }
+        rewardText: `Shrine Relic Vault: ${shrineWeapons.name}, Golden Apple & 90 Rupees!`,
+        rewards: { rupees: 90, arrows: 12, items: { golden_apple: 1, ...shrineWeapons.item } }
       });
       map.props.push({
         id: "shrine_blessing_altar",
         type: "blessing_altar",
         shrineId: meta.shrineId || "",
-        x: 13.5 * TILE_SIZE,
-        y: 5.5 * TILE_SIZE
+        x: 14.5 * TILE_SIZE,
+        y: 4.8 * TILE_SIZE
       });
       map.props.push({
         id: "shrine_exit_portal",
         type: "dungeon_exit_portal",
-        x: 13.5 * TILE_SIZE,
-        y: 24.5 * TILE_SIZE
+        x: 14.5 * TILE_SIZE,
+        y: 25.5 * TILE_SIZE
       });
     },
 
     createShrineEnemies(map) {
       const { TILE_SIZE } = window.ZeldaMap;
-      void map;
-      return [
-        { id: "shr_e1", kind: "soldier_construct", x: 7.5 * TILE_SIZE, y: 13.5 * TILE_SIZE, vx: 0, vy: 0, radius: 14, hp: 16, maxHp: 16, speed: 96, dmg: 3, hitFlash: 0, stunTimer: 0, attackCooldown: 0 },
-        { id: "shr_e2", kind: "captain_construct", x: 19.5 * TILE_SIZE, y: 13.5 * TILE_SIZE, vx: 0, vy: 0, radius: 16, hp: 26, maxHp: 26, speed: 94, dmg: 4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 }
+      const v = (map.meta && map.meta.shrineVariant) || 0;
+      const e = [
+        { id: "shr_e1", kind: "soldier_construct", x: 12.5 * TILE_SIZE, y: 16.5 * TILE_SIZE, vx: 0, vy: 0, radius: 14, hp: 22, maxHp: 22, speed: 102, dmg: 4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 },
+        { id: "shr_e2", kind: "captain_construct", x: 16.5 * TILE_SIZE, y: 13.5 * TILE_SIZE, vx: 0, vy: 0, radius: 16, hp: 36, maxHp: 36, speed: 100, dmg: 5, rangedKind: v === 2 ? "fireball" : "gloom_orb", fireRate: 2.3, fireTimer: 1.4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 }
       ];
+      if (v >= 1) {
+        e.push({ id: "shr_e3", kind: "keese", x: 14.5 * TILE_SIZE, y: 11.5 * TILE_SIZE, vx: 0, vy: 0, radius: 11, hp: 10, maxHp: 10, speed: 155, dmg: 4, flies: true, hitFlash: 0, stunTimer: 0, attackCooldown: 0 });
+      }
+      return e;
     },
 
     buildTempleDungeon(map, dungeonKey, meta = {}) {
@@ -946,14 +1081,21 @@
       map.props.push({ id: "dgn_sw_east", type: "dungeon_switch", label: "East Temple Lock", x: 37.5 * TILE_SIZE, y: 23.5 * TILE_SIZE, activated: false });
       map.props.push({ id: "dgn_sw_north", type: "dungeon_switch", label: "Sanctum Seal Lock", x: 21.5 * TILE_SIZE, y: 19.5 * TILE_SIZE, activated: false });
 
+      const dgnLoot = {
+        dungeon_wind: { w1: { feathered_edge: 1 }, w2: { great_eagle_bow: 1 }, label1: "Feathered Edge", label2: "Great Eagle Bow (3x)" },
+        dungeon_fire: { w1: { spiked_moblin_club: 1 }, w2: { boulder_breaker: 1 }, label1: "Moblin Skull Club", label2: "Goron Boulder Breaker" },
+        dungeon_lightning: { w1: { royal_shield: 1 }, w2: { scimitar_of_seven: 1 }, label1: "Royal Guard Shield", label2: "Scimitar of the Seven" },
+        dungeon_forest: { w1: { zonai_saber: 1 }, w2: { royal_broadsword: 1 }, label1: "Mighty Zonaite Sword", label2: "Royal Broadsword" }
+      }[dungeonKey] || { w1: { soldiers_broadsword: 1 }, w2: { royal_bow: 1 }, label1: "Soldier's Broadsword", label2: "Royal Bow" };
+
       map.props.push({
         id: `chest_${dungeonKey}_1`,
         type: "chest",
         x: 6.5 * TILE_SIZE,
         y: 20.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Temple Vault: Golden Apple & 2 Courser Bee Honeys!",
-        rewards: { rupees: 65, items: { golden_apple: 1, courser_honey: 2 } }
+        rewardText: `Temple Vault: ${dgnLoot.label1}, Golden Apple & 85 Rupees!`,
+        rewards: { rupees: 85, arrows: 15, items: { golden_apple: 1, courser_honey: 2, ...dgnLoot.w1 } }
       });
       map.props.push({
         id: `chest_${dungeonKey}_2`,
@@ -961,8 +1103,8 @@
         x: 37.5 * TILE_SIZE,
         y: 20.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Temple Armory: 2 Eldin Rock Roasts & Fairy Tonic!",
-        rewards: { rupees: 80, items: { rock_roast: 2, fairy_tonic: 1 } }
+        rewardText: `Champion Relic: ${dgnLoot.label2}, Fairy Tonic & 120 Rupees!`,
+        rewards: { rupees: 120, arrows: 20, items: { rock_roast: 2, fairy_tonic: 1, ...dgnLoot.w2 } }
       });
       map.props.push({
         id: `dungeon_cook_${dungeonKey}`,
@@ -991,20 +1133,159 @@
           hitFlash: 0, stunTimer: 0, windupTimer: 0, castTimer: 0, attackCooldown: 0, ...extra
         });
       };
-      add("dgn_mob_w", dungeonKey === "dungeon_lightning" ? "gibdo" : "moblin", 8, 24, 24, 5, 98);
-      add("dgn_mob_e", dungeonKey === "dungeon_fire" ? "like_like" : "lizalfos", 35, 24, 24, 5, 118, { rangedKind: "fireball", fireRate: 2.5 });
-      add("dgn_con_c", "captain_construct", 21, 21, 32, 6, 108);
-      add("dgn_fl_1", dungeonKey === "dungeon_wind" ? "aerocuda" : "horriblin", 17, 29, 18, 4, 138);
+      add("dgn_mob_w", dungeonKey === "dungeon_lightning" ? "gibdo" : "moblin", 8, 24, 34, 6, 102);
+      add("dgn_mob_e", dungeonKey === "dungeon_fire" ? "like_like" : "lizalfos", 35, 24, 32, 6, 124, { rangedKind: "fireball", fireRate: 2.2 });
+      add("dgn_con_c", "captain_construct", 21, 21, 42, 7, 114, { rangedKind: "gloom_orb", fireRate: 2.1 });
+      add("dgn_fl_1", dungeonKey === "dungeon_wind" ? "aerocuda" : "horriblin", 17, 29, 24, 5, 142);
 
       if (dungeonKey === "dungeon_wind") {
-        add("boss_temple_wind", "shard_boss", 21, 7, 78, 7, 122, { bossName: "Colgera · Stormwind Scourge", bossColor: "#68f0c8", rangedKind: "gloom_orb", fireRate: 1.8 });
+        add("boss_temple_wind", "shard_boss", 21, 7, 105, 8, 126, { bossName: "Colgera · Stormwind Scourge", bossColor: "#68f0c8", rangedKind: "gloom_orb", fireRate: 1.65 });
       } else if (dungeonKey === "dungeon_fire") {
-        add("boss_temple_fire", "shard_boss", 21, 7, 86, 7, 108, { bossName: "Marbled Gohma · Eldin Lord", bossColor: "#ff7a3c", rangedKind: "fireball", fireRate: 1.7 });
+        add("boss_temple_fire", "shard_boss", 21, 7, 115, 8, 114, { bossName: "Marbled Gohma · Eldin Lord", bossColor: "#ff7a3c", rangedKind: "fireball", fireRate: 1.55 });
       } else if (dungeonKey === "dungeon_lightning") {
-        add("boss_temple_lightning", "shard_boss", 21, 7, 84, 7, 118, { bossName: "Queen Gibdo Ascendant", bossColor: "#ffe05a", rangedKind: "gloom_orb", fireRate: 1.65 });
+        add("boss_temple_lightning", "shard_boss", 21, 7, 112, 8, 122, { bossName: "Queen Gibdo Ascendant", bossColor: "#ffe05a", rangedKind: "gloom_orb", fireRate: 1.5 });
       } else {
-        add("boss_temple_forest", "shard_boss", 21, 7, 80, 7, 112, { bossName: "Mucktorok Elder · Deepwood", bossColor: "#58d46e", rangedKind: "water_bolt", fireRate: 1.8 });
+        add("boss_temple_forest", "shard_boss", 21, 7, 108, 8, 116, { bossName: "Mucktorok Elder · Deepwood", bossColor: "#58d46e", rangedKind: "water_bolt", fireRate: 1.65 });
       }
+      return list;
+    },
+
+    CAVE_SPECS: {
+      cave_sky_hollow: { title: "Sky Mining Pit Cavern", floor: "FLOOR", hazard: "CHASM", lootText: "Ancient Zonai Arsenal: Mighty Zonaite Sword, Zonaite Bow & +1 Heart Container!", rewards: { rupees: 95, arrows: 16, heartContainer: true, items: { zonai_saber: 1, construct_bow: 1 } }, boss: ["captain_construct", "Forge Captain III", "#4ff2c4", 44] },
+      cave_hebra_grotto: { title: "Hebra Frozen Peak Cavern", floor: "SNOW", hazard: "WATER", lootText: "Hebra Cryo Vault: Feathered Edge, Swallow Bow & +1 Heart Container!", rewards: { rupees: 120, arrows: 20, heartContainer: true, items: { feathered_edge: 1, swallow_bow: 1 } }, boss: ["moblin", "Silver-Horn Frost Moblin", "#8ae8ff", 56] },
+      cave_eldin_caldera: { title: "Eldin Obsidian Deep Cavern", floor: "VOLCANIC", hazard: "LAVA", lootText: "Goron Core Vault: Boulder Breaker & Mighty Obsidian Shield!", rewards: { rupees: 140, heartContainer: true, items: { boulder_breaker: 1, zonai_wing_shield: 1 } }, boss: ["like_like", "Molten Elder Like-Like", "#ff7a3c", 62] },
+      cave_kakariko_well: { title: "Kakariko Ring Abyssal Cavern", floor: "FLOOR", hazard: "GLOOM", lootText: "Sheikah Crypt Stash: Royal Broadsword & Construct Bow!", rewards: { rupees: 130, arrows: 18, items: { royal_broadsword: 1, construct_bow: 1, fairy_tonic: 1 } }, boss: ["gloom_spawn", "Abyssal Gloom Hands", "#ff2e5c", 64] },
+      cave_deepwood_root: { title: "Deepwood Hollow Sanctuary", floor: "FOREST_GRASS", hazard: "GLOOM", lootText: "Ancient Wind Armory: Great Eagle Bow (3x) & Golden Apples!", rewards: { rupees: 150, arrows: 25, items: { great_eagle_bow: 1, golden_apple: 2 } }, boss: ["evermean", "Primeval Root Evermean", "#58d46e", 60] },
+      cave_gerudo_tomb: { title: "Gerudo Pyramid Inner Crypt", floor: "SAND", hazard: "CHASM", lootText: "Pharaoh's Armory: Scimitar of the Seven & Royal Guard Shield!", rewards: { rupees: 165, items: { scimitar_of_seven: 1, royal_shield: 1, fairy_tonic: 1 } }, boss: ["gibdo", "Royal Mummy Gibdo", "#f8e05a", 68] },
+      cave_lanayru_chasm: { title: "Mount Lanayru Crystal Depths", floor: "HIGHLAND", hazard: "WATER", lootText: "Savage Lynel Hoard: Savage Lynel Crusher & Savage Lynel Bow (3x)!", rewards: { rupees: 220, arrows: 30, heartContainer: true, items: { lynel_crusher: 1, savage_lynel_bow: 1 } }, boss: ["lynel", "Armored Cavern Lynel", "#ff5c7c", 138] }
+    },
+
+    buildCaveDungeon(map, caveKey, meta = {}) {
+      const { TILE, TILE_SIZE } = window.ZeldaMap;
+      const spec = this.CAVE_SPECS[caveKey] || this.CAVE_SPECS.cave_kakariko_well;
+      const W = 38;
+      const H = 34;
+      map.width = W;
+      map.height = H;
+      map.region = caveKey;
+      map.props = [];
+      map.npcs = [];
+      map.towers = [];
+      map.terraTimers.clear();
+      map.gloomBarrierCoords = [];
+      map.gateCoords = [];
+      map.tiles = Array.from({ length: H }, () => Array(W).fill(TILE.WALL));
+
+      const floorT = TILE[spec.floor] ?? TILE.FLOOR;
+      const hazT = TILE[spec.hazard] ?? TILE.CHASM;
+
+      // Carve organic undulating multi-chamber cavern path from South Entry (19, 30) to North Boss Vault (19, 6)
+      for (let y = 3; y < H - 2; y++) {
+        for (let x = 3; x < W - 3; x++) {
+          const dEntry = Math.hypot(x - 19, y - 28);
+          const dCenter = Math.hypot(x - 19, y - 17);
+          const dWest = Math.hypot(x - 8.5, y - 16);
+          const dEast = Math.hypot(x - 29.5, y - 16);
+          const dVault = Math.hypot(x - 19, y - 7);
+          const wobble = (this.hash(x + W, y) - 0.5) * 1.4;
+          if (
+            dEntry < 5.2 + wobble ||
+            dCenter < 7.2 + wobble ||
+            dWest < 4.8 + wobble ||
+            dEast < 4.8 + wobble ||
+            dVault < 6.4 + wobble ||
+            (Math.abs(x - 19) <= 2 && y >= 6 && y <= 29) ||
+            (Math.abs(y - 16) <= 2 && x >= 7 && x <= 30)
+          ) {
+            map.tiles[y][x] = floorT;
+          }
+        }
+      }
+
+      // Central underground hazard moat + bridge & secret Cracked Rock Chamber East
+      map.fillRect(15, 20, 23, 21, hazT);
+      map.fillRect(18, 20, 20, 21, TILE.BRIDGE);
+      map.setTile(16, 14, TILE.PILLAR);
+      map.setTile(22, 14, TILE.PILLAR);
+      map.setTile(25, 15, TILE.CRACKED_ROCK);
+      map.setTile(25, 16, TILE.CRACKED_ROCK);
+      map.setTile(25, 17, TILE.CRACKED_ROCK);
+      map.fillRect(17, 5, 21, 7, TILE.DAIS);
+      map.baseTiles = map.tiles.map((r) => r.slice());
+
+      [
+        [16, 28], [22, 28], [14, 15], [24, 15], [15, 5], [23, 5]
+      ].forEach(([bx, by], idx) => {
+        map.props.push({ id: `cav_br_${idx}`, type: "brazier", x: (bx + 0.5) * TILE_SIZE, y: (by + 0.5) * TILE_SIZE, lit: true, gloomTint: spec.hazard === "GLOOM" || spec.hazard === "LAVA" });
+      });
+
+      [[14, 18], [24, 18], [8, 15], [30, 15], [17, 4], [21, 4]].forEach(([cx, cy], idx) => {
+        map.props.push({ id: `cav_cry_${idx}`, type: "crystal", x: (cx + 0.5) * TILE_SIZE, y: (cy + 0.5) * TILE_SIZE });
+      });
+      [[7, 17], [9, 14], [28, 14], [30, 18], [15, 8], [23, 8]].forEach(([ox, oy], idx) => {
+        map.props.push({ id: `cav_ore_${idx}`, type: "ore", x: (ox + 0.5) * TILE_SIZE, y: (oy + 0.5) * TILE_SIZE, broken: false });
+      });
+
+      map.props.push({
+        id: `chest_${caveKey}_west`,
+        type: "chest",
+        x: 8.5 * TILE_SIZE,
+        y: 16.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Cavern Miner's Stash: +2 Golden Apples, Charge Elixir & 75 Rupees!",
+        rewards: { rupees: 75, arrows: 12, items: { golden_apple: 2, energizing_elixir: 1 } }
+      });
+      map.props.push({
+        id: `chest_${caveKey}_east`,
+        type: "chest",
+        x: 30.5 * TILE_SIZE,
+        y: 16.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Cracked Wall Cache: Fairy Tonic & 95 Rupees!",
+        rewards: { rupees: 95, items: { fairy_tonic: 1, mighty_banana: 2 } }
+      });
+      map.props.push({
+        id: `chest_${caveKey}_boss`,
+        type: "chest",
+        x: 19.5 * TILE_SIZE,
+        y: 5.5 * TILE_SIZE,
+        opened: false,
+        rewardText: spec.lootText,
+        rewards: spec.rewards
+      });
+      map.props.push({
+        id: "dungeon_exit_portal",
+        type: "dungeon_exit_portal",
+        title: `Exit ${meta.title || spec.title}`,
+        x: 19.5 * TILE_SIZE,
+        y: 30.5 * TILE_SIZE
+      });
+    },
+
+    createCaveEnemies(map, caveKey) {
+      const { TILE_SIZE } = window.ZeldaMap;
+      void map;
+      const spec = this.CAVE_SPECS[caveKey] || this.CAVE_SPECS.cave_kakariko_well;
+      const list = [];
+      const add = (id, kind, tx, ty, hp, dmg, spd, extra = {}) => {
+        list.push({
+          id, kind, x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE,
+          vx: 0, vy: 0, radius: kind === "lynel" || extra.bossName ? 21 : 14, hp, maxHp: hp, speed: spd, dmg,
+          flies: kind === "keese", disguised: kind === "evermean", armored: kind === "gibdo" || kind === "like_like",
+          hitFlash: 0, stunTimer: 0, windupTimer: 0, castTimer: 0, attackCooldown: 0, ...extra
+        });
+      };
+      add("cav_m1", "horriblin", 16, 17, 26, 5, 130);
+      add("cav_m2", "keese", 22, 17, 10, 4, 160);
+      add("cav_mw", "bokoblin", 9, 15, 24, 5, 124, { elite: true });
+      add("cav_me", spec.hazard === "LAVA" ? "like_like" : "lizalfos", 29, 15, 34, 6, 118, { rangedKind: spec.hazard === "LAVA" ? "fireball" : "water_bolt", fireRate: 2.2 });
+      const [bKind, bName, bCol, bHp] = spec.boss;
+      add("cav_boss", bKind, 19, 8, bHp, 7, 118, {
+        bossName: bName,
+        bossColor: bCol,
+        rangedKind: spec.hazard === "LAVA" ? "fireball" : "gloom_orb",
+        fireRate: 1.85
+      });
       return list;
     }
   };

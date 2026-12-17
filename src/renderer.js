@@ -773,6 +773,41 @@
           ctx.quadraticCurveTo(p.x + 7, p.y + 3, p.x, p.y + 9);
           ctx.quadraticCurveTo(p.x - 7, p.y + 3, p.x, p.y - 10);
           ctx.fill();
+        } else if (p.type === "pyramid") {
+          ctx.save();
+          ctx.fillStyle = "#caa65a";
+          ctx.strokeStyle = "#4ff2c4";
+          ctx.lineWidth = 2;
+          ctx.fillRect(p.x - 24, p.y - 24, 48, 48);
+          ctx.strokeRect(p.x - 24, p.y - 24, 48, 48);
+          ctx.fillStyle = "#e6ca7a";
+          ctx.fillRect(p.x - 14, p.y - 14, 28, 28);
+          ctx.fillStyle = "#ffe688";
+          ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+          ctx.restore();
+        } else if (p.type === "cave_entrance") {
+          const cc = p.color || "#4ff2c4";
+          ctx.save();
+          ctx.fillStyle = "#2b323b";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 20, Math.PI, 0);
+          ctx.lineTo(p.x + 20, p.y + 12);
+          ctx.lineTo(p.x - 20, p.y + 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#080b12";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + 2, 11, Math.PI, 0);
+          ctx.lineTo(p.x + 11, p.y + 12);
+          ctx.lineTo(p.x - 11, p.y + 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = cc;
+          ctx.beginPath();
+          ctx.arc(p.x - 15, p.y + 4, 4, 0, Math.PI * 2);
+          ctx.arc(p.x + 15, p.y + 4, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
           ctx.restore();
         } else if (p.type === "depths_portal") {
           const pulse = Math.sin(t * 4.2) * 0.3 + 0.7;
@@ -2098,7 +2133,21 @@
       const gt = game.time;
       ctx.save();
 
-      if (scene === "sky_freefall" || scene === "toss_wings" || scene === "wings_glide") {
+      if (scene === "prologue_gods" || scene === "prologue_gloom" || scene === "prologue_descent" || scene === "prologue_awake") {
+        const bg = ctx.createRadialGradient(w * 0.5, h * 0.42, 24, w * 0.5, h * 0.5, w * 0.6);
+        bg.addColorStop(0, scene === "prologue_gloom" || scene === "prologue_awake" ? "#3b0a1c" : "#1f3a52");
+        bg.addColorStop(1, "#070b12");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        const godCols = ["#ff6e3a", "#58b8ff", "#56f275", "#f4d57a"];
+        godCols.forEach((c, idx) => {
+          const a = gt * 0.8 + idx * (Math.PI * 0.5);
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(w * 0.5 + Math.cos(a) * 110, h * 0.36 + Math.sin(a) * 42, 12, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (scene === "sky_freefall" || scene === "toss_wings" || scene === "wings_glide") {
         // High-altitude sky & rushing upward wind streaks
         const sky = ctx.createLinearGradient(0, 0, 0, h);
         sky.addColorStop(0, "#123466");
@@ -2893,6 +2942,8 @@
         if (p.type === "sword_shard" && !p.collected) pins.push({ x: p.x, y: p.y, icon: "🗡️", col: "#4ff2c4", pri: 8 });
         else if (p.type === "god_trace" && !p.collected) pins.push({ x: p.x, y: p.y, icon: "🔺", col: p.color || "#f4d57a", pri: 8 });
         else if (p.type === "dungeon_entrance") pins.push({ x: p.x, y: p.y, icon: "🏛️", col: p.color || "#ff9e44", pri: 7 });
+        else if (p.type === "cave_entrance") pins.push({ x: p.x, y: p.y, icon: "🕳️", col: p.color || "#68d8ff", pri: 6 });
+        else if (p.type === "pyramid") pins.push({ x: p.x, y: p.y, icon: "🔺", col: "#f8e05a", pri: 6 });
         else if (p.type === "shrine" && !p.used) pins.push({ x: p.x, y: p.y, icon: "⛩️", col: "#56f275", pri: 6 });
         else if (p.type === "cooking_pot") pins.push({ x: p.x, y: p.y, icon: "🍲", col: "#ffb44d", pri: 4 });
         else if (p.type === "zonai_dispenser") pins.push({ x: p.x, y: p.y, icon: "🛸", col: "#4ff2c4", pri: 5 });

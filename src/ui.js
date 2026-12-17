@@ -797,10 +797,11 @@
       }
       this.els.sideQuestItems.innerHTML = "";
       shown.forEach((q, idx) => {
-        const isMain = idx === 0 && !q.done;
+        const isReq = String(q.title || "").includes("[REQUIRED]") || String(q.title || "").includes("[MAIN]") || String(q.title || "").includes("[FINAL]");
+        const isMain = !q.done && (idx === 0 || isReq);
         const row = document.createElement("div");
         row.className = `sq-entry${q.done ? " done" : isMain ? " main" : ""}`;
-        const tag = q.done ? "Done" : isMain ? "Main" : "Side";
+        const tag = q.done ? "Done" : isReq ? "Req" : isMain ? "Main" : "Side";
         row.innerHTML = `
           <div class="sq-title-row">
             <span>${q.done ? "✓" : "◆"} ${q.title}</span>
@@ -903,37 +904,52 @@
         <span class="resource-pill">💎 ${this.game.rupees} Rupees</span>
       `;
 
-      // Gear
+      // Gear & Armory (Equippable Weapons, Bows, Shields + Ancient Relics)
       this.els.gearGrid.innerHTML = "";
       const hasPowers = this.game.hasSwordPowers();
-      const gearIds = [
-        link.swordBroken ? "broken_master_sword" : "master_sword",
-        "hylian_shield",
-        "hero_bow"
-      ];
+      const weaponSlots = ["master_sword", "travelers_sword", "boko_club", "soldiers_broadsword", "spiked_moblin_club", "feathered_edge", "zonai_saber", "boulder_breaker", "royal_broadsword", "scimitar_of_seven", "lynel_crusher", "old_wooden_bow", "boko_bow", "construct_bow", "swallow_bow", "royal_bow", "great_eagle_bow", "savage_lynel_bow", "hylian_shield", "travelers_shield", "zonai_wing_shield", "royal_shield"];
+      weaponSlots.forEach((wid) => {
+        const owned = wid === "master_sword" || wid === "hylian_shield" || wid === "old_wooden_bow" || (this.game.inventory && this.game.inventory[wid] > 0);
+        if (!owned) return;
+        const itemId = wid === "master_sword" && link.swordBroken ? "broken_master_sword" : wid;
+        const item = window.ZeldaData.ITEMS[itemId];
+        if (!item) return;
+        const isEquipped =
+          (item.slot === "melee" && (link.equippedMelee || "master_sword") === wid) ||
+          (item.slot === "bow" && (link.equippedBow || "old_wooden_bow") === wid) ||
+          (item.slot === "shield" && (link.equippedShield || "hylian_shield") === wid);
+        const card = this.createInvCard(item, isEquipped ? "Equipped" : "Equip");
+        if (isEquipped) card.style.borderColor = "#4ff2c4";
+        card.addEventListener("click", () => {
+          this.selectedItemId = item.id;
+          this.game.equipWeapon(wid);
+          this.renderPauseMenu();
+        });
+        this.els.gearGrid.appendChild(card);
+      });
+
+      const relicIds = ["hero_bow"];
       if (hasPowers) {
-        gearIds.push("summon_sigil", "terra_crest");
+        relicIds.push("summon_sigil", "terra_crest");
       } else if (this.selectedItemId === "summon_sigil" || this.selectedItemId === "terra_crest") {
         this.selectedItemId = "broken_master_sword";
       }
       if (this.game.hasZonaiPowers && this.game.hasZonaiPowers()) {
-        gearIds.push("ultrahand_crest", "recall_watch");
+        relicIds.push("ultrahand_crest", "recall_watch");
       }
-      if (link.wingsUnlocked) gearIds.push("divine_wings");
-      if (this.game.flags.skyAwakened) gearIds.push("ghostly_hand_seal");
+      if (link.wingsUnlocked) relicIds.push("divine_wings");
+      if (this.game.flags.skyAwakened) relicIds.push("ghostly_hand_seal");
+      if (this.game.inventory && this.game.inventory.sky_sigil) relicIds.push("sky_sigil");
       if (this.game.collectedTraces) {
         ["god_trace_farore", "god_trace_din", "god_trace_nayru", "god_trace_rauru"].forEach((tid) => {
-          if (this.game.collectedTraces.has(tid)) gearIds.push(tid);
+          if (this.game.collectedTraces.has(tid)) relicIds.push(tid);
         });
       }
-      if (this.selectedItemId === "master_sword" && link.swordBroken) {
-        this.selectedItemId = "broken_master_sword";
-      }
 
-      gearIds.forEach((id) => {
+      relicIds.forEach((id) => {
         const item = window.ZeldaData.ITEMS[id];
         if (!item) return;
-        const card = this.createInvCard(item, "Equipped");
+        const card = this.createInvCard(item, "Relic");
         card.addEventListener("click", () => {
           this.selectedItemId = id;
           this.renderPauseMenu();
@@ -946,7 +962,7 @@
       Object.entries(this.game.inventory).forEach(([id, qty]) => {
         if (qty <= 0) return;
         const item = window.ZeldaData.ITEMS[id];
-        if (!item) return;
+        if (!item || item.category === "weapon") return;
         const card = this.createInvCard(item, `x${qty}`);
         card.addEventListener("click", () => {
           this.selectedItemId = id;
@@ -1132,6 +1148,8 @@
             ? "Zonai Shrine of Light Trial"
             : String(map.region).startsWith("dungeon_")
             ? ((map.meta && map.meta.title) || (map.interiorMeta && map.interiorMeta.title) || "Elemental Temple")
+            : String(map.region).startsWith("cave_")
+            ? ((map.meta && map.meta.title) || (map.interiorMeta && map.interiorMeta.title) || "Subterranean Cavern")
             : "Forgotten Depths Cavern";
       }
 
@@ -1184,6 +1202,24 @@
           ctx.strokeStyle = "#ffe066";
           ctx.lineWidth = 1.2;
           ctx.strokeRect(dx - 4.5, dy - 4.5, 9, 9);
+        } else if (p.type === "cave_entrance") {
+          const cxp = (p.x / TILE_SIZE) * cw;
+          const cyp = (p.y / TILE_SIZE) * ch;
+          const cleared = this.game.completedCaves && this.game.completedCaves.has(p.caveKey);
+          ctx.fillStyle = cleared ? "#4ff2c4" : (p.color || "#68d8ff");
+          ctx.beginPath();
+          ctx.arc(cxp, cyp, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.type === "pyramid") {
+          const pxp = (p.x / TILE_SIZE) * cw;
+          const pyp = (p.y / TILE_SIZE) * ch;
+          ctx.fillStyle = "#f8e05a";
+          ctx.beginPath();
+          ctx.moveTo(pxp, pyp - 5);
+          ctx.lineTo(pxp + 5, pyp + 4);
+          ctx.lineTo(pxp - 5, pyp + 4);
+          ctx.closePath();
+          ctx.fill();
         } else if (p.type === "cooking_pot") {
           ctx.fillStyle = "#ffb44d";
           ctx.beginPath();
@@ -1266,6 +1302,10 @@
           hyBtn.className = "zelda-btn small primary";
           hyBtn.textContent = "🌍 Hyrule (Lookout)";
           hyBtn.addEventListener("click", () => {
+            if (!this.game.flags.hyruleEntered && !(this.game.getSkyGateStatus && this.game.getSkyGateStatus().unlocked)) {
+              this.showToast("Sky Seal Locked! Conquer 2 Sky Island Shrines before diving to Hyrule!");
+              return;
+            }
             if (this.game.map.region !== "hyrule") {
               this.game.diveToHyrule();
             } else {

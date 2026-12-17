@@ -3,6 +3,34 @@
 
   const { TILE, TILE_SIZE } = window.ZeldaMap;
 
+  function getMeleeDef(game) {
+    const items = (window.ZeldaData && window.ZeldaData.ITEMS) || {};
+    const link = game && game.link;
+    const id = (link && link.equippedMelee) || "master_sword";
+    if (id === "master_sword") {
+      return (link && link.swordBroken ? items.broken_master_sword : items.master_sword) || {
+        id: "master_sword", name: "Master Sword", dmg: 4.5, reach: 58, cooldown: 0.16, knockback: 210, stun: 0, style: "sword", color: "#4ff2c4"
+      };
+    }
+    return items[id] || items.travelers_sword || items.master_sword;
+  }
+
+  function getBowDef(game) {
+    const items = (window.ZeldaData && window.ZeldaData.ITEMS) || {};
+    const link = game && game.link;
+    return items[(link && link.equippedBow) || "old_wooden_bow"] || items.old_wooden_bow || {
+      id: "old_wooden_bow", name: "Old Wooden Bow", dmg: 2.2, speed: 460, chargeRate: 1.4, multishot: 1, spread: 0, cooldown: 0.22, color: "#a87e4c"
+    };
+  }
+
+  function getShieldDef(game) {
+    const items = (window.ZeldaData && window.ZeldaData.ITEMS) || {};
+    const link = game && game.link;
+    return items[(link && link.equippedShield) || "hylian_shield"] || items.hylian_shield || {
+      id: "hylian_shield", name: "Hylian Shield", blockArc: 1.5, parryBonus: 0.35, bashDmg: 5.0, color: "#2b59a8"
+    };
+  }
+
   function createLink() {
     return {
       x: 21.5 * TILE_SIZE,
@@ -50,6 +78,9 @@
       speedBuffTimer: 0,
       lightBlessings: 0,
       weaponMode: "sword",
+      equippedMelee: "master_sword",
+      equippedBow: "old_wooden_bow",
+      equippedShield: "hylian_shield",
       bowDrawing: false,
       bowCharge: 0,
       bowCooldown: 0,
@@ -270,12 +301,47 @@
       vx: 0,
       vy: 0,
       radius: 17,
-      hp: 24,
-      maxHp: 24,
-      speed: 88,
-      dmg: 3,
+      hp: 30,
+      maxHp: 30,
+      speed: 96,
+      dmg: 4,
       hitFlash: 0,
       stunTimer: 0,
+      windupTimer: 0,
+      attackCooldown: 0,
+      flies: false
+    });
+
+    // West Timber Crag & NE Ziggurat & Far-East Construct Citadel!
+    spawnSky("soldier_construct", 7, 34);
+    spawnSky("aerocuda", 9, 37);
+    spawnSky("soldier_construct", 56, 19);
+    spawnSky("soldier_construct", 64, 18);
+    spawnSky("aerocuda", 61, 6);
+    spawnSky("keese", 56, 6);
+    spawnSky("soldier_construct", 44, 48);
+    spawnSky("soldier_construct", 58, 49);
+    spawnSky("aerocuda", 50, 56);
+    list.push({
+      id: "sky_citadel_captain",
+      kind: "captain_construct",
+      x: 68.5 * TILE_SIZE,
+      y: 21.0 * TILE_SIZE,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      hp: 42,
+      maxHp: 42,
+      speed: 102,
+      dmg: 5,
+      bossName: "Citadel Captain III",
+      bossColor: "#4ff2c4",
+      rangedKind: "gloom_orb",
+      fireRate: 2.2,
+      fireTimer: 1.4,
+      hitFlash: 0,
+      stunTimer: 0,
+      windupTimer: 0,
       attackCooldown: 0,
       flies: false
     });
@@ -348,7 +414,8 @@
     if (link.attackCooldown > 0) link.attackCooldown = Math.max(0, link.attackCooldown - dt);
     if (link.bowCooldown > 0) link.bowCooldown = Math.max(0, link.bowCooldown - dt);
     if (link.bowDrawing && link.wakingTimer <= 0 && !link.shielding) {
-      link.bowCharge = Math.min(1.0, (link.bowCharge || 0) + dt * 1.55);
+      const bowDef = getBowDef(game);
+      link.bowCharge = Math.min(1.0, (link.bowCharge || 0) + dt * (bowDef.chargeRate || 1.55));
     }
     if (link.parryWindow > 0) link.parryWindow = Math.max(0, link.parryWindow - dt);
     if (link.comboResetTimer > 0) {
@@ -604,38 +671,51 @@
     const link = game.link;
     if (link.wakingTimer > 0 || link.attackTimer > 0 || link.attackCooldown > 0) return;
 
+    const w = getMeleeDef(game);
     link.shielding = false;
     link.isSpinAttack = isSpin;
-    link.attackDuration = isSpin ? 0.34 : 0.2;
+    link.attackDuration = w.style === "club" ? (isSpin ? 0.38 : 0.25) : (isSpin ? 0.34 : 0.20);
     link.attackTimer = link.attackDuration;
-    link.attackCooldown = isSpin ? 0.22 : 0.1;
+    link.attackCooldown = isSpin ? (w.cooldown || 0.16) + 0.12 : (w.cooldown || 0.16);
     link.hitTargetsThisSwing.clear();
     game.markTutorial("sword");
 
     if (isSpin) {
       window.ZeldaAudio.spinAttack();
-      game.spawnShockwave(link.x, link.y, 76, game.activeVows.has("riju") ? "#f8e05a" : "#4ff2c4", 4);
-      // Riju lightning arc on Spin Attack!
-      if (game.activeVows.has("riju")) {
+      game.spawnShockwave(link.x, link.y, 78, game.activeVows.has("riju") ? "#f8e05a" : (w.color || "#4ff2c4"), 4);
+      if (game.activeVows.has("riju") || w.shockArc) {
         game.spawnBurst(link.x, link.y, "#f8e05a", 18);
       }
     } else {
       window.ZeldaAudio.swordSlash(link.comboStep);
       link.comboStep = (link.comboStep + 1) % 3;
-      link.comboResetTimer = 0.75;
+      link.comboResetTimer = 0.78;
 
-      // Master Sword Beam at Full Hearts (only while intact / reforged!)
-      if (!link.swordBroken && link.hp >= link.maxHp) {
+      if (w.windWave && link.comboStep === 0) {
         game.projectiles.push({
           kind: "sword_beam",
           fromPlayer: true,
           x: link.x + Math.cos(link.facingAngle) * 20,
           y: link.y + Math.sin(link.facingAngle) * 20,
-          vx: Math.cos(link.facingAngle) * 440,
-          vy: Math.sin(link.facingAngle) * 440,
+          vx: Math.cos(link.facingAngle) * 420,
+          vy: Math.sin(link.facingAngle) * 420,
           angle: link.facingAngle,
-          dmg: 2.5,
-          life: 0.75
+          dmg: (w.dmg || 4.8) * 0.72,
+          life: 0.65
+        });
+        window.ZeldaAudio.swordBeam();
+      } else if (w.id === "master_sword" && !link.swordBroken && link.hp >= link.maxHp) {
+        // Master Sword Beam at Full Hearts (only while intact / reforged!)
+        game.projectiles.push({
+          kind: "sword_beam",
+          fromPlayer: true,
+          x: link.x + Math.cos(link.facingAngle) * 20,
+          y: link.y + Math.sin(link.facingAngle) * 20,
+          vx: Math.cos(link.facingAngle) * 460,
+          vy: Math.sin(link.facingAngle) * 460,
+          angle: link.facingAngle,
+          dmg: (w.dmg || 4.5) * 0.68,
+          life: 0.78
         });
         window.ZeldaAudio.swordBeam();
       }
@@ -644,12 +724,17 @@
 
   function checkSwordHits(game) {
     const link = game.link;
+    const w = getMeleeDef(game);
     const isSpin = link.isSpinAttack;
-    const reach = isSpin ? 66 : link.swordBroken ? 45 : 56;
-    const baseDmg = isSpin ? (game.activeVows.has("riju") ? 5 : 4) : link.comboStep === 0 ? 3 : 2;
-    let dmg = game.activeVows.has("yunobo") ? baseDmg * 1.25 : baseDmg;
+    const reach = (w.reach || 56) + (isSpin ? 14 : 0);
+    const comboMult = isSpin ? (game.activeVows.has("riju") ? 1.55 : 1.38) : link.comboStep === 0 ? 1.24 : 1.0;
+    let dmg = (w.dmg || 2.8) * comboMult;
+    if (game.activeVows.has("yunobo")) dmg *= 1.25;
     if (game.flags && game.flags.dinPowerBoost) dmg *= 1.2;
     if ((link.attackBuffTimer || 0) > 0) dmg *= 1.35;
+    const knock = w.knockback || 210;
+    const stunDur = (w.stun || 0) + (isSpin ? 0.25 : 0);
+    const ignoreArmor = Boolean(isSpin || w.crushesArmor);
 
     const inSwordArc = (tx, ty, extraRadius = 0) => {
       const dx = tx - link.x;
@@ -664,8 +749,29 @@
       } else {
         diff = 0;
       }
-      return Math.abs(diff) <= 1.25;
+      return Math.abs(diff) <= 1.28;
     };
+
+    // Heavy Smashers (Boulder Breaker / Lynel Crusher) shatter Cracked Rock walls on swing!
+    if (w.shattersRock) {
+      const hitPtX = link.x + Math.cos(link.facingAngle) * (reach * 0.65);
+      const hitPtY = link.y + Math.sin(link.facingAngle) * (reach * 0.65);
+      const { tx: rtx, ty: rty } = game.map.worldToTile(hitPtX, hitPtY);
+      const fallbackTile = game.map.region === "sky_islands" ? TILE.SKY_GRASS : TILE.FLOOR;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (game.map.getTile(rtx + dx, rty + dy) === TILE.CRACKED_ROCK) {
+            const c = game.map.tileCenter(rtx + dx, rty + dy);
+            if (Math.hypot(c.x - link.x, c.y - link.y) <= reach + 24) {
+              const base = game.map.baseTiles[rty + dy][rtx + dx];
+              game.map.setTile(rtx + dx, rty + dy, base === TILE.CRACKED_ROCK ? fallbackTile : base, true);
+              game.spawnBurst(c.x, c.y, "#ffb44d", 16);
+              window.ZeldaAudio.terraform("quake");
+            }
+          }
+        }
+      }
+    }
 
     // Hit Pots & Ore Veins
     for (const p of game.map.props) {
@@ -729,7 +835,20 @@
       if (e.hp <= 0 || link.hitTargetsThisSwing.has(e.id)) continue;
       if (inSwordArc(e.x, e.y, e.radius)) {
         link.hitTargetsThisSwing.add(e.id);
-        game.damageEnemy(e, dmg, Math.atan2(e.y - link.y, e.x - link.x), 210, 0, isSpin);
+        game.damageEnemy(e, dmg, Math.atan2(e.y - link.y, e.x - link.x), knock, stunDur, ignoreArmor);
+        if (w.energyGain) {
+          link.energy = Math.min(link.maxEnergy, link.energy + w.energyGain);
+        }
+        if (w.shockArc && (isSpin || link.comboStep === 0)) {
+          let zapped = 0;
+          for (const o of game.enemies) {
+            if (o.id !== e.id && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 110 && zapped < 2) {
+              zapped += 1;
+              game.damageEnemy(o, dmg * 0.45, Math.atan2(o.y - e.y, o.x - e.x), 90, 0.45, true);
+              game.spawnBurst(o.x, o.y, "#f8e05a", 8);
+            }
+          }
+        }
       }
     }
 
@@ -742,7 +861,10 @@
       inSwordArc(game.ganondorf.x, game.ganondorf.y, game.ganondorf.radius)
     ) {
       link.hitTargetsThisSwing.add("ganondorf");
-      game.damageGanondorf(dmg, Math.atan2(game.ganondorf.y - link.y, game.ganondorf.x - link.x), 140);
+      game.damageGanondorf(dmg, Math.atan2(game.ganondorf.y - link.y, game.ganondorf.x - link.x), Math.min(180, knock * 0.65));
+      if (w.energyGain) {
+        link.energy = Math.min(link.maxEnergy, link.energy + w.energyGain);
+      }
     }
   }
 
@@ -1020,19 +1142,25 @@
           }
         }
 
-        // Handle active melee wind-up telegraph before impact!
+        // Handle active melee wind-up telegraph + strike lunge before impact!
         if ((e.windupTimer || 0) > 0) {
           e.windupTimer -= dt;
           if (e.windupTimer <= 0) {
-            const strikeDur = e.kind === "lizalfos" || e.kind === "shard_boss" || e.kind === "lynel" ? 0.85 : 1.0;
+            const strikeDur = e.kind === "lizalfos" || e.kind === "shard_boss" || e.kind === "lynel" ? 0.8 : 0.95;
             e.attackDuration = strikeDur;
             e.attackCooldown = strikeDur;
-            const hitReach = e.radius + (target.radius || 13) + 22;
-            if (bestDist <= hitReach) {
+            const lunge = e.kind === "lynel" || e.kind === "lizalfos" ? 18 : 11;
+            const lx = e.x + Math.cos(ang) * lunge;
+            const ly = e.y + Math.sin(ang) * lunge;
+            const lr = game.map.resolveCircleCollision(lx, ly, e.radius, e.flies);
+            e.x = lr.x;
+            e.y = lr.y;
+            const hitReach = e.radius + (target.radius || 13) + 25;
+            if (Math.hypot(target.x - e.x, target.y - e.y) <= hitReach) {
               if (target === game.link) {
-                game.damageLink(e.dmg, e.x, e.y, e.kind === "lynel" || e.kind === "moblin" ? 235 : 195);
+                game.damageLink(e.dmg, e.x, e.y, e.kind === "lynel" || e.kind === "moblin" ? 245 : 200);
               } else {
-                target.life -= 2.8;
+                target.life -= 3.2;
                 game.spawnBurst(target.x, target.y, "#ff4d6d", 6);
               }
             }
@@ -1373,29 +1501,36 @@
     const ch = Math.max(0, Math.min(1, link.bowCharge || 0));
     link.bowCharge = 0;
     if ((link.arrows || 0) <= 0) return false;
+    const bow = getBowDef(game);
     link.arrows -= 1;
-    link.bowCooldown = 0.20;
+    link.bowCooldown = bow.cooldown || 0.20;
 
     const ang = link.facingAngle || -Math.PI * 0.5;
     const charged = ch >= 0.72;
-    let dmg = 2.4 + ch * 3.1;
+    let dmg = (bow.dmg || 2.4) * (0.85 + ch * 1.15);
     if (game.flags && game.flags.dinPowerBoost) dmg *= 1.15;
     if ((link.attackBuffTimer || 0) > 0) dmg *= 1.35;
-    const spd = 480 + ch * 260;
+    const spd = (bow.speed || 480) + ch * 260;
 
-    game.projectiles.push({
-      kind: "player_arrow",
-      fromPlayer: true,
-      charged,
-      angle: ang,
-      x: link.x + Math.cos(ang) * 20,
-      y: link.y + Math.sin(ang) * 20,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd,
-      dmg,
-      life: 1.5
-    });
-    game.spawnBurst(link.x + Math.cos(ang) * 18, link.y + Math.sin(ang) * 18, charged ? "#4ff2c4" : "#f4d57a", charged ? 8 : 4);
+    const shotCount = Math.max(1, bow.multishot || 1);
+    const spread = bow.spread || 0.12;
+    for (let s = 0; s < shotCount; s++) {
+      const offset = shotCount === 1 ? 0 : (s - (shotCount - 1) * 0.5) * spread;
+      const sa = ang + offset;
+      game.projectiles.push({
+        kind: "player_arrow",
+        fromPlayer: true,
+        charged,
+        angle: sa,
+        x: link.x + Math.cos(sa) * 20,
+        y: link.y + Math.sin(sa) * 20,
+        vx: Math.cos(sa) * spd,
+        vy: Math.sin(sa) * spd,
+        dmg: shotCount > 1 ? dmg * 0.85 : dmg,
+        life: 1.55
+      });
+    }
+    game.spawnBurst(link.x + Math.cos(ang) * 18, link.y + Math.sin(ang) * 18, charged ? (bow.color || "#4ff2c4") : "#f4d57a", charged ? 8 : 4);
     try { window.ZeldaAudio.bowShoot(charged); } catch (_) {}
     return true;
   }
@@ -1408,7 +1543,8 @@
     link.spinCharge = 0;
     link.weaponMode = link.weaponMode === "bow" ? "sword" : "bow";
     try { window.ZeldaAudio.dialogueBlip(link.weaponMode === "bow" ? 680 : 520); } catch (_) {}
-    game.showToast(link.weaponMode === "bow" ? `🏹 Royal Hyrulean Bow Equipped (${link.arrows} Arrows)` : "⚔️ Master Sword Equipped");
+    const wName = link.weaponMode === "bow" ? getBowDef(game).name : getMeleeDef(game).name;
+    game.showToast(link.weaponMode === "bow" ? `🏹 ${wName} (${link.arrows} Arrows)` : `⚔️ ${wName} Equipped`);
   }
 
   function toggleFlight(game) {
@@ -1434,6 +1570,9 @@
 
   window.ZeldaEntities = {
     createLink,
+    getMeleeDef,
+    getBowDef,
+    getShieldDef,
     createSages,
     createInitialEnemies,
     createSkyEnemies,

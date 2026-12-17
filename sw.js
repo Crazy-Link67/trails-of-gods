@@ -1,4 +1,4 @@
-const CACHE_VERSION = "trails-of-gods-pwa-v13";
+const CACHE_VERSION = "trails-of-gods-pwa-v14";
 const CORE_ASSETS = [
   "./",
   "./index.html",

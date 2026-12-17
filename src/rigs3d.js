@@ -196,6 +196,95 @@
     s.pop();
   }
 
+  function drawEquippedMelee3D(gl3d, m, s, game, isSwinging, scaleMul = 1.0) {
+    const link = game.link || {};
+    const def = (window.ZeldaEntities && window.ZeldaEntities.getMeleeDef && window.ZeldaEntities.getMeleeDef(game)) || { id: "master_sword", style: "sword", color: "#4ff2c4" };
+    const id = def.id || "master_sword";
+    if (id === "master_sword" && link.swordBroken) {
+      drawUnit(gl3d, m.cyl, 0.045 * scaleMul, 0.22 * scaleMul, 0.045 * scaleMul, { tint: "#184688" });
+      s.push(); s.translate(0, 0.11 * scaleMul, 0); drawUnit(gl3d, m.box, 0.28 * scaleMul, 0.06 * scaleMul, 0.07 * scaleMul, { tint: "#e6c45c", specPower: 48 }); s.pop();
+      s.push(); s.translate(0, 0.13 * scaleMul, 0); s.scale(0.85 * scaleMul, 0.25 * scaleMul, 0.85 * scaleMul);
+      gl3d.drawMesh(m.swordBlade, s.top(), { tint: "#95a8b8", emissive: "#ff3b5c", emissiveIntensity: 0.55, specPower: 96, rim: 0.85 });
+      s.pop();
+    } else if (id === "master_sword") {
+      s.push(); s.translate(0, 0.18 * scaleMul, 0); s.scale(0.86 * scaleMul, 0.76 * scaleMul, 0.86 * scaleMul);
+      gl3d.drawMesh(m.masterSword, s.top(), {
+        tint: "#ffffff",
+        emissive: isSwinging ? "#4ff2c4" : "#188878",
+        emissiveIntensity: isSwinging ? 0.92 : 0.24,
+        specPower: 96, rim: 0.85, texMode: 4
+      });
+      s.pop();
+    } else if (def.style === "club") {
+      const big = id === "boulder_breaker" || id === "lynel_crusher" ? 1.18 : 0.95;
+      s.push(); s.translate(0, 0.08 * scaleMul, 0); s.scale(scaleMul * big, scaleMul * big, scaleMul * big);
+      gl3d.drawMesh(m.heavyClub, s.top(), {
+        tint: def.color || "#6c482c",
+        emissive: isSwinging ? (def.color || "#ff8a3a") : (id === "boulder_breaker" ? "#ff5c18" : id === "lynel_crusher" ? "#b82055" : "#000000"),
+        emissiveIntensity: isSwinging ? 0.55 : 0.22,
+        specPower: 52, texMode: id === "boko_club" ? 1 : 4
+      });
+      s.pop();
+    } else if (id === "feathered_edge" || id === "zonai_saber" || id === "scimitar_of_seven") {
+      s.push(); s.translate(0, 0.10 * scaleMul, 0); s.scale(0.95 * scaleMul, 0.88 * scaleMul, 0.95 * scaleMul);
+      gl3d.drawMesh(m.scimitar, s.top(), {
+        tint: def.color || "#f8e05a",
+        emissive: def.color || "#4ff2c4",
+        emissiveIntensity: isSwinging ? 0.85 : 0.28,
+        specPower: 92, texMode: id === "zonai_saber" ? 6 : 4
+      });
+      s.pop();
+    } else {
+      drawUnit(gl3d, m.cyl, 0.04 * scaleMul, 0.22 * scaleMul, 0.04 * scaleMul, { tint: "#4a321e" });
+      s.push(); s.translate(0, 0.11 * scaleMul, 0); drawUnit(gl3d, m.box, 0.26 * scaleMul, 0.055 * scaleMul, 0.065 * scaleMul, { tint: id === "royal_broadsword" ? "#e4c36d" : "#8e9eb0", texMode: 4 }); s.pop();
+      s.push(); s.translate(0, 0.14 * scaleMul, 0); s.scale(0.92 * scaleMul, 0.82 * scaleMul, 0.92 * scaleMul);
+      gl3d.drawMesh(m.swordBlade, s.top(), {
+        tint: def.color || "#b8c8dc",
+        emissive: isSwinging ? (def.color || "#a8e6ff") : "#182838",
+        emissiveIntensity: isSwinging ? 0.65 : 0.12,
+        specPower: 90, texMode: 4
+      });
+      s.pop();
+    }
+  }
+
+  function drawEquippedBow3D(gl3d, m, s, game, scaleMul = 1.0) {
+    const link = game.link || {};
+    const def = (window.ZeldaEntities && window.ZeldaEntities.getBowDef && window.ZeldaEntities.getBowDef(game)) || { id: "old_wooden_bow", color: "#a87e4c" };
+    const id = def.id || "old_wooden_bow";
+    const charge = link.bowDrawing ? (link.bowCharge || 0) : 0;
+    const isTriple = (def.multishot || 1) > 1;
+    s.push();
+    s.scale(scaleMul * (isTriple ? 1.12 : 1.0), scaleMul * (isTriple ? 1.12 : 1.0), scaleMul);
+    gl3d.drawMesh(m.heroBow, s.top(), {
+      tint: def.color || "#d8b46c",
+      emissive: charge >= 0.85 ? "#4ff2c4" : (def.color || "#12423a"),
+      emissiveIntensity: link.bowDrawing ? (0.35 + charge * 0.65) : (id === "construct_bow" || id === "great_eagle_bow" ? 0.28 : 0.08),
+      specPower: id === "old_wooden_bow" || id === "boko_bow" ? 28 : 78,
+      texMode: id === "construct_bow" ? 6 : 4
+    });
+    s.pop();
+  }
+
+  function drawEquippedShield3D(gl3d, m, s, game, scaleMul = 1.0) {
+    const link = game.link || {};
+    const def = (window.ZeldaEntities && window.ZeldaEntities.getShieldDef && window.ZeldaEntities.getShieldDef(game)) || { id: "hylian_shield", color: "#2b59a8" };
+    const parry = link.parryWindow > 0;
+    s.push();
+    s.scale(scaleMul, scaleMul, scaleMul);
+    if (def.id === "hylian_shield") {
+      gl3d.drawMesh(m.hylianShield, s.top(), {
+        tint: "#ffffff", emissive: parry ? "#4ff2c4" : "#000000", emissiveIntensity: parry ? 0.82 : 0.05, specPower: 78, texMode: 4
+      });
+    } else {
+      gl3d.drawMesh(m.roundShield, s.top(), {
+        tint: def.color || "#687a8c", emissive: parry ? "#4ff2c4" : (def.id === "zonai_wing_shield" ? "#1e7a68" : "#000000"),
+        emissiveIntensity: parry ? 0.82 : 0.22, specPower: 74, texMode: def.id === "zonai_wing_shield" ? 6 : 4
+      });
+    }
+    s.pop();
+  }
+
   // =========================================================================
   // 1. Link Hero Multi-Joint Articulated 3D Rig
   // =========================================================================
@@ -516,27 +605,25 @@
     });
     s.pop(); // end Head
 
-    // Stowed Hylian Shield + Master Sword on back while wielding Bow
+    // Stowed Shield + Melee Weapon on back while wielding Bow
     if (showBow && !isSwinging) {
       s.push();
       s.translate(0.02, 0.22, -0.21);
       s.rotateY(Math.PI);
       s.rotateX(-0.08);
-      s.scale(1.04, 1.04, 1.04);
-      gl3d.drawMesh(m.hylianShield, s.top(), { tint: "#ffffff", specPower: 72, texMode: 4 });
+      drawEquippedShield3D(gl3d, m, s, game, 1.04);
       s.pop();
-      if (!link.swordBroken && game.cinematicScene !== "cavern_break" && game.cinematicScene !== "cavern_scatter") {
+      if (!(link.swordBroken && link.equippedMelee === "master_sword") && game.cinematicScene !== "cavern_break" && game.cinematicScene !== "cavern_scatter") {
         s.push();
         s.translate(-0.14, 0.32, -0.20);
         s.rotateZ(-0.52);
         s.rotateX(-0.12);
-        s.scale(0.82, 0.72, 0.82);
-        gl3d.drawMesh(m.masterSword, s.top(), { tint: "#ffffff", specPower: 86, texMode: 4 });
+        drawEquippedMelee3D(gl3d, m, s, game, false, 0.88);
         s.pop();
       }
     }
 
-    // Left Multi-Joint Arm + Hylian Shield or Hero Bow (+X side)
+    // Left Multi-Joint Arm + Equipped Shield or Bow (+X side)
     drawArticulatedArm(gl3d, {
       sx: 0.24, sy: 0.38, sz: 0,
       shX: j.lShX, shY: j.lShY, shZ: j.lShZ, elbow: j.lElbow,
@@ -549,14 +636,7 @@
       if (showBow && !isSwinging) {
         stack.rotateX(Math.PI * 0.5);
         stack.rotateZ(-0.18);
-        stack.scale(0.95, 0.95, 0.95);
-        g3.drawMesh(meshLib.heroBow, stack.top(), {
-          tint: "#ffffff",
-          emissive: link.bowCharge >= 0.85 ? "#4ff2c4" : "#12423a",
-          emissiveIntensity: link.bowDrawing ? (0.35 + (link.bowCharge || 0) * 0.6) : 0.12,
-          specPower: 74,
-          texMode: 4
-        });
+        drawEquippedBow3D(g3, meshLib, stack, game, 0.96);
         if (link.bowDrawing) {
           stack.push();
           stack.translate(0, 0, 0.14 - (link.bowCharge || 0) * 0.28);
@@ -572,19 +652,11 @@
       } else {
         stack.translate(0.08, 0.03, 0.09);
         stack.rotateY(link.shielding ? 0.15 : 1.15);
-        const parryGlow = link.parryWindow > 0 ? "#4ff2c4" : "#000000";
-        stack.scale(1.15, 1.15, 1.15);
-        g3.drawMesh(meshLib.hylianShield, stack.top(), {
-          tint: "#ffffff",
-          emissive: parryGlow,
-          emissiveIntensity: link.parryWindow > 0 ? 0.75 : 0.04,
-          specPower: 78,
-          texMode: 4
-        });
+        drawEquippedShield3D(g3, meshLib, stack, game, 1.15);
       }
     });
 
-    // Right Multi-Joint Arm + Rauru Emerald Zonai Arm + Master Sword (-X side)
+    // Right Multi-Joint Arm + Rauru Emerald Zonai Arm + Equipped Sword / Club (-X side)
     drawArticulatedArm(gl3d, {
       sx: -0.24, sy: 0.38, sz: 0,
       shX: j.rShX, shY: j.rShY, shZ: j.rShZ, elbow: j.rElbow,
@@ -597,26 +669,7 @@
     }, (g3, meshLib, stack) => {
       if (showBow && !isSwinging) return;
       stack.rotateX(Math.PI * 0.42);
-      if (link.swordBroken) {
-        drawUnit(g3, meshLib.cyl, 0.045, 0.22, 0.045, { tint: "#184688" });
-        stack.push(); stack.translate(0, 0.11, 0); drawUnit(g3, meshLib.box, 0.28, 0.06, 0.07, { tint: "#e6c45c", specPower: 48 }); stack.pop();
-        stack.push();
-        stack.translate(0, 0.13, 0);
-        stack.scale(0.85, 0.26, 0.85);
-        g3.drawMesh(meshLib.swordBlade, stack.top(), { tint: "#95a8b8", emissive: "#ff3b5c", emissiveIntensity: 0.45, specPower: 96, rim: 0.85 });
-        stack.pop();
-      } else {
-        stack.translate(0, 0.18, 0);
-        stack.scale(0.86, 0.76, 0.86);
-        g3.drawMesh(meshLib.masterSword, stack.top(), {
-          tint: "#ffffff",
-          emissive: isSwinging ? "#4ff2c4" : "#188878",
-          emissiveIntensity: isSwinging ? 0.92 : 0.22,
-          specPower: 96,
-          rim: 0.85,
-          texMode: 4
-        });
-      }
+      drawEquippedMelee3D(g3, meshLib, stack, game, isSwinging, 1.0);
 
       if (link.spinCharge > 0.15) {
         const ch = Math.min(1, link.spinCharge / 0.55);
@@ -1464,15 +1517,16 @@
           upOpts: { tint: bodyCol, flash }
         }, !isGib ? (g3, mL, st) => {
           st.rotateX(1.05);
-          if (isLiz || isHor) {
-            g3.drawMesh(mL.swordBlade, st.top(), { tint: isHor ? "#a8b4c8" : "#a4b8b0", emissive: windUp > 0.2 ? "#ff527a" : "#225548", emissiveIntensity: windUp > 0.2 ? 0.75 : 0.3, texMode: 4, specPower: 76 });
+          if (isLiz) {
+            g3.drawMesh(mL.scimitar, st.top(), { tint: "#98e2c6", emissive: windUp > 0.2 ? "#ff527a" : "#226558", emissiveIntensity: windUp > 0.2 ? 0.85 : 0.3, texMode: 4, specPower: 76 });
+          } else if (isHor) {
+            g3.drawMesh(mL.swordBlade, st.top(), { tint: "#a8b4c8", emissive: windUp > 0.2 ? "#ff527a" : "#225548", emissiveIntensity: windUp > 0.2 ? 0.85 : 0.3, texMode: 4, specPower: 76 });
           } else if (isMob) {
-            st.scale(1.15, 1.45, 1.15);
-            drawUnit(g3, mL.cone, 0.16, 0.58, 0.16, { tint: "#3c291e", flash, texMode: 1 });
-            st.push(); st.translate(0, 0.26, 0); drawUnit(g3, mL.boulder, 0.22, 0.22, 0.22, { tint: "#6e7382", emissive: windUp > 0.2 ? "#ff4e6a" : "#000000", texMode: 4 }); st.pop();
+            st.scale(0.88, 1.05, 0.88);
+            g3.drawMesh(mL.heavyClub, st.top(), { tint: "#6e432d", emissive: windUp > 0.2 ? "#ff4e6a" : "#1a0a06", emissiveIntensity: windUp > 0.2 ? 0.75 : 0.12, texMode: 1, flash });
           } else {
-            drawUnit(g3, mL.cone, 0.14, 0.50, 0.14, { tint: isElite ? "#3d3f4d" : "#7a593c", flash, texMode: 1 });
-            st.push(); st.translate(0, 0.24, 0); drawUnit(g3, mL.sphereLow, 0.16, 0.16, 0.16, { tint: isElite ? "#d6d9ea" : "#4b3828", texMode: 4 }); st.pop();
+            st.scale(0.68, 0.76, 0.68);
+            g3.drawMesh(mL.heavyClub, st.top(), { tint: isElite ? "#7282b8" : "#805838", emissive: isElite && windUp > 0.2 ? "#9068ff" : (windUp > 0.2 ? "#ff4e6a" : "#000000"), emissiveIntensity: 0.45, texMode: isElite ? 4 : 1, flash });
           }
         } : (g3, mL, st) => {
           st.rotateX(0.8); drawUnit(g3, mL.cone, 0.045, 0.18, 0.045, { tint: "#ede2cb", flash });
@@ -1659,8 +1713,8 @@
       });
       drawArticulatedArm(gl3d, { sx: -0.32, sy: 0.46, sz: 0.05, shX: j.rShX, shZ: 0.25, elbow: 0.45, upLen: 0.22, foreLen: 0.22, rad: 0.13, upOpts: { tint: "#e2ded8", flash } }, (g3, mL, st) => {
         st.rotateX(Math.PI * 0.42);
-        st.scale(1.2, 1.15, 1.2);
-        g3.drawMesh(mL.swordBlade, st.top(), { tint: "#c8b494", emissive: windUp > 0.2 ? "#ff4e20" : "#551208", emissiveIntensity: 0.7, texMode: 4 });
+        st.scale(1.18, 1.18, 1.18);
+        g3.drawMesh(mL.heavyClub, st.top(), { tint: e.bossColor && e.bossColor !== "#ff5c7c" ? "#c8d0ea" : "#4a242c", emissive: windUp > 0.2 ? "#ff4e20" : "#751428", emissiveIntensity: 0.72, specPower: 78, texMode: 4 });
       });
       s.push();
       s.translate(0, 0.64, 0.06);
@@ -2034,28 +2088,11 @@
     s.push(); s.translate(0, -0.15, 0); s.rotateX(Math.PI * 0.5); drawUnit(gl3d, m.torus, 0.085, 0.085, 0.085, { tint: "#e4c36d", emissive: "#4ff2c4", emissiveIntensity: zonaiGlow }); s.pop();
     s.pop();
     if (!showFpBow) {
-      if (link.swordBroken) {
-        drawUnit(gl3d, m.cyl, 0.04, 0.20, 0.04, { tint: "#184688" });
-        s.push(); s.translate(0, 0.10, 0); drawUnit(gl3d, m.box, 0.24, 0.05, 0.06, { tint: "#e6c45c" }); s.pop();
-        s.push(); s.translate(0, 0.12, 0); s.scale(0.8, 0.22, 0.8); gl3d.drawMesh(m.swordBlade, s.top(), { tint: "#95a8b8", emissive: "#ff3b5c", emissiveIntensity: 0.65 }); s.pop();
-      } else {
-        s.push();
-        s.translate(0, 0.14, 0);
-        s.scale(0.68, 0.64, 0.68);
-        gl3d.drawMesh(m.masterSword, s.top(), {
-          tint: "#ffffff",
-          emissive: isSwinging ? "#4ff2c4" : "#188878",
-          emissiveIntensity: isSwinging ? 0.95 : 0.25,
-          specPower: 96,
-          rim: 0.9,
-          texMode: 4
-        });
-        s.pop();
-      }
+      drawEquippedMelee3D(gl3d, m, s, game, isSwinging, 0.85);
     }
     s.pop();
 
-    // Left Forearm Sleeve, Bracer Strap + Hero Bow / Tapered Hylian Shield
+    // Left Forearm Sleeve, Bracer Strap + Equipped Bow / Equipped Shield
     s.push();
     s.translate(vj.fpLX - bobX, vj.fpLY - bobY, vj.fpLZ);
     s.rotateY(vj.fpLRY);
@@ -2068,14 +2105,7 @@
     if (showFpBow) {
       s.rotateZ(link.bowDrawing ? -0.26 : -0.14);
       s.rotateY(Math.PI);
-      s.scale(0.56, 0.56, 0.56);
-      gl3d.drawMesh(m.heroBow, s.top(), {
-        tint: "#ffffff",
-        emissive: fpPull >= 0.85 ? "#4ff2c4" : "#12423a",
-        emissiveIntensity: link.bowDrawing ? (0.35 + fpPull * 0.65) : 0.12,
-        specPower: 74,
-        texMode: 4
-      });
+      drawEquippedBow3D(gl3d, m, s, game, 0.56);
       if (link.bowDrawing) {
         s.push();
         s.translate(0, 0, 0.08 - fpPull * 0.34);
@@ -2089,15 +2119,7 @@
         s.pop();
       }
     } else {
-      const parryGlow = link.parryWindow > 0 ? "#4ff2c4" : "#000000";
-      s.scale(0.88, 0.88, 0.88);
-      gl3d.drawMesh(m.hylianShield, s.top(), {
-        tint: "#ffffff",
-        emissive: parryGlow,
-        emissiveIntensity: link.parryWindow > 0 ? 0.85 : 0.05,
-        specPower: 78,
-        texMode: 4
-      });
+      drawEquippedShield3D(gl3d, m, s, game, 0.88);
     }
     s.pop();
 
@@ -2286,6 +2308,80 @@
     }
   }
 
+  // Shared Articulated Cutscene Rigs for Link, Princess Zelda & Rauru Arm
+  function drawCinematicCharacter3D(gl3d, who, gameTime, pose = {}) {
+    const m = gl3d.meshes;
+    const s = gl3d.stack;
+    const tunic = (window.ZeldaCloud && window.ZeldaCloud.profile && window.ZeldaCloud.profile.tunicColor) || "#238be0";
+    const isZelda = who === "zelda";
+    const fl = pose.flail || 0;
+    const torsoCol = isZelda ? "#f4ecd4" : tunic;
+    const skirtCol = isZelda ? "#f2e7cb" : "#185086";
+
+    // Hips / Dress Base + Legs
+    if (isZelda) {
+      s.push(); s.translate(0, -0.22, 0); drawUnit(gl3d, m.cyl, 0.34, 0.42, 0.30, { tint: skirtCol, emissive: "#f4d57a", emissiveIntensity: 0.14 }); s.pop();
+    } else {
+      drawArticulatedLeg(gl3d, { hx: 0.11, hy: -0.20, hz: 0, hipPitch: pose.hipL ?? (fl * 0.4), kneePitch: pose.kneeL ?? 0.45, thighLen: 0.23, shinLen: 0.21, rad: 0.13, thighOpts: { tint: "#d6cab2" }, bootOpts: { tint: "#4a3222" } });
+      drawArticulatedLeg(gl3d, { hx: -0.11, hy: -0.20, hz: 0, hipPitch: pose.hipR ?? (-fl * 0.4), kneePitch: pose.kneeR ?? 0.40, thighLen: 0.23, shinLen: 0.21, rad: 0.13, thighOpts: { tint: "#d6cab2" }, bootOpts: { tint: "#4a3222" } });
+      s.push(); s.translate(0, -0.02, 0); drawUnit(gl3d, m.cyl, 0.36, 0.10, 0.26, { tint: "#4d311d" }); s.pop();
+    }
+
+    // Torso, Golden Emblem & Flowing Cloak/Locks
+    s.push(); s.translate(0, 0.10, 0); drawUnit(gl3d, m.capsule, isZelda ? 0.36 : 0.42, 0.46, 0.27, { tint: torsoCol, specPower: 22 }); s.pop();
+    s.push(); s.translate(0, 0.24, 0.11); drawUnit(gl3d, m.box, 0.17, 0.08, 0.12, { tint: "#e4c36d", specPower: 64, texMode: 4 }); s.pop();
+    if (isZelda) {
+      s.push(); s.translate(0, 0.18, 0.14); drawUnit(gl3d, m.diamond, 0.08, 0.12, 0.05, { tint: "#f8e05a", emissive: "#f4d57a", emissiveIntensity: 0.85, texMode: 4 }); s.pop();
+    } else {
+      drawChain2Seg(gl3d, 0, 0.26, -0.14, 0.65 + fl * 0.16, 0, fl * 0.22, 0.32, 0.24, 0.24, 0.045, { tint: "#14537c" });
+    }
+
+    // Articulated Arms
+    drawArticulatedArm(gl3d, {
+      sx: 0.23, sy: 0.28, sz: 0, shX: pose.lShX ?? (-1.1 + fl * 0.3), shZ: pose.lShZ ?? -0.45, elbow: pose.elbowL ?? 0.55,
+      upLen: 0.19, foreLen: 0.18, rad: 0.105, upOpts: { tint: torsoCol }, handOpts: { tint: "#f4ccb0", texMode: 5 }
+    });
+    drawArticulatedArm(gl3d, {
+      sx: -0.23, sy: 0.28, sz: 0, shX: pose.rShX ?? (-1.1 - fl * 0.3), shZ: pose.rShZ ?? 0.45, elbow: pose.elbowR ?? 0.55,
+      upLen: 0.19, foreLen: 0.18, rad: 0.105, upOpts: { tint: torsoCol }, handOpts: { tint: "#f4ccb0", texMode: 5 }
+    });
+
+    // Optional Wings (during toss_wings / wings_glide!)
+    if (pose.wings) {
+      const wf = Math.sin(gameTime * 8.5) * 0.30;
+      const wLag = Math.sin(gameTime * 8.5 - 0.7) * 0.32;
+      drawMultiJointWing(gl3d, 1, pose.wingSpread ?? 0.95, wf, wLag, 0, 1.05, { tint: "#e8fff8", emissive: "#4ff2c4", emissiveIntensity: 0.95, doubleSided: true });
+      drawMultiJointWing(gl3d, -1, pose.wingSpread ?? 0.95, wf, wLag, 0, 1.05, { tint: "#e8fff8", emissive: "#4ff2c4", emissiveIntensity: 0.95, doubleSided: true });
+    }
+
+    // Neck + Proportioned Face, Pointed Hylian Ears, Eyes & Hair!
+    s.push();
+    s.translate(0, 0.37, 0.01);
+    drawUnit(gl3d, m.cyl, 0.13, 0.11, 0.13, { tint: "#f0c2a2", texMode: 5 });
+    s.translate(0, 0.13, 0);
+    s.rotateX(pose.headPitch ?? 0);
+    s.rotateY(pose.headYaw ?? 0);
+    drawUnit(gl3d, m.sphere, 0.29, 0.31, 0.29, { tint: "#f6cfb2", specPower: 14, texMode: 5 });
+    const eyeCol = isZelda ? "#26a678" : "#1c5ca8";
+    s.push(); s.translate(0.06, 0.01, 0.13); drawUnit(gl3d, m.sphereLow, 0.045, 0.05, 0.025, { tint: "#ffffff" }); s.pop();
+    s.push(); s.translate(-0.06, 0.01, 0.13); drawUnit(gl3d, m.sphereLow, 0.045, 0.05, 0.025, { tint: "#ffffff" }); s.pop();
+    s.push(); s.translate(0.06, 0.01, 0.142); drawUnit(gl3d, m.sphereLow, 0.026, 0.032, 0.016, { tint: eyeCol }); s.pop();
+    s.push(); s.translate(-0.06, 0.01, 0.142); drawUnit(gl3d, m.sphereLow, 0.026, 0.032, 0.016, { tint: eyeCol }); s.pop();
+    s.push(); s.translate(0.155, 0, 0); s.rotateZ(-1.1); drawUnit(gl3d, m.cone, 0.055, 0.17, 0.045, { tint: "#f0c2a2", texMode: 5 }); s.pop();
+    s.push(); s.translate(-0.155, 0, 0); s.rotateZ(1.1); drawUnit(gl3d, m.cone, 0.055, 0.17, 0.045, { tint: "#f0c2a2", texMode: 5 }); s.pop();
+    const hairCol = isZelda ? "#f4d06f" : "#e6bb52";
+    s.push(); s.translate(0, 0.065, -0.025); drawUnit(gl3d, m.sphere, 0.32, 0.28, 0.32, { tint: hairCol }); s.pop();
+    s.push(); s.translate(0.11, -0.05, 0.08); drawUnit(gl3d, m.capsule, 0.044, 0.20, 0.044, { tint: hairCol }); s.pop();
+    s.push(); s.translate(-0.11, -0.05, 0.08); drawUnit(gl3d, m.capsule, 0.044, 0.20, 0.044, { tint: hairCol }); s.pop();
+    if (isZelda) {
+      s.push(); s.translate(0, 0.125, 0.04); s.rotateX(Math.PI * 0.42); drawUnit(gl3d, m.torus, 0.24, 0.24, 0.10, { tint: "#e4c36d", specPower: 78, texMode: 4 }); s.pop();
+      drawChain2Seg(gl3d, 0, 0.03, -0.16, 0.6 + fl * 0.12, 0, fl * 0.18, 0.14, 0.20, 0.20, 0.10, { tint: "#edd174" });
+    } else {
+      drawChain2Seg(gl3d, 0, 0.04, -0.16, 0.8 + fl * 0.2, 0, fl * 0.2, 0.10, 0.16, 0.16, 0.09, { tint: "#dfb044" });
+    }
+    s.pop();
+  }
+
   window.ZeldaRigs3D = {
     drawLink3D,
     drawSageOrNpc3D,
@@ -2296,6 +2392,7 @@
     drawZonaiVehicle3D,
     drawRemotePlayer3D,
     drawFirstPersonViewmodel,
+    drawCinematicCharacter3D,
     drawUnit,
     drawLimb,
     drawArticulatedLeg,

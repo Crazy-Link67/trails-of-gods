@@ -2,8 +2,8 @@
   "use strict";
 
   const ZeldaData = {
-    APP_VERSION: "v0.9.7-pre",
-    BUILD_NAME: "Build 2026.12 · Zonai Tech, Shadows & World Alpha",
+    APP_VERSION: "v0.9.8-pre",
+    BUILD_NAME: "Build 2026.12 · Grand Pyramids, Caves, Arsenal & Story Overhaul",
     SAVE_KEY: "zelda_trails_of_gods_save_v1",
 
     HERO_AVATARS: ["🗡️", "🛡️", "🧝", "🦅", "🔥", "💧", "⚡", "👑", "🌌", "🦊"],
@@ -22,15 +22,33 @@
         id: "master_sword",
         name: "Master Sword",
         icon: "🗡️",
-        category: "gear",
-        desc: "The Blade of Evil's Bane, awakened with sacred resonance. Fires piercing Sword Beams when Link is at full hearts, and unleashes a Spin Attack when held."
+        category: "weapon",
+        slot: "melee",
+        dmg: 6.2,
+        reach: 64,
+        cooldown: 0.15,
+        knockback: 225,
+        stun: 0.18,
+        style: "sword",
+        color: "#4ff2c4",
+        tier: 5,
+        desc: "The Blade of Evil's Bane, awakened with sacred resonance (6.2 DMG). Fires Sword Beams at full hearts and cleaves Gloom."
       },
       broken_master_sword: {
         id: "broken_master_sword",
-        name: "Shattered Master Sword (0/3)",
+        name: "Shattered Master Sword",
         icon: "🗡️",
-        category: "gear",
-        desc: "Ganondorf shattered the Master Sword into 3 pieces and scattered them across Hyrule. Channeling Rauru's light lets you strike in close range, but Sword Beams remain sealed until reforged."
+        category: "weapon",
+        slot: "melee",
+        dmg: 1.7,
+        reach: 44,
+        cooldown: 0.21,
+        knockback: 140,
+        stun: 0,
+        style: "sword",
+        color: "#ff5c7c",
+        tier: 0,
+        desc: "Ganondorf shattered the Master Sword into 3 pieces. Weakened (1.7 DMG) until reforged — equip Hyrule swords or clubs instead!"
       },
       divine_wings: {
         id: "divine_wings",
@@ -50,15 +68,21 @@
         id: "hylian_shield",
         name: "Hylian Shield",
         icon: "🛡️",
-        category: "gear",
-        desc: "A legendary shield borne by Hyrule's chosen knight. Hold Right Click or [K] to block strikes and reflect Gloom energy."
+        category: "weapon",
+        slot: "shield",
+        blockArc: 1.65,
+        parryBonus: 0.38,
+        bashDmg: 6.0,
+        color: "#2b59a8",
+        tier: 5,
+        desc: "The indestructible royal heirloom of Hyrule. Widest guard arc & devastating parry shockwaves [RMB / K]."
       },
       hero_bow: {
         id: "hero_bow",
-        name: "Royal Hyrulean Bow",
+        name: "Archery Guide",
         icon: "🏹",
         category: "gear",
-        desc: "Precision Hyrulean recurve bow. Hold [G] anytime—or toggle Bow Mode [Tab / B] + Left Click—to draw & loose glowing Sacred Arrows that pierce monsters and activate distant Shrine/Temple switches!"
+        desc: "Switch Melee ↔ Bow with [Tab / B], or hold [G] to loose arrows. Equip multi-shot & long-range bows found in Caves, Pyramids & Shops!"
       },
       arrow_bundle_10: {
         id: "arrow_bundle_10",
@@ -81,6 +105,116 @@
         icon: "⛰️",
         category: "gear",
         desc: "Allows Link to bend stone, raise bridges over chasms or gloom, erect pillars, and shatter boulders with [R]."
+      },
+      sky_sigil: {
+        id: "sky_sigil",
+        name: "Seal of the Sky Temple",
+        icon: "⛩️",
+        category: "gear",
+        desc: "Earned by clearing 2 Sky Island Shrines & the Sky Sanctuary Gate—dispels the dense cloud barrier blocking descent to Hyrule."
+      },
+      // Equippable Hyrule Swords & Heavy Clubs
+      travelers_sword: {
+        id: "travelers_sword", name: "Traveler's Sword", icon: "🗡️", category: "weapon", slot: "melee",
+        dmg: 2.8, reach: 54, cooldown: 0.17, knockback: 185, stun: 0, style: "sword", color: "#9eb8c8", tier: 1,
+        desc: "Reliable iron adventurer blade (2.8 DMG). Essential upgrade once the Master Sword shatters!"
+      },
+      boko_club: {
+        id: "boko_club", name: "Boko Spiked Club", icon: "🪵", category: "weapon", slot: "melee",
+        dmg: 3.6, reach: 56, cooldown: 0.24, knockback: 265, stun: 0.35, style: "club", crushesArmor: true, color: "#7c5230", tier: 1,
+        desc: "Heavy spiked wooden bludgeon (3.6 DMG, Stuns). Crushes armored shells and knocks monsters flying!"
+      },
+      soldiers_broadsword: {
+        id: "soldiers_broadsword", name: "Soldier's Broadsword", icon: "⚔️", category: "weapon", slot: "melee",
+        dmg: 4.3, reach: 58, cooldown: 0.16, knockback: 205, stun: 0.12, style: "sword", color: "#b6c8dc", tier: 2,
+        desc: "Tempered Hyrule steel (4.3 DMG). Swift, balanced combo blade."
+      },
+      spiked_moblin_club: {
+        id: "spiked_moblin_club", name: "Moblin Skull Club", icon: "🔨", category: "weapon", slot: "melee",
+        dmg: 5.5, reach: 66, cooldown: 0.29, knockback: 315, stun: 0.55, style: "club", crushesArmor: true, color: "#4e3426", tier: 2,
+        desc: "Brutal horn-studded warclub (5.5 DMG, High Stagger). Shatters Gibdo & Like-Like armor!"
+      },
+      feathered_edge: {
+        id: "feathered_edge", name: "Feathered Edge", icon: "🪶", category: "weapon", slot: "melee",
+        dmg: 4.9, reach: 64, cooldown: 0.14, knockback: 210, stun: 0.15, style: "sword", windWave: true, color: "#68f0c8", tier: 3,
+        desc: "Rito wind-carved sabre (4.9 DMG, Ultra-Fast). Sweeps razor air gusts forward on combo finishers."
+      },
+      zonai_saber: {
+        id: "zonai_saber", name: "Mighty Zonaite Sword", icon: "🔋", category: "weapon", slot: "melee",
+        dmg: 5.8, reach: 62, cooldown: 0.16, knockback: 225, stun: 0.25, style: "sword", energyGain: 6, color: "#4ff2c4", tier: 3,
+        desc: "Resonant jade-edged blade (5.8 DMG). Harvests +6 Battery Energy per hit."
+      },
+      boulder_breaker: {
+        id: "boulder_breaker", name: "Goron Boulder Breaker", icon: "⚒️", category: "weapon", slot: "melee",
+        dmg: 7.4, reach: 70, cooldown: 0.34, knockback: 380, stun: 0.85, style: "club", crushesArmor: true, shattersRock: true, color: "#ff9e44", tier: 4,
+        desc: "Legendary Eldin greatclub (7.4 DMG). Shatters Cracked Rock cave walls directly on impact!"
+      },
+      royal_broadsword: {
+        id: "royal_broadsword", name: "Royal Broadsword", icon: "👑", category: "weapon", slot: "melee",
+        dmg: 6.7, reach: 64, cooldown: 0.14, knockback: 235, stun: 0.25, style: "sword", color: "#ffe078", tier: 4,
+        desc: "Gold-filigreed blade of Hyrule's Royal Guard (6.7 DMG, Fast Combo)."
+      },
+      scimitar_of_seven: {
+        id: "scimitar_of_seven", name: "Scimitar of the Seven", icon: "⚡", category: "weapon", slot: "melee",
+        dmg: 7.5, reach: 62, cooldown: 0.13, knockback: 230, stun: 0.40, style: "sword", shockArc: true, color: "#f8e05a", tier: 5,
+        desc: "Peerless Gerudo Champion scimitar (7.5 DMG). Sends lightning arcs through surrounding foes!"
+      },
+      lynel_crusher: {
+        id: "lynel_crusher", name: "Savage Lynel Crusher", icon: "🦁", category: "weapon", slot: "melee",
+        dmg: 9.2, reach: 74, cooldown: 0.35, knockback: 420, stun: 0.95, style: "club", crushesArmor: true, shattersRock: true, color: "#e85c88", tier: 5,
+        desc: "Colossal black-iron Lynel war-mace (9.2 DMG). Crushes armor, bosses, and cracked stone walls!"
+      },
+      // Equippable Hyrule Bows
+      old_wooden_bow: {
+        id: "old_wooden_bow", name: "Old Wooden Bow", icon: "🏹", category: "weapon", slot: "bow",
+        dmg: 2.2, speed: 460, chargeRate: 1.4, multishot: 1, spread: 0, cooldown: 0.22, color: "#a87e4c", tier: 1,
+        desc: "Weathered starter bow salvaged on the Sky Islands (2.2 base DMG)."
+      },
+      boko_bow: {
+        id: "boko_bow", name: "Spiked Boko Bow", icon: "🏹", category: "weapon", slot: "bow",
+        dmg: 3.1, speed: 510, chargeRate: 1.55, multishot: 1, spread: 0, cooldown: 0.20, color: "#c26c42", tier: 2,
+        desc: "Reinforced horn bow favored by monster scouts (3.1 base DMG)."
+      },
+      construct_bow: {
+        id: "construct_bow", name: "Zonaite Construct Bow", icon: "🏹", category: "weapon", slot: "bow",
+        dmg: 4.3, speed: 600, chargeRate: 1.85, multishot: 1, spread: 0, cooldown: 0.17, color: "#4ff2c4", tier: 3,
+        desc: "Precision Zonai laser-sighted bow (4.3 base DMG, fast draw)."
+      },
+      swallow_bow: {
+        id: "swallow_bow", name: "Rito Swallow Bow", icon: "🏹", category: "weapon", slot: "bow",
+        dmg: 4.7, speed: 700, chargeRate: 2.45, multishot: 1, spread: 0, cooldown: 0.13, color: "#68f0c8", tier: 3,
+        desc: "Featherlight Rito sniper bow (4.7 DMG, extreme arrow velocity & draw)."
+      },
+      royal_bow: {
+        id: "royal_bow", name: "Royal Hyrulean Bow", icon: "🏹", category: "weapon", slot: "bow",
+        dmg: 5.9, speed: 660, chargeRate: 2.0, multishot: 1, spread: 0, cooldown: 0.16, color: "#f4d57a", tier: 4,
+        desc: "Ornate golden recurve bow of Hyrule Castle (5.9 base DMG)."
+      },
+      great_eagle_bow: {
+        id: "great_eagle_bow", name: "Great Eagle Bow (3x)", icon: "🦅", category: "weapon", slot: "bow",
+        dmg: 4.4, speed: 750, chargeRate: 2.55, multishot: 3, spread: 0.11, cooldown: 0.14, color: "#80e8ff", tier: 5,
+        desc: "Tulin & Revali's winged masterpiece! Fires 3 rapid arrows per shot for 1 arrow!"
+      },
+      savage_lynel_bow: {
+        id: "savage_lynel_bow", name: "Savage Lynel Bow (3x)", icon: "🦁", category: "weapon", slot: "bow",
+        dmg: 5.2, speed: 690, chargeRate: 1.9, multishot: 3, spread: 0.15, cooldown: 0.18, color: "#ff5c7c", tier: 5,
+        desc: "Ferocious steel triple-bow forged by White-Maned Lynels (3x Spread Volley!)."
+      },
+      // Equippable Shields
+      travelers_shield: {
+        id: "travelers_shield", name: "Traveler's Shield", icon: "🛡️", category: "weapon", slot: "shield",
+        blockArc: 1.15, parryBonus: 0.20, bashDmg: 1.8, color: "#687a8c", tier: 1,
+        desc: "Reliable iron-rimmed shield for early Hyrule skirmishes."
+      },
+      zonai_wing_shield: {
+        id: "zonai_wing_shield", name: "Mighty Zonaite Shield", icon: "💠", category: "weapon", slot: "shield",
+        blockArc: 1.38, parryBonus: 0.30, bashDmg: 3.6, color: "#4ff2c4", tier: 3,
+        desc: "Widens parry timing and unleashes emerald shock-bashes on parries!"
+      },
+      royal_shield: {
+        id: "royal_shield", name: "Royal Guard Shield", icon: "👑", category: "weapon", slot: "shield",
+        blockArc: 1.48, parryBonus: 0.34, bashDmg: 4.5, color: "#e4c36d", tier: 4,
+        desc: "Golden crest shield deflecting fierce boss strikes cleanly."
       },
       ultrahand_crest: {
         id: "ultrahand_crest",
@@ -336,7 +470,13 @@
       { id: "mighty_banana", price: 28 },
       { id: "golden_apple", price: 65 },
       { id: "energizing_elixir", price: 50 },
-      { id: "fairy_tonic", price: 65 }
+      { id: "fairy_tonic", price: 65 },
+      { id: "soldiers_broadsword", price: 115 },
+      { id: "spiked_moblin_club", price: 145 },
+      { id: "swallow_bow", price: 165 },
+      { id: "zonai_wing_shield", price: 140 },
+      { id: "royal_broadsword", price: 260 },
+      { id: "royal_bow", price: 245 }
     ],
 
     SUMMONS: [
@@ -689,10 +829,48 @@
     ],
 
     CUTSCENES: {
+      story_prologue: [
+        {
+          speakerId: "narrator",
+          name: "Age of the Golden Goddesses",
+          role: "Prologue · Chapter I",
+          glyph: "✨",
+          color: "#f4d57a",
+          pitch: 440,
+          scene: "prologue_gods",
+          text: "Long before Hyrule's kingdoms rose, Din, Nayru, and Farore left four sacred Traces of Gods etched into mountain peaks, roaring seas, ancient forests, and hidden ruins. Centuries later, Hyrule's first King—the Zonai Rauru—sealed a ruthless warlord deep below the castle."
+        },
+        {
+          speakerId: "narrator",
+          name: "The Gloom Beneath the Earth",
+          role: "Prologue · Chapter II",
+          glyph: "👁",
+          color: "#ff3b5c",
+          pitch: 180,
+          scene: "prologue_gloom",
+          text: "Ages passed in fragile peace until venomous crimson Gloom began erupting from the subterranean vaults beneath Hyrule Castle, poisoning knights, fracturing sky ruins overhead, and weakening the ancient seal."
+        },
+        {
+          speakerId: "zelda",
+          role: "Prologue · Chapter III",
+          scene: "prologue_descent",
+          text: "Link... you and I along with Tulin, Sidon, Yunobo, Riju, and Mineru have descended miles beneath Hyrule Castle to investigate why the ancient Zonai seal suddenly cracked."
+        },
+        {
+          speakerId: "narrator",
+          name: "The Forgotten Cavern",
+          role: "Prologue · Chapter IV",
+          glyph: "⚔️",
+          color: "#4ff2c4",
+          pitch: 520,
+          scene: "prologue_awake",
+          text: "A thunderous tremor shakes the Forgotten Depths Cavern! Gloom surges around the stone chamber just as Link stirs awake—clutching the Master Sword and Rauru's awakened earth-shaping power!"
+        }
+      ],
       opening_battle: [
         {
           speakerId: "zelda",
-          text: "Link... thank goodness your eyes finally opened. The Golden Goddesses' reliefs beneath Hyrule Castle are trembling with pale emerald light—keep the Master Sword ready!"
+          text: "Link! Hold fast—my Secret Stone and the Sages feel the seal breaking ahead! Keep the Master Sword drawn!"
         },
         {
           speakerId: "ganondorf",
@@ -702,7 +880,7 @@
           color: "#ff3b5c",
           pitch: 150,
           onShow: "reveal_ganondorf",
-          text: "At long last, the hero of light stirs in the dark... Let us test whether Rauru's gift and that fragile blade still defy the Demon King!"
+          text: "Rauru's pathetic seal has finally rotted away... And look what crawled down to meet me—a fragile little hero still clutching that pale blade!"
         },
         {
           speakerId: "yunobo",
@@ -710,7 +888,7 @@
         },
         {
           speakerId: "mineru",
-          text: "Notice how this chamber echoes your spirit, Link! Follow the Battle Trial: wield the Master Sword [LMB], Bow [G/Tab], Summons [Q], and Terraform [R]!"
+          text: "Channel the Master Sword's resonance, Link! Follow the Battle Trial: wield the Master Sword [LMB], Bow [G/Tab], Summons [Q], and Terraform [R]!"
         }
       ],
       post_battle_cinematic: [

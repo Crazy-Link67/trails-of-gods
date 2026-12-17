@@ -949,6 +949,78 @@
       // Open-ended tapered translucent Sunbeam Cone
       this.addCylinder(0.22, 0.68, 1.0, 14, 1, 1, 1, 0.5);
     }
+    addStepPyramid() {
+      // Monumental 5-Tier ToTK Gerudo / Zonai Step Pyramid with 4-way Stair Ramps & Golden Capstone
+      const tiers = [
+        [0.50, 0.22, 0.11, [0.80, 0.67, 0.41]],
+        [0.39, 0.21, 0.32, [0.85, 0.72, 0.45]],
+        [0.29, 0.20, 0.52, [0.89, 0.76, 0.49]],
+        [0.19, 0.18, 0.71, [0.92, 0.80, 0.52]],
+        [0.10, 0.14, 0.86, [0.96, 0.86, 0.44]]
+      ];
+      for (const [hw, hh, y, c] of tiers) {
+        this.addBox(hw, hh, hw, c[0], c[1], c[2], 0, y, 0);
+        // Turquoise Zonai trim band along each terrace lip
+        this.addBox(hw + 0.015, 0.028, hw + 0.015, 0.22, 0.72, 0.62, 0, y + hh * 0.42, 0);
+      }
+      // Four Cardinal Stepped Stair Ramps rising up the pyramid faces
+      for (let s = 0; s < 5; s++) {
+        const y = 0.08 + s * 0.175;
+        const w = 0.11 - s * 0.012;
+        const d = 0.48 - s * 0.088;
+        this.addBox(w, 0.09, 0.08, 0.68, 0.56, 0.36, 0, y, d);
+        this.addBox(w, 0.09, 0.08, 0.68, 0.56, 0.36, 0, y, -d);
+        this.addBox(0.08, 0.09, w, 0.68, 0.56, 0.36, d, y, 0);
+        this.addBox(0.08, 0.09, w, 0.68, 0.56, 0.36, -d, y, 0);
+      }
+      // Golden Apex Sanctuary Obelisk
+      this.addCylinder(0.0, 0.085, 0.18, 4, 1.0, 0.90, 0.35, 1.0);
+    }
+    addCaveArch() {
+      // Rugged Mountain Cavern Mouth with Overhanging Crag & Onyx Abyssal Interior
+      this.addBox(0.68, 0.66, 0.32, 0.26, 0.27, 0.30, -0.58, 0.33, 0);
+      this.addBox(0.68, 0.66, 0.32, 0.26, 0.27, 0.30, 0.58, 0.33, 0);
+      this.addBox(1.52, 0.46, 0.42, 0.31, 0.33, 0.36, 0, 0.84, 0.04);
+      this.addBox(1.18, 0.26, 0.36, 0.22, 0.24, 0.27, 0, 1.12, -0.05);
+      // Dark Subterranean Depth Threshold Slab
+      this.addBox(0.42, 0.60, 0.18, 0.02, 0.03, 0.05, 0, 0.30, -0.10);
+      // Twin Crag Rock Caps
+      this.addCylinder(0.0, 0.32, 0.52, 6, 0.34, 0.36, 0.40, 1.16);
+    }
+    addHeavyClub() {
+      // Brutal Spiked Warclub / Crusher along +Y
+      this.addCylinder(0.034, 0.028, 0.44, 10, 0.32, 0.20, 0.12, 0.22);
+      this.addBox(0.08, 0.04, 0.08, 0.72, 0.56, 0.26, 0, 0.01, 0);
+      this.addCylinder(0.115, 0.052, 0.56, 10, 0.26, 0.23, 0.22, 0.68);
+      // Jagged Steel / Horn Spikes protruding around head
+      const rings = [0.54, 0.72, 0.88];
+      for (const ry of rings) {
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + ry;
+          this.addBox(0.095, 0.036, 0.036, 0.90, 0.86, 0.78, Math.cos(a) * 0.11, ry, Math.sin(a) * 0.11);
+        }
+      }
+      this.addCylinder(0.0, 0.11, 0.16, 10, 0.85, 0.75, 0.42, 1.02);
+    }
+    addScimitar() {
+      // Graceful Curved Champion Scimitar / Rito Sabre along +Y
+      this.addCylinder(0.032, 0.026, 0.22, 10, 0.16, 0.32, 0.42, 0.11);
+      this.addBox(0.18, 0.038, 0.065, 0.92, 0.76, 0.28, 0, 0.23, 0);
+      const segs = 6;
+      for (let i = 0; i < segs; i++) {
+        const y = 0.28 + i * 0.12;
+        const curveX = Math.pow(i / segs, 1.6) * 0.14;
+        const w = 0.075 - (i / segs) * 0.042;
+        this.addBox(w, 0.135, 0.026, 0.88, 0.94, 1.0, curveX, y, 0);
+        this.addBox(w * 0.38, 0.13, 0.032, 0.94, 0.78, 0.30, curveX - w * 0.25, y, 0);
+      }
+    }
+    addRoundShield() {
+      // Beveled Round Champion / Zonaite Shield in XY facing +Z
+      this.addCylinder(0.42, 0.42, 0.06, 20, 0.28, 0.38, 0.42, 0.0);
+      this.addCylinder(0.32, 0.32, 0.075, 16, 0.84, 0.72, 0.30, 0.0);
+      this.addCylinder(0.16, 0.16, 0.095, 12, 0.22, 0.82, 0.72, 0.0);
+    }
   }
 
   function clamp01(v) {
@@ -1178,20 +1250,23 @@
         extraEm += surfColor * vec3(0.24, 0.09, 0.06) * sss * 0.42;
         roughness = 0.48;
       } else if (uTexMode == 6) {
-        // Carved ToTK Zonai Green-Jade Weathered Masonry + Pulsing Emerald Rune Circuit Engravings!
-        vec2 zUv = vWorldPos.xz * 1.35 + vec2(vWorldPos.y * 0.85, vWorldPos.y * 0.55);
+        // Carved ToTK Zonai Green-Jade & Sandstone Block Masonry + Glowing Emerald Circuit Engravings!
+        vec2 zUv = vWorldPos.xz * 1.45 + vec2(vWorldPos.y * 0.95, vWorldPos.y * 0.65);
         vec4 zTex = texture2D(uDetailTex, zUv);
-        N = normalize(N + vec3((zTex.b - 0.5) * 0.18, 0.0, (zTex.a - 0.5) * 0.20));
-        surfColor = mix(surfColor * vec3(0.84, 0.93, 0.88), surfColor * 1.16, zTex.b);
+        float blockU = abs(fract(vWorldPos.x * 1.2 + vWorldPos.z * 0.6) - 0.5);
+        float blockV = abs(fract(vWorldPos.y * 2.4) - 0.5);
+        float mortar = smoothstep(0.43, 0.49, max(blockU, blockV));
+        N = normalize(N + vec3((zTex.b - 0.5) * 0.22, (mortar - 0.2) * 0.14, (zTex.a - 0.5) * 0.24));
+        surfColor = mix(surfColor * vec3(0.86, 0.93, 0.88), surfColor * 1.18, zTex.b) * (1.0 - mortar * 0.24);
         float runePulse = 0.55 + 0.45 * sin(uTime * 2.6 + vWorldPos.y * 2.0);
-        extraEm += vec3(0.16, 0.82, 0.64) * zTex.a * 0.52 * runePulse;
-        metallic = 0.28;
-        roughness = 0.34;
+        extraEm += vec3(0.16, 0.84, 0.65) * zTex.a * 0.56 * runePulse;
+        metallic = 0.30;
+        roughness = 0.30;
       } else {
         // Woven Fabric / Natural Cloth Texture on Tunics, Capes & Banners
-        vec4 cTex = texture2D(uDetailTex, vec2((vWorldPos.x + vWorldPos.z) * 3.2, vWorldPos.y * 3.2));
-        surfColor *= mix(0.94, 1.06, cTex.g);
-        roughness = 0.62;
+        vec4 cTex = texture2D(uDetailTex, vec2((vWorldPos.x + vWorldPos.z) * 3.8, vWorldPos.y * 3.8));
+        surfColor *= mix(0.92, 1.08, cTex.g);
+        roughness = 0.58;
       }
 
       float rawNdl = dot(N, L);
@@ -1202,21 +1277,21 @@
         roughness = mix(roughness, 0.18, uWeatherRain * 0.68);
         surfColor *= mix(1.0, 0.84, uWeatherRain * 0.45);
       }
-      // ToTK Painterly Cel-Shading: crisp two-band light terminator + warm subsurface boundary tint + real cast sun shadows!
-      float celBand = smoothstep(-0.08, 0.10, rawNdl) * 0.72 + smoothstep(0.32, 0.56, rawNdl) * 0.28;
+      // ToTK Painterly Cel-Shading: crisp two-band light terminator + ink silhouette edge crease + real cast shadows!
+      float celBand = smoothstep(-0.06, 0.08, rawNdl) * 0.72 + smoothstep(0.32, 0.54, rawNdl) * 0.28;
       float smoothLambert = clamp((rawNdl + 0.18) / 1.18, 0.0, 1.0) * 0.45 + ndl * 0.55;
-      float celMix = (uTexMode == 2) ? 0.0 : (uTexMode == 1) ? 0.40 : 0.76;
+      float celMix = (uTexMode == 2) ? 0.0 : (uTexMode == 1) ? 0.46 : 0.82;
       float lightKey = mix(smoothLambert, celBand, celMix) * shadowVal;
       float termGlow = exp(-abs(rawNdl - 0.02) * 8.5) * shadowVal;
       extraEm += surfColor * uSunColor * termGlow * (uTexMode == 5 ? 0.26 : (uTexMode == 0 ? 0.14 : 0.06));
-      vec3 hemi = mix(uGroundAmbient * 0.92, uSkyAmbient * 1.14, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-      vec3 lit = hemi + uSunColor * lightKey * 1.15;
+      vec3 hemi = mix(uGroundAmbient * 0.90, uSkyAmbient * 1.16, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+      vec3 lit = hemi + uSunColor * lightKey * 1.18;
 
       if (uSpecPower > 0.5) {
         vec3 H = normalize(L + V);
         float ndh = max(dot(N, H), 0.0001);
         float effPower = max(4.0, uSpecPower * mix(1.0, 1.8, 1.0 - roughness));
-        float specInt = pow(ndh, effPower) * (uTexMode == 2 ? 0.95 : mix(0.28, 0.85, metallic) + uWeatherRain * 0.35) * (0.25 + 0.75 * shadowVal);
+        float specInt = pow(ndh, effPower) * (uTexMode == 2 ? 0.95 : mix(0.28, 0.88, metallic) + uWeatherRain * 0.35) * (0.25 + 0.75 * shadowVal);
         vec3 specCol = mix(uSunColor, surfColor * 1.25 + vec3(0.25), metallic);
         lit += specCol * specInt;
       }
@@ -1229,13 +1304,16 @@
           float atten = 1.0 - distSq / radSq;
           atten *= atten;
           float pl = max(dot(N, normalize(d)), 0.15);
-          lit += uPointColor[i] * (atten * pl * 1.25);
+          lit += uPointColor[i] * (atten * pl * 1.28);
         }
       }
 
-      float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.8) * (uRimStrength * 1.25 + metallic * 0.35);
-      vec3 rimCol = mix(uSkyAmbient * 1.45, mix(uSunColor, vec3(0.58, 0.96, 0.88), 0.45), 0.42);
-      vec3 finalCol = surfColor * lit + extraEm + rimCol * fres;
+      float ndv = max(dot(N, V), 0.0);
+      float fres = pow(max(1.0 - ndv, 0.0001), 2.7) * (uRimStrength * 1.3 + metallic * 0.35);
+      vec3 rimCol = mix(uSkyAmbient * 1.48, mix(uSunColor, vec3(0.58, 0.96, 0.88), 0.45), 0.42);
+      // Clean stylized silhouette edge crease on characters, monsters & armor for BotW/ToTK clarity
+      float silInk = (uTexMode == 5 || uTexMode == 0 || uTexMode == 4) ? mix(0.58, 1.0, smoothstep(0.02, 0.24, ndv)) : 1.0;
+      vec3 finalCol = surfColor * lit * silInk + extraEm + rimCol * fres;
 
       if (uFlash > 0.0) {
         finalCol = mix(finalCol, vec3(1.15, 1.05, 0.92), clamp(uFlash, 0.0, 1.0));
@@ -1508,7 +1586,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, this.skyVbo);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-      this.detailTex = this.createDetailTexture(256);
+      this.detailTex = this.createDetailTexture(512);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.detailTex);
 
@@ -1663,6 +1741,11 @@
       this.meshes.zonaiBalloon = mk((b) => b.addZonaiBalloon());
       this.meshes.zonaiSled = mk((b) => b.addZonaiSled());
       this.meshes.lightShaft = mk((b) => b.addLightShaft());
+      this.meshes.stepPyramid = mk((b) => b.addStepPyramid());
+      this.meshes.caveArch = mk((b) => b.addCaveArch());
+      this.meshes.heavyClub = mk((b) => b.addHeavyClub());
+      this.meshes.scimitar = mk((b) => b.addScimitar());
+      this.meshes.roundShield = mk((b) => b.addRoundShield());
       this.meshes.swordBlade = mk((b) => b.addSwordBlade());
       this.meshes.masterSword = mk((b) => b.addTotKMasterSword());
       this.meshes.hylianShield = mk((b) => b.addHylianShield());

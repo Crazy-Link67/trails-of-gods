@@ -1,5 +1,5 @@
 param(
-  [string]$Root = "c:\Development\Zelda",
+  [string]$Root = $PSScriptRoot,
   [int]$StartPort = 8080
 )
 

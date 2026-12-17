@@ -56,6 +56,8 @@
         window.ZeldaWorld.buildShrineTrial(this, this.meta);
       } else if (region.startsWith("dungeon_")) {
         window.ZeldaWorld.buildTempleDungeon(this, region, this.meta);
+      } else if (region.startsWith("cave_")) {
+        window.ZeldaWorld.buildCaveDungeon(this, region, this.meta);
       } else {
         this.buildStartingCavern();
       }
@@ -139,6 +141,8 @@
 
     buildSkyIslands() {
       this.region = "sky_islands";
+      this.width = 84;
+      this.height = 70;
       this.tiles = Array.from({ length: this.height }, () =>
         Array(this.width).fill(TILE.SKY_VOID)
       );
@@ -165,17 +169,17 @@
       this.setTile(17, 9, TILE.SKY_TREE);
       this.setTile(25, 9, TILE.SKY_TREE);
 
-      // 3. East Sky Isle — Zonai Forge Outpost (x 31..39, y 14..22)
-      this.fillRect(31, 14, 39, 22, TILE.SKY_GRASS);
-      this.fillRect(33, 16, 38, 20, TILE.FLOOR);
-      this.fillRect(36, 17, 38, 19, TILE.DAIS);
+      // 3. East Sky Isle — Zonai Forge Outpost (x 31..43, y 14..23)
+      this.fillRect(31, 14, 43, 23, TILE.SKY_GRASS);
+      this.fillRect(33, 16, 41, 21, TILE.FLOOR);
+      this.fillRect(36, 17, 40, 19, TILE.DAIS);
       this.setTile(35, 17, TILE.CRACKED_ROCK);
       this.setTile(35, 18, TILE.CRACKED_ROCK);
       this.setTile(35, 19, TILE.CRACKED_ROCK);
       this.setTile(32, 15, TILE.SKY_TREE);
       this.setTile(32, 21, TILE.SKY_TREE);
 
-      // 4. West Sky Isle — Overlook Grove (x 3..11, y 15..22)
+      // 4. West Sky Isle — Overlook Grove & Far-West Timber Crag
       this.fillRect(3, 15, 11, 22, TILE.SKY_GRASS);
       this.fillRect(4, 17, 9, 20, TILE.FLOOR);
       this.setTile(4, 16, TILE.SKY_TREE);
@@ -183,22 +187,65 @@
       this.setTile(4, 21, TILE.SKY_TREE);
       this.setTile(10, 21, TILE.SKY_TREE);
 
-      // 5. South Sky Isle — Skyforge Arena (x 15..27, y 27..33)
-      this.fillRect(15, 27, 27, 33, TILE.SKY_GRASS);
-      this.fillRect(17, 28, 25, 32, TILE.FLOOR);
+      this.fillRect(3, 29, 12, 41, TILE.SKY_GRASS);
+      this.fillRect(5, 31, 10, 39, TILE.HIGHLAND);
+      this.fillRect(6, 33, 9, 37, TILE.DAIS);
+      this.setTile(4, 30, TILE.SKY_TREE);
+      this.setTile(11, 30, TILE.SKY_TREE);
+      this.setTile(4, 39, TILE.SKY_TREE);
+
+      // 5. South Sky Isle — Skyforge Arena (x 14..28, y 27..35)
+      this.fillRect(14, 27, 28, 35, TILE.SKY_GRASS);
+      this.fillRect(16, 28, 26, 33, TILE.FLOOR);
       this.fillRect(20, 29, 22, 31, TILE.DAIS);
-      this.setTile(16, 28, TILE.SKY_TREE);
-      this.setTile(26, 28, TILE.SKY_TREE);
-      this.setTile(16, 32, TILE.SKY_TREE);
-      this.setTile(26, 32, TILE.SKY_TREE);
+      this.setTile(15, 28, TILE.SKY_TREE);
+      this.setTile(27, 28, TILE.SKY_TREE);
+      this.setTile(15, 33, TILE.SKY_TREE);
+      this.setTile(27, 33, TILE.SKY_TREE);
+
+      // 6. Far-East Floating Sanctuary Archipelago (x 50..77, y 13..28) — Shrine II & Construct Citadel
+      this.fillRect(50, 13, 77, 28, TILE.SKY_GRASS);
+      this.fillRect(54, 15, 73, 25, TILE.HIGHLAND);
+      this.fillRect(61, 16, 71, 22, TILE.FLOOR);
+      this.fillRect(66, 17, 70, 20, TILE.DAIS);
+      this.setTile(60, 18, TILE.CRACKED_ROCK);
+      this.setTile(60, 19, TILE.CRACKED_ROCK);
+      this.setTile(63, 16, TILE.PILLAR);
+      this.setTile(63, 22, TILE.PILLAR);
+      this.setTile(52, 14, TILE.SKY_TREE);
+      this.setTile(52, 26, TILE.SKY_TREE);
+      this.setTile(75, 14, TILE.SKY_TREE);
+      this.setTile(75, 26, TILE.SKY_TREE);
+
+      // 7. North-East Celestial Sky Pyramid Ziggurat (x 50..72, y 2..10)
+      this.fillRect(50, 2, 72, 10, TILE.SKY_GRASS);
+      this.fillRect(54, 3, 68, 9, TILE.HIGHLAND);
+      this.fillRect(57, 4, 65, 8, TILE.DAIS);
+      this.fillRect(43, 16, 51, 19, TILE.BRIDGE);
+
+      // 8. South-Central High Sky Sanctum & Wing Runway (x 33..70, y 38..62)
+      this.fillRect(33, 38, 70, 60, TILE.SKY_GRASS);
+      this.fillRect(37, 40, 66, 57, TILE.FLOOR);
+      this.fillRect(40, 42, 50, 50, TILE.HIGHLAND);
+      this.fillRect(54, 42, 64, 52, TILE.DAIS);
+      this.fillRect(47, 56, 53, 66, TILE.BRIDGE);
+      this.fillRect(48, 63, 52, 67, TILE.DAIS);
+      this.fillRect(28, 30, 35, 39, TILE.BRIDGE);
+      this.fillRect(60, 28, 63, 38, TILE.BRIDGE);
+      this.setTile(35, 39, TILE.SKY_TREE);
+      this.setTile(68, 39, TILE.SKY_TREE);
+      this.setTile(35, 58, TILE.SKY_TREE);
+      this.setTile(68, 58, TILE.SKY_TREE);
 
       this.baseTiles = this.tiles.map((row) => row.slice());
 
-      // Props: Zonai Braziers, Crystals, Pots, Lore Tablets, and Sky Chests
+      // Props: Zonai Braziers, Crystals, Pots, Lore Tablets, Caves, Pyramids, Shrines & Sky Chests
       const braziers = [
         [18, 17], [24, 17], [18, 21], [24, 21],
         [19, 8], [23, 8], [33, 16], [33, 20], [9, 17], [9, 20],
-        [18, 28], [24, 28], [18, 32], [24, 32]
+        [18, 28], [24, 28], [18, 32], [24, 32],
+        [62, 16], [62, 22], [71, 16], [71, 22],
+        [49, 64], [51, 64], [55, 43], [63, 43]
       ];
       braziers.forEach(([x, y], idx) => {
         this.props.push({
@@ -211,7 +258,7 @@
         });
       });
 
-      const crystals = [[21, 15], [21, 10], [31, 18], [11, 18]];
+      const crystals = [[21, 15], [21, 10], [31, 18], [11, 18], [52, 18], [61, 29], [50, 56]];
       crystals.forEach(([x, y], idx) => {
         this.props.push({
           id: `sky_crystal_${idx}`,
@@ -222,7 +269,8 @@
       });
 
       const pots = [
-        [17, 17], [25, 17], [25, 22], [18, 6], [24, 6], [33, 18], [8, 18], [8, 19]
+        [17, 17], [25, 17], [25, 22], [18, 6], [24, 6], [33, 18], [8, 18], [8, 19],
+        [56, 17], [56, 22], [41, 44], [61, 47]
       ];
       pots.forEach(([x, y], idx) => {
         this.props.push({
@@ -240,7 +288,7 @@
         x: 21.5 * TILE_SIZE,
         y: 16.5 * TILE_SIZE,
         title: "Sky Temple Dispatch",
-        text: "Press [Space] to spread Zelda's Divine Wings and glide across the clouds to the North, East, and West Sky Islands!"
+        text: "The Great Sky Island Seal locks the descent to Hyrule! Spread your Wings [Space] across the vast Sky Archipelago to conquer BOTH Shrines of Light (North & Far-East Citadel) and earn the Sky Seal!"
       });
       this.props.push({
         id: "mural_sky_memories",
@@ -248,7 +296,7 @@
         x: 21.5 * TILE_SIZE,
         y: 8.5 * TILE_SIZE,
         title: "Altar of Restored Memories",
-        text: "Your Tears of the Kingdom memories burn bright: Rauru's sacrifice, the Dragon's Tears, and Zelda's vow. Descend to Hyrule when ready to reclaim the 3 Master Sword pieces."
+        text: "Your Tears of the Kingdom memories burn bright: Rauru's sacrifice, the Dragon's Tears, and Zelda's vow. Clear the North & Far-East Sky Shrines to unlock the Dive Portal!"
       });
       this.props.push({
         id: "mural_sky_shards",
@@ -256,7 +304,7 @@
         x: 34.0 * TILE_SIZE,
         y: 15.5 * TILE_SIZE,
         title: "Hyrule Shard Survey",
-        text: "Three celestial trails point far below: the 3 shattered fragments of the Master Sword fell across Hyrule's Deepwood, Eldin Caldera, and Gerudo Dunes."
+        text: "Cross the eastern Sky-Bridge into the Construct Citadel for your second Shrine Seal, or explore the South Sanctum Mining Hollow for Zonai arms!"
       });
 
       this.props.push({
@@ -265,8 +313,8 @@
         x: 25.5 * TILE_SIZE,
         y: 19.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Sky Supply Cache: 30 Rupees & 2 Hearty Apples!",
-        rewards: { rupees: 30, items: { hearty_apple: 2 } }
+        rewardText: "Awakening Kit: Old Wooden Bow, 2 Hearty Apples & 40 Rupees!",
+        rewards: { rupees: 40, arrows: 18, items: { old_wooden_bow: 1, hearty_apple: 2 } }
       });
       this.props.push({
         id: "chest_sky_north",
@@ -274,17 +322,17 @@
         x: 21.5 * TILE_SIZE,
         y: 5.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Shrine Relic: Fairy Tonic & 100 Rupees!",
-        rewards: { rupees: 100, items: { fairy_tonic: 1 } }
+        rewardText: "Shrine Relic: Traveler's Shield, Fairy Tonic & 100 Rupees!",
+        rewards: { rupees: 100, items: { travelers_shield: 1, fairy_tonic: 1 } }
       });
       this.props.push({
         id: "chest_sky_east",
         type: "chest",
-        x: 37.5 * TILE_SIZE,
+        x: 39.5 * TILE_SIZE,
         y: 18.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Forge Cache: Zonai Charge Elixir & +1 Heart Container!",
-        rewards: { rupees: 60, items: { energizing_elixir: 1 }, heartContainer: true }
+        rewardText: "Forge Armory: Traveler's Sword, Charge Elixir & +1 Heart Container!",
+        rewards: { rupees: 70, items: { travelers_sword: 1, energizing_elixir: 1 }, heartContainer: true }
       });
       this.props.push({
         id: "chest_sky_west",
@@ -292,8 +340,17 @@
         x: 5.5 * TILE_SIZE,
         y: 18.5 * TILE_SIZE,
         opened: false,
-        rewardText: "Overlook Cache: 50 Rupees & Hearty Apples!",
-        rewards: { rupees: 50, items: { hearty_apple: 2 } }
+        rewardText: "Overlook Cache: Spiked Boko Club, 60 Rupees & Hearty Apples!",
+        rewards: { rupees: 60, items: { boko_club: 1, hearty_apple: 2 } }
+      });
+      this.props.push({
+        id: "chest_sky_west_crag",
+        type: "chest",
+        x: 7.5 * TILE_SIZE,
+        y: 35.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "West Crag Stash: Boko Bow, +12 Arrows & 75 Rupees!",
+        rewards: { rupees: 75, arrows: 12, items: { boko_bow: 1 } }
       });
       this.props.push({
         id: "chest_sky_south",
@@ -301,11 +358,56 @@
         x: 21.5 * TILE_SIZE,
         y: 31.8 * TILE_SIZE,
         opened: false,
-        rewardText: "Skyforge Vault: +1 Heart Container, Fairy Tonic & 100 Rupees!",
-        rewards: { rupees: 100, items: { fairy_tonic: 1 }, heartContainer: true }
+        rewardText: "Skyforge Vault: Soldier's Broadsword, +1 Heart Container & Fairy Tonic!",
+        rewards: { rupees: 100, items: { soldiers_broadsword: 1, fairy_tonic: 1 }, heartContainer: true }
+      });
+      this.props.push({
+        id: "chest_sky_far_east",
+        type: "chest",
+        x: 70.5 * TILE_SIZE,
+        y: 23.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Citadel Cache: Construct Bow, Zonai Wing Shield & 110 Rupees!",
+        rewards: { rupees: 110, arrows: 16, items: { construct_bow: 1, zonai_wing_shield: 1 } }
+      });
+      this.props.push({
+        id: "chest_sky_pyramid",
+        type: "chest",
+        x: 61.5 * TILE_SIZE,
+        y: 6.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Celestial Ziggurat Vault: Feathered Edge & Swallow Bow!",
+        rewards: { rupees: 130, arrows: 16, items: { feathered_edge: 1, swallow_bow: 1 } }
+      });
+      this.props.push({
+        id: "chest_sky_sanctum",
+        type: "chest",
+        x: 59.5 * TILE_SIZE,
+        y: 47.5 * TILE_SIZE,
+        opened: false,
+        rewardText: "Sanctum Runway Vault: Zonai Charge Saber & Golden Apple!",
+        rewards: { rupees: 140, items: { zonai_saber: 1, golden_apple: 1 } }
       });
 
-      // Shrine Blessing Pedestal on North Sky Isle (grants Stamina Vessel upgrade!)
+      // Celestial Ziggurat Pyramid Landmark on NE Sky Isle + Mining Hollow Cave Entrance on South Sanctum
+      this.props.push({
+        id: "sky_pyramid_ne",
+        type: "pyramid",
+        name: "Celestial Sky Ziggurat",
+        scale: 0.72,
+        x: 61.5 * TILE_SIZE,
+        y: 4.5 * TILE_SIZE
+      });
+      this.props.push({
+        id: "cave_sky_hollow",
+        type: "cave_entrance",
+        caveKey: "cave_sky_hollow",
+        title: "Sky Mining Pit Cavern",
+        x: 45.5 * TILE_SIZE,
+        y: 46.5 * TILE_SIZE
+      });
+
+      // Twin Shrine Blessing Pedestals on North & Far-East Sky Isles
       this.props.push({
         id: "sky_shrine_north",
         type: "shrine",
@@ -313,8 +415,15 @@
         y: 6.5 * TILE_SIZE,
         used: false
       });
+      this.props.push({
+        id: "sky_shrine_east",
+        type: "shrine",
+        x: 68.5 * TILE_SIZE,
+        y: 18.5 * TILE_SIZE,
+        used: false
+      });
 
-      // Hidden Korok Sparkle on West Overlook Isle
+      // Hidden Korok Sparkles on West Overlook & South Sanctum
       this.props.push({
         id: "sky_korok_west",
         type: "korok",
@@ -322,10 +431,18 @@
         y: 16.5 * TILE_SIZE,
         found: false
       });
+      this.props.push({
+        id: "sky_korok_sanctum",
+        type: "korok",
+        x: 56.5 * TILE_SIZE,
+        y: 53.5 * TILE_SIZE,
+        found: false
+      });
 
       // Wind Updraft Geysers floating in the Sky Gaps (boost Stamina while gliding!)
       const updrafts = [
-        [21.5, 12.8], [29.2, 18.5], [13.2, 18.5], [21.5, 25.5]
+        [21.5, 12.8], [29.2, 18.5], [13.2, 18.5], [21.5, 25.5],
+        [46.5, 17.5], [61.5, 11.2], [7.5, 25.8], [31.5, 34.5], [61.5, 33.0]
       ];
       updrafts.forEach(([ux, uy], idx) => {
         this.props.push({
@@ -336,16 +453,25 @@
         });
       });
 
-      // Zonai Device Dispenser Dome on Awakening Sky Isle!
+      // Zonai Device Dispenser Dome on Awakening Sky Isle & South Runway
       this.props.push({
         id: "sky_zonai_dispenser",
         type: "zonai_dispenser",
         x: 18.8 * TILE_SIZE,
         y: 23.2 * TILE_SIZE
       });
+      this.props.push({
+        id: "sky_zonai_dispenser_south",
+        type: "zonai_dispenser",
+        x: 50.5 * TILE_SIZE,
+        y: 59.5 * TILE_SIZE
+      });
 
       // Breakable Zonaite / Gold Ore Veins
-      const ores = [[19, 22], [25, 15], [23, 5], [37, 15], [6, 20], [19, 30]];
+      const ores = [
+        [19, 22], [25, 15], [23, 5], [37, 15], [6, 20], [19, 30],
+        [56, 20], [66, 24], [43, 44], [62, 44], [8, 34]
+      ];
       ores.forEach(([ox, oy], idx) => {
         this.props.push({
           id: `sky_ore_${idx}`,
@@ -356,12 +482,18 @@
         });
       });
 
-      // Sky-to-Hyrule Dive Portal on southern edge of Central Sky Temple
+      // Sky-to-Hyrule Dive Portals (Awakening Isle & South Runway Overlook — gated by Dual Sky Shrines!)
       this.props.push({
         id: "sky_dive_portal",
         type: "dive_portal",
         x: 21.5 * TILE_SIZE,
         y: 23.2 * TILE_SIZE
+      });
+      this.props.push({
+        id: "sky_dive_portal_runway",
+        type: "dive_portal",
+        x: 50.5 * TILE_SIZE,
+        y: 65.5 * TILE_SIZE
       });
       this.props.push({
         id: "sky_cooking_pot",
