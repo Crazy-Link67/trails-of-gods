@@ -546,7 +546,9 @@
             curTile === TILE.FOREST_GRASS ||
             curTile === TILE.SAND ||
             curTile === TILE.ROAD ||
-            curTile === TILE.VOLCANIC)
+            curTile === TILE.VOLCANIC ||
+            curTile === TILE.SNOW ||
+            curTile === TILE.HIGHLAND)
         ) {
           link.lastSafeX = link.x;
           link.lastSafeY = link.y;
@@ -608,8 +610,9 @@
     // Pickups collection & Wind Updraft boost when flying
     if (link.flying) {
       for (const p of game.map.props) {
-        if (p.type === "updraft" && Math.hypot(p.x - link.x, p.y - link.y) < 42) {
-          link.stamina = Math.min(link.maxStamina, link.stamina + 48 * dt);
+        if (p.type === "updraft" && Math.hypot(p.x - link.x, p.y - link.y) < 48) {
+          link.stamina = Math.min(link.maxStamina, link.stamina + 62 * dt);
+          link.exhausted = false;
           if (Math.random() < 0.28) {
             game.spawnBurst(link.x, link.y, "#7effe8", 3);
           }
@@ -1422,11 +1425,11 @@
         let hit = false;
         if (p.kind === "player_arrow" || p.kind === "player_flame") {
           for (const pr of game.map.props) {
-            if (pr.type === "dungeon_switch" && !pr.activated && Math.hypot(pr.x - p.x, pr.y - p.y) < 22) {
+            if (pr.type === "dungeon_switch" && !pr.activated && Math.hypot(pr.x - p.x, pr.y - p.y) < 30) {
               if (game.activateDungeonSwitch) game.activateDungeonSwitch(pr);
               hit = true;
               break;
-            } else if (pr.type === "pot" && !pr.broken && Math.hypot(pr.x - p.x, pr.y - p.y) < 20) {
+            } else if (pr.type === "pot" && !pr.broken && Math.hypot(pr.x - p.x, pr.y - p.y) < 22) {
               pr.broken = true;
               game.spawnBurst(pr.x, pr.y, "#c28658", 12);
               window.ZeldaAudio.hitEnemy();

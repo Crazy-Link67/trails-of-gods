@@ -879,6 +879,9 @@
     },
 
     getShrineVariant(shrineId = "") {
+      // Great Sky Islands use two dedicated Wing/Bow/Updraft Shrines playable without Master Sword powers
+      if (shrineId === "sky_shrine_north") return 0;
+      if (shrineId === "sky_shrine_east") return 2;
       let acc = 0;
       for (let i = 0; i < shrineId.length; i++) {
         acc = (acc * 31 + shrineId.charCodeAt(i)) >>> 0;
@@ -903,10 +906,10 @@
       const variant = this.getShrineVariant(meta.shrineId || "trial");
       meta.shrineVariant = variant;
 
-      // Entry Foyer (south) + Blessing Inner Sanctum (north)
+      // Entry Foyer (south) + Sealed Sanctum Gate (y=9, x 13..16) + Blessing Sanctum (north)
       map.fillRect(11, 22, 18, 27, TILE.FLOOR);
       map.fillRect(13, 24, 16, 26, TILE.DAIS);
-      map.fillRect(12, 9, 17, 11, TILE.FLOOR);
+      map.fillRect(13, 10, 16, 11, TILE.FLOOR);
       for (let gx = 13; gx <= 16; gx++) {
         map.setTile(gx, 9, TILE.GATE);
         map.gateCoords.push([gx, 9]);
@@ -915,17 +918,21 @@
       map.fillRect(13, 4, 16, 6, TILE.DAIS);
 
       const braziers = [[12, 23], [17, 23], [12, 4], [17, 4]];
+      const updrafts = [];
 
       if (variant === 0) {
-        // Variant 0: Ranged Bow Conduit Trial (Shoot West & East Crystal Runes across Chasm!)
+        // Variant 0: Conduit Wind & Bow Trial (Shoot Crystal Runes OR glide updrafts — 100% unobstructed sightlines)
         map.fillRect(4, 12, 25, 20, TILE.CHASM);
         map.fillRect(12, 11, 17, 21, TILE.FLOOR);
         map.fillRect(4, 14, 7, 17, TILE.DAIS);
         map.fillRect(22, 14, 25, 17, TILE.DAIS);
-        map.setTile(12, 15, TILE.PILLAR);
-        map.setTile(17, 15, TILE.PILLAR);
+        map.setTile(12, 13, TILE.PILLAR);
+        map.setTile(17, 13, TILE.PILLAR);
+        map.setTile(12, 19, TILE.PILLAR);
+        map.setTile(17, 19, TILE.PILLAR);
         braziers.push([5, 14], [24, 14]);
-        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Conduit Bow Trial", text: "Wide chasms seal the West & East Runes! Draw your Bow [Q + Click] to shoot the Crystal Switches across the void, or glide with Wings [Space]!" });
+        updrafts.push([9.5, 15.5], [20.0, 15.5]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Conduit Wind & Bow Trial", text: "Wide chasms seal both Runes! Shoot them across the abyss with your Bow (hold [G] or [Tab] + Click), OR spread Wings [Space] over the Wind Updrafts to strike them directly!" });
         map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Conduit Rune", x: 5.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
         map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Conduit Rune", x: 23.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
       } else if (variant === 1) {
@@ -940,11 +947,12 @@
         map.setTile(20, 15, TILE.CRACKED_ROCK);
         map.setTile(20, 16, TILE.CRACKED_ROCK);
         braziers.push([5, 13], [24, 13]);
-        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Cracked Vault Trial", text: "Shatter the Cracked Stone vaults using Remote Bombs, Terraform Smash, or a heavy Boulder Breaker to uncover both Shrine Runes!" });
+        updrafts.push([14.5, 19.5]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Cracked Vault Trial", text: "Shatter the Cracked Stone barricades with Bombs/Smash [Q/R] or a heavy Boulder Breaker—or flank through the open north & south side corridors to activate both Rune Switches!" });
         map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Vault Rune", x: 6.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
         map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Vault Rune", x: 23.5 * TILE_SIZE, y: 15.5 * TILE_SIZE, activated: false });
       } else if (variant === 2) {
-        // Variant 2: Lava & Precision Stepping Stones
+        // Variant 2: Magma & Gale Wing Crossing Trial
         map.fillRect(4, 12, 25, 20, TILE.LAVA);
         map.fillRect(13, 18, 16, 21, TILE.DAIS);
         map.fillRect(8, 16, 11, 18, TILE.DAIS);
@@ -954,11 +962,12 @@
         map.fillRect(12, 11, 17, 14, TILE.FLOOR);
         map.fillRect(13, 14, 16, 17, TILE.BRIDGE);
         braziers.push([6, 13], [23, 13]);
-        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Magma Crossing Trial", text: "Time your Wing glides [Space] and Terraform Pillars across the boiling magma islands under Construct fire!" });
+        updrafts.push([12.0, 17.0], [17.5, 17.0], [8.5, 15.0], [21.0, 15.0]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Magma & Gale Wing Trial", text: "Spread your Wings [Space] and ride the glowing Wind Updrafts from dais to dais across the magma, OR trigger both Rune Switches cleanly with your Bow [G / Tab]!" });
         map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "West Magma Rune", x: 6.5 * TILE_SIZE, y: 14.0 * TILE_SIZE, activated: false });
         map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "East Magma Rune", x: 22.5 * TILE_SIZE, y: 14.0 * TILE_SIZE, activated: false });
       } else {
-        // Variant 3: Gloom & Mirror Wing Labyrinth
+        // Variant 3: Miasma & Tide Mirror Labyrinth
         map.fillRect(4, 12, 25, 20, TILE.FLOOR);
         map.fillRect(7, 13, 11, 19, TILE.GLOOM);
         map.fillRect(18, 13, 22, 19, TILE.WATER);
@@ -967,7 +976,8 @@
         map.setTile(14, 14, TILE.PILLAR);
         map.setTile(15, 17, TILE.PILLAR);
         braziers.push([5, 13], [24, 13]);
-        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Miasma & Tide Trial", text: "Bridge the Gloom and rushing Tide on each flank, or glide over obstacles to awaken all Three Seal Switches!" });
+        updrafts.push([9.0, 16.0], [20.0, 16.0]);
+        map.props.push({ id: "shr_hint", type: "tablet", x: 14.5 * TILE_SIZE, y: 21.5 * TILE_SIZE, title: "Miasma & Tide Trial", text: "Awaken all 3 Rune Switches! Ride Wind Updrafts with Wings [Space], flank along the outer stone corridors, or loose Arrows [G / Tab] across the chamber!" });
         map.props.push({ id: "shr_sw_west", type: "dungeon_switch", label: "Miasma Wing Rune", x: 5.5 * TILE_SIZE, y: 16.0 * TILE_SIZE, activated: false });
         map.props.push({ id: "shr_sw_east", type: "dungeon_switch", label: "Tidal Wing Rune", x: 24.5 * TILE_SIZE, y: 16.0 * TILE_SIZE, activated: false });
         map.props.push({ id: "shr_sw_mid", type: "dungeon_switch", label: "Center Crown Rune", x: 14.5 * TILE_SIZE, y: 12.5 * TILE_SIZE, activated: false });
@@ -976,6 +986,12 @@
       map.baseTiles = map.tiles.map((r) => r.slice());
       braziers.forEach(([bx, by], idx) => {
         map.props.push({ id: `shr_br_${idx}`, type: "brazier", x: (bx + 0.5) * TILE_SIZE, y: (by + 0.5) * TILE_SIZE, lit: true });
+      });
+      updrafts.forEach(([ux, uy], idx) => {
+        map.props.push({ id: `shr_upd_${idx}`, type: "updraft", x: ux * TILE_SIZE, y: uy * TILE_SIZE });
+      });
+      [[12, 24], [17, 24], [13, 22], [16, 22]].forEach(([px, py], idx) => {
+        map.props.push({ id: `shr_pot_${idx}`, type: "pot", x: (px + 0.5) * TILE_SIZE, y: (py + 0.5) * TILE_SIZE, broken: false });
       });
 
       const shrineWeapons = [
@@ -1012,8 +1028,8 @@
       const { TILE_SIZE } = window.ZeldaMap;
       const v = (map.meta && map.meta.shrineVariant) || 0;
       const e = [
-        { id: "shr_e1", kind: "soldier_construct", x: 12.5 * TILE_SIZE, y: 16.5 * TILE_SIZE, vx: 0, vy: 0, radius: 14, hp: 22, maxHp: 22, speed: 102, dmg: 4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 },
-        { id: "shr_e2", kind: "captain_construct", x: 16.5 * TILE_SIZE, y: 13.5 * TILE_SIZE, vx: 0, vy: 0, radius: 16, hp: 36, maxHp: 36, speed: 100, dmg: 5, rangedKind: v === 2 ? "fireball" : "gloom_orb", fireRate: 2.3, fireTimer: 1.4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 }
+        { id: "shr_e1", kind: "soldier_construct", x: 14.0 * TILE_SIZE, y: 16.5 * TILE_SIZE, vx: 0, vy: 0, radius: 14, hp: 22, maxHp: 22, speed: 102, dmg: 4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 },
+        { id: "shr_e2", kind: "captain_construct", x: 15.5 * TILE_SIZE, y: 12.5 * TILE_SIZE, vx: 0, vy: 0, radius: 16, hp: 36, maxHp: 36, speed: 100, dmg: 5, rangedKind: v === 2 ? "fireball" : "gloom_orb", fireRate: 2.3, fireTimer: 1.4, hitFlash: 0, stunTimer: 0, attackCooldown: 0 }
       ];
       if (v >= 1) {
         e.push({ id: "shr_e3", kind: "keese", x: 14.5 * TILE_SIZE, y: 11.5 * TILE_SIZE, vx: 0, vy: 0, radius: 11, hp: 10, maxHp: 10, speed: 155, dmg: 4, flies: true, hitFlash: 0, stunTimer: 0, attackCooldown: 0 });

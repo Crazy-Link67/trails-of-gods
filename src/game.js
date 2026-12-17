@@ -1199,8 +1199,8 @@
               this.link.x = 21.5 * TILE_SIZE;
               this.link.y = 19.2 * TILE_SIZE;
             } else if (this.map.region === "shrine_trial") {
-              this.link.x = 13.5 * TILE_SIZE;
-              this.link.y = 22.8 * TILE_SIZE;
+              this.link.x = 14.5 * TILE_SIZE;
+              this.link.y = 24.5 * TILE_SIZE;
             } else if (String(this.map.region).startsWith("dungeon_")) {
               this.link.x = 21.5 * TILE_SIZE;
               this.link.y = 37.5 * TILE_SIZE;
@@ -1507,10 +1507,21 @@
       this.link.y = 24.5 * TILE_SIZE;
       this.link.lastSafeX = this.link.x;
       this.link.lastSafeY = this.link.y;
+      this.link.wakingTimer = 0;
       this.link.flying = false;
       this.link.flyZ = 0;
+      this.link.exhausted = false;
+      this.link.stamina = this.link.maxStamina;
+      this.link.bowDrawing = false;
+      this.link.facingAngle = -Math.PI * 0.5;
+      if ((this.link.arrows || 0) < 12) {
+        this.link.arrows = 12;
+      }
       this.camera.x = this.link.x;
       this.camera.y = this.link.y;
+      if (this.use3D) {
+        this.camera.yaw = 0;
+      }
       try { window.ZeldaAudio.shrineChime(); } catch (_) {}
       this.showToast("Entered Zonai Shrine of Light Trial! Solve the puzzle & claim the Light Blessing!");
     }
@@ -1586,13 +1597,18 @@
           if (p.type === "geoglyph" && gg.has(p.id)) p.collected = true;
           if (p.type === "god_trace" && this.collectedTraces.has(p.id)) p.collected = true;
         }
+        const landTx = Math.floor(snap.x / TILE_SIZE);
+        const landTy = Math.floor((snap.y + TILE_SIZE * 0.7) / TILE_SIZE);
         this.link.x = snap.x;
-        this.link.y = snap.y + TILE_SIZE * 0.7;
+        this.link.y = this.map.isWalkableForLink(landTx, landTy) ? snap.y + TILE_SIZE * 0.7 : snap.y;
       } else {
         const lm = window.ZeldaWorld.LANDMARKS.lookout;
         this.link.x = targetRegion === "sky_islands" ? 21.5 * TILE_SIZE : (lm.tx + 0.5) * TILE_SIZE;
         this.link.y = targetRegion === "sky_islands" ? 19.2 * TILE_SIZE : (lm.ty + 1.5) * TILE_SIZE;
       }
+      this.link.wakingTimer = 0;
+      this.link.exhausted = false;
+      this.link.stamina = this.link.maxStamina;
       this.link.lastSafeX = this.link.x;
       this.link.lastSafeY = this.link.y;
       this.link.flying = false;
@@ -1648,6 +1664,7 @@
       this.link.energy = this.link.maxEnergy;
       try { window.ZeldaAudio.chestFanfare(); } catch (_) {}
       this.spawnBurst(altar.x, altar.y, "#56f275", 36);
+      const returnToSky = this.hyruleReturnSnapshot && this.hyruleReturnSnapshot.returnRegion === "sky_islands";
       this.startDialogue(
         [
           {
@@ -1659,11 +1676,15 @@
             text: "You conquered this Shrine of Light! Link receives +1 Light of Blessing, +1 Heart Container, and +25 Max Stamina!",
             choices: [
               {
-                label: "🌟 Return to Hyrule Outside Shrine",
+                label: returnToSky ? "🪽 Return to Great Sky Islands" : "🌟 Return to Hyrule Outside Shrine",
                 action: () => {
                   this.endDialogue();
                   this.exitInteriorToHyrule();
                 }
+              },
+              {
+                label: "Stay Inside Shrine",
+                action: () => this.endDialogue()
               }
             ]
           }
@@ -1835,9 +1856,8 @@
           return;
         }
         if (p.type === "dungeon_exit_portal" && d < 62) {
-          this.nearbyPrompt = this.map.region === "shrine_trial" || !this.hyruleReturnSnapshot || this.hyruleReturnSnapshot.returnRegion !== "sky_islands"
-            ? "[F] Exit to Surface"
-            : "[F] Return to Sky Islands";
+          const returnToSky = this.hyruleReturnSnapshot && this.hyruleReturnSnapshot.returnRegion === "sky_islands";
+          this.nearbyPrompt = returnToSky ? "[F] Return to Sky Islands" : "[F] Exit to Surface";
           this.nearbyInteract = () => this.exitInteriorToHyrule();
           return;
         }
@@ -2754,7 +2774,7 @@
         this.customPin = data.customPin || null;
         this.recalcBatteryMax();
         this.flags = { ...this.flags, ...(data.flags || {}) };
-        if (region === "hyrule") {
+        if (region === "hyrule" || region === "sky_islands") {
           for (const p of this.map.props) {
             if (p.type === "shrine" && this.completedShrines.has(p.id)) p.used = true;
           }
