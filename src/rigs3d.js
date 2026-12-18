@@ -319,21 +319,7 @@
     anim.lean = damp(anim.lean, link.flying ? 0.48 : Math.min(0.28, spd * 0.042), 10, dt);
     anim.bank = damp(anim.bank, Math.max(-0.36, Math.min(0.36, turnVel * 0.055)), 9, dt);
 
-    // Dash Afterimage Silhouettes
-    if (link.dashGhosts && link.dashGhosts.length > 0) {
-      for (const gh of link.dashGhosts) {
-        s.push();
-        s.translate(gh.x / TILE_SIZE, groundY + 0.48, gh.y / TILE_SIZE);
-        s.rotateY(Math.PI * 0.5 - gh.angle);
-        drawUnit(gl3d, m.capsule, 0.42, 0.88, 0.34, {
-          tint: "#2ce0b8",
-          emissive: "#4ff2c4",
-          emissiveIntensity: 0.65 * gh.alpha,
-          alpha: Math.max(0.08, gh.alpha * 0.42)
-        });
-        s.pop();
-      }
-    }
+    // Solid geometry pass (zero blend so entities & objects render opaque/solid like cutscenes)
 
     const phase = link.walkPhase || 0;
     const wb = anim.walkBlend;
@@ -992,7 +978,7 @@
       s.translate(0, 1.56 + Math.sin(gameTime * 3.5 + wx) * 0.06, 0);
       s.rotateX(Math.PI * 0.5);
       drawUnit(gl3d, m.torus, 0.32, 0.32, 0.32, {
-        tint: col, emissive: col, emissiveIntensity: 0.85, alpha: 0.88
+        tint: col, emissive: col, emissiveIntensity: 0.72, texMode: 4
       });
       s.pop();
     }
@@ -1060,16 +1046,7 @@
       mane2: 0.28 + Math.sin(gameTime * 5 - 0.8) * 0.12
     }, g.state === "slash" ? 26 : 12, dt);
 
-    if (g.dashGhosts && g.dashGhosts.length > 0) {
-      for (const gh of g.dashGhosts) {
-        s.push();
-        s.translate(gh.x / TILE_SIZE, groundY + 0.78, gh.y / TILE_SIZE);
-        drawUnit(gl3d, m.capsule, 0.72, 1.50, 0.52, {
-          tint: "#600d20", emissive: "#ff2e5c", emissiveIntensity: 0.8 * gh.alpha, alpha: gh.alpha * 0.45
-        });
-        s.pop();
-      }
-    }
+    // Solid Warlord body pass (dash phantoms handled in translucent FX pass)
 
     s.push();
     s.translate(wx, groundY + j.pelvisY, wz);
@@ -1653,7 +1630,7 @@
     if (e.kind === "gloom_spawn") {
       s.translate(0, 0.04, 0);
       s.rotateY(anim.ry);
-      drawUnit(gl3d, m.disc, 1.55, 1.0, 1.55, { tint: "#22020c", emissive: "#b80d38", emissiveIntensity: 0.75, alpha: 0.88 });
+      drawUnit(gl3d, m.disc, 1.55, 1.0, 1.55, { tint: "#22020c", emissive: "#b80d38", emissiveIntensity: 0.75 });
       for (let h = 0; h < 5; h++) {
         const angOff = (h - 2) * 0.56;
         const writhe = Math.sin(gameTime * 7.2 + h * 1.3 + wx);
@@ -1918,7 +1895,7 @@
       }, 15, safeDt);
       s.translate(0, j.bob, 0);
       s.rotateY(anim.ry);
-      s.push(); s.translate(0, 0.34, 0); drawUnit(gl3d, m.capsule, 0.38, 0.48, 0.32, { tint: "#5cf5c8", emissive: "#4ff2c4", emissiveIntensity: 0.55, alpha: 0.92, texMode: 4 }); s.pop();
+      s.push(); s.translate(0, 0.34, 0); drawUnit(gl3d, m.capsule, 0.38, 0.48, 0.32, { tint: "#5cf5c8", emissive: "#4ff2c4", emissiveIntensity: 0.45, texMode: 6 }); s.pop();
       drawArticulatedArm(gl3d, { sx: 0.22, sy: 0.46, sz: 0, shX: j.lShX, elbow: j.elbow, upLen: 0.15, foreLen: 0.15, rad: 0.09, upOpts: { tint: "#5cf5c8", emissive: "#4ff2c4", emissiveIntensity: 0.5, texMode: 4 } });
       drawArticulatedArm(gl3d, { sx: -0.22, sy: 0.46, sz: 0, shX: j.rShX, elbow: j.elbow, upLen: 0.15, foreLen: 0.15, rad: 0.09, upOpts: { tint: "#5cf5c8", emissive: "#4ff2c4", emissiveIntensity: 0.5, texMode: 4 } }, (g3, mL, st) => {
         st.rotateX(Math.PI * 0.4);
@@ -1947,7 +1924,7 @@
         tail2: Math.sin(gameTime * 8 - 0.8) * 0.42
       }, 18, safeDt);
 
-      const wolfOpts = { tint: "#48f0ff", emissive: "#32c6ff", emissiveIntensity: 0.65, alpha: 0.88 };
+      const wolfOpts = { tint: "#48f0ff", emissive: "#2292d4", emissiveIntensity: 0.48, texMode: 4 };
       s.translate(0, j.bob, 0);
       s.rotateY(anim.ry);
 
@@ -2182,7 +2159,7 @@
 
     // Floating Ally Co-op Ring
     s.push(); s.translate(0, 1.52 + Math.sin(gameTime * 3.5) * 0.05, 0); s.rotateX(Math.PI * 0.5);
-    drawUnit(gl3d, m.torus, 0.34, 0.34, 0.34, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.9, alpha: 0.82 });
+    drawUnit(gl3d, m.torus, 0.34, 0.34, 0.34, { tint: "#4ff2c4", emissive: "#4ff2c4", emissiveIntensity: 0.75, texMode: 4 });
     s.pop();
     s.pop();
   }

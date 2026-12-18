@@ -769,7 +769,16 @@
               rx += (dx / dist) * overlap;
               ry += (dy / dist) * overlap;
             } else {
-              rx += radius * 0.5;
+              // Push toward nearest clear face rather than popping blindly right
+              const tileCx = left + TILE_SIZE * 0.5;
+              const tileCy = top + TILE_SIZE * 0.5;
+              const penX = TILE_SIZE * 0.5 + radius - Math.abs(rx - tileCx);
+              const penY = TILE_SIZE * 0.5 + radius - Math.abs(ry - tileCy);
+              if (penX < penY) {
+                rx += rx >= tileCx ? penX : -penX;
+              } else {
+                ry += ry >= tileCy ? penY : -penY;
+              }
             }
           }
         }

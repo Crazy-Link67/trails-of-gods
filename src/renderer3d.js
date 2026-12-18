@@ -149,8 +149,11 @@
     const tx = Math.floor(u);
     const ty = Math.floor(v);
     const t = map.getTile(tx, ty);
-    if (!isSmoothNaturalTile(t) && t !== TILE.BRIDGE && t !== TILE.TREE && t !== TILE.SKY_TREE) {
-      return t === TILE.BRIDGE ? 0.14 : 0.05;
+    if (t === TILE.BRIDGE) {
+      return 0.16;
+    }
+    if (!isSmoothNaturalTile(t) && t !== TILE.TREE && t !== TILE.SKY_TREE) {
+      return 0.05;
     }
     const fx = u - tx;
     const fz = v - ty;
@@ -244,6 +247,8 @@
 
       this.cachedRegion = null;
       this.cachedChunkKey = null;
+      this.cachedCenterTx = -999;
+      this.cachedCenterTy = -999;
       this.cachedTerraRev = -1;
       this.cachedHorizonRegion = null;
       this.treePositions = [];
@@ -275,7 +280,7 @@
       const details = [];
 
       const isHyrule = map.region === "hyrule";
-      const halfSpan = isHyrule ? 42 : Math.max(map.width, map.height);
+      const halfSpan = isHyrule ? 34 : Math.max(map.width, map.height);
       const minX = isHyrule ? Math.max(0, centerTx - halfSpan) : 0;
       const maxX = isHyrule ? Math.min(map.width - 1, centerTx + halfSpan) : map.width - 1;
       const minY = isHyrule ? Math.max(0, centerTy - halfSpan) : 0;
@@ -603,15 +608,18 @@
       const rev = map.terraRevision || 0;
       const ltx = Math.floor(game.link.x / TILE_SIZE);
       const lty = Math.floor(game.link.y / TILE_SIZE);
-      const chunkKey = map.region === "hyrule"
-        ? `${Math.floor(ltx / 8)}_${Math.floor(lty / 8)}`
-        : map.region;
+      const isHyrule = map.region === "hyrule";
+      // Use spatial hysteresis in Hyrule so stepping back and forth across a tile seam never triggers repeated chunk rebuilds
+      const movedFar = isHyrule
+        ? Math.max(Math.abs(ltx - this.cachedCenterTx), Math.abs(lty - this.cachedCenterTy)) >= 10
+        : false;
 
-      if (this.cachedRegion !== map.region || this.cachedChunkKey !== chunkKey || this.cachedTerraRev !== rev) {
+      if (this.cachedRegion !== map.region || movedFar || this.cachedTerraRev !== rev) {
         this.rebuildTerrain(map, ltx, lty);
-        this.rebuildHyruleHorizon(map, ltx, lty, 42);
+        this.rebuildHyruleHorizon(map, ltx, lty, 34);
         this.cachedRegion = map.region;
-        this.cachedChunkKey = chunkKey;
+        this.cachedCenterTx = ltx;
+        this.cachedCenterTy = lty;
         this.cachedTerraRev = rev;
         this.cachedHorizonRegion = map.region;
       }
@@ -624,20 +632,21 @@
       const cam = game.camera;
       const isFP = cam.mode === "first";
       const link = game.link;
+      const safeDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
 
       const targetX = (isFP ? link.x : (cam.x || link.x)) / TILE_SIZE;
       const targetZ = (isFP ? link.y : (cam.y || link.y)) / TILE_SIZE;
       const targetY = getWalkableSurfaceY(game.map, link.x, link.y) + (link.flyZ ? link.flyZ * 0.055 : 0);
 
-      if (Math.hypot(targetX - this.smoothCamX, targetZ - this.smoothCamZ) > 20 || Math.abs(targetY - this.smoothCamY) > 6) {
-        this.smoothCamX = targetX;
-        this.smoothCamZ = targetZ;
+      // Horizontal X/Z follows Link cleanly without double-lerp rubber-banding; Y uses smooth framerate-independent damping
+      this.smoothCamX = targetX;
+      this.smoothCamZ = targetZ;
+      if (this.lastCamRegion !== game.map.region || Math.abs(targetY - this.smoothCamY) > 6) {
         this.smoothCamY = targetY;
+        this.lastCamRegion = game.map.region;
       } else {
-        const lerpR = isFP ? Math.min(1, dt * 28) : Math.min(1, dt * 11);
-        this.smoothCamX += (targetX - this.smoothCamX) * lerpR;
-        this.smoothCamZ += (targetZ - this.smoothCamZ) * lerpR;
-        this.smoothCamY += (targetY - this.smoothCamY) * lerpR;
+        const yFactor = 1 - Math.exp(-16 * safeDt);
+        this.smoothCamY += (targetY - this.smoothCamY) * yFactor;
       }
 
       const yaw = cam.yaw || 0;
@@ -942,9 +951,12 @@
       const ltx = game.link.x / TILE_SIZE;
       const ltz = game.link.y / TILE_SIZE;
 
+      const isShad = !!eng.shadowPassActive;
+      const maxTreeDist = isShad ? 25 : 36;
+
       // 1. Biome-Specific Ultra-Detailed 3D Trees, Reactive Bushes, Grass & Depths Bioluminescence
       for (const tr of this.treePositions) {
-        if (Math.hypot(tr.x - ltx, tr.z - ltz) > 40) continue;
+        if (Math.hypot(tr.x - ltx, tr.z - ltz) > maxTreeDist) continue;
         const swayZ = Math.sin(t * 1.45 + tr.x * 1.3 + tr.z * 0.7) * 0.028;
         const swayX = Math.cos(t * 1.15 + tr.z * 1.1) * 0.016;
         const sc = 0.88 + (tr.seed || 0) * 0.42;
@@ -1034,11 +1046,9 @@
       }
 
       const showLushDetail = !window.ZeldaCloud || window.ZeldaCloud.settings.highDetail !== false;
-      const isShad = !!eng.shadowPassActive;
-      if (showLushDetail && this.detailProps && this.detailProps.length > 0) {
+      if (!isShad && showLushDetail && this.detailProps && this.detailProps.length > 0) {
         const lMove = game.link && game.link.isMoving ? 1.0 : 0.45;
         for (const dp of this.detailProps) {
-          if (isShad && dp.kind !== "bush" && dp.kind !== "sky_rubble" && dp.kind !== "depths_flora") continue;
           const dx = dp.x - ltx;
           const dz = dp.z - ltz;
           const dist = Math.hypot(dx, dz);
@@ -1119,7 +1129,7 @@
             s.pop();
             continue;
           }
-          if (dist > 17.5) continue;
+          if (dist > 14.5) continue;
           s.push();
           s.translate(dp.x, dp.y, dp.z);
           if (dist < 1.15 && dist > 0.01 && (!game.link || !game.link.flying)) {
@@ -1740,6 +1750,9 @@
         } else if (p.kind === "player_flame") {
           Rigs.drawUnit(eng, m.sphereLow, 0.42, 0.42, 0.42, { tint: "#ffe074", emissive: "#ff661c", emissiveIntensity: 1.35 });
           s.push(); s.translate(0, 0.18, 0); Rigs.drawUnit(eng, m.cone, 0.34, 0.52, 0.34, { tint: "#ffae32", emissive: "#ff4e14", emissiveIntensity: 1.35 }); s.pop();
+        } else if (p.kind === "player_shock") {
+          Rigs.drawUnit(eng, m.sphereLow, 0.40, 0.40, 0.40, { tint: "#d8ffff", emissive: "#48d8ff", emissiveIntensity: 1.45 });
+          s.push(); s.rotateY(game.time * 12); Rigs.drawUnit(eng, m.diamond, 0.30, 0.52, 0.30, { tint: "#78e8ff", emissive: "#58e8ff", emissiveIntensity: 1.5 }); s.pop();
         } else {
           const pc = p.recalled ? "#ffe65c" : p.reflected ? "#4ff2c4" : p.kind === "fireball" ? "#ff7b24" : "#ff2e5c";
           Rigs.drawUnit(eng, m.sphereLow, 0.48, 0.48, 0.48, { tint: "#ffffff", emissive: pc, emissiveIntensity: 1.25 });
@@ -1750,8 +1763,30 @@
         s.pop();
       }
 
-      // Unified Depth-Safe Translucent Pass (Water -> Lava -> Beams/Clouds -> FX!)
+      // Unified Depth-Safe Translucent Pass (Dash Ghosts -> Water -> Lava -> Beams/Clouds -> FX!)
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
+      if (game.link && game.link.dashGhosts && game.link.dashGhosts.length > 0 && game.camera.mode !== "first") {
+        const lgy = getWalkableSurfaceY(game.map, game.link.x, game.link.y);
+        for (const gh of game.link.dashGhosts) {
+          s.push(); s.translate(gh.x / TILE_SIZE, lgy + 0.48, gh.y / TILE_SIZE); s.rotateY(Math.PI * 0.5 - gh.angle);
+          Rigs.drawUnit(eng, m.capsule, 0.42, 0.88, 0.34, {
+            tint: "#2ce0b8", emissive: "#4ff2c4", emissiveIntensity: 0.65 * gh.alpha, alpha: Math.max(0.08, gh.alpha * 0.42)
+          });
+          s.pop();
+        }
+      }
+      if (game.ganondorf && game.ganondorf.visible && game.ganondorf.dashGhosts && game.ganondorf.dashGhosts.length > 0) {
+        const ggy = getWalkableSurfaceY(game.map, game.ganondorf.x, game.ganondorf.y);
+        for (const gh of game.ganondorf.dashGhosts) {
+          s.push(); s.translate(gh.x / TILE_SIZE, ggy + 0.78, gh.y / TILE_SIZE);
+          Rigs.drawUnit(eng, m.capsule, 0.72, 1.50, 0.52, {
+            tint: "#600d20", emissive: "#ff2e5c", emissiveIntensity: 0.8 * gh.alpha, alpha: Math.max(0.08, gh.alpha * 0.45)
+          });
+          s.pop();
+        }
+      }
       const idMat = eng.stack.reset();
 
       if (this.waterMesh && this.waterMesh.count > 0) {
@@ -2262,9 +2297,10 @@
       gl.uniform1f(eng.skyLoc.uGloomMix, gloomMix);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-      // 2. Opaque 3D Scene Pass
+      // 2. Solid Opaque 3D Scene Pass (Disable blending so all entities, characters & objects render cleanly solid!)
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
+      gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(eng.skyLoc.aQuad);
       gl.useProgram(eng.litProg);
       gl.enableVertexAttribArray(eng.litLoc.aPos);

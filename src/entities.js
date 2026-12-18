@@ -372,6 +372,82 @@
     };
   }
 
+  function getPropSolidRadius(p) {
+    if (!p) return 0;
+    switch (p.type) {
+      case "pot": return p.broken ? 0 : 11;
+      case "ore": return p.broken ? 0 : 15;
+      case "brazier": return 12;
+      case "crystal": return 13;
+      case "dungeon_switch": return 13;
+      case "tablet": return 14;
+      case "chest": return 15;
+      case "cooking_pot": return 18;
+      case "shrine":
+      case "blessing_altar":
+      case "god_trace": return 20;
+      case "zonai_dispenser": return 24;
+      case "tower": return 26;
+      case "pyramid": return Math.round(38 * (p.scale || 1.25));
+      default: return 0;
+    }
+  }
+
+  function pushOutCircle(actor, ox, oy, oRad, actorRad) {
+    if (oRad <= 0) return;
+    const minD = actorRad + oRad;
+    const dx = actor.x - ox;
+    const dy = actor.y - oy;
+    const distSq = dx * dx + dy * dy;
+    if (distSq >= minD * minD) return;
+    const dist = Math.sqrt(distSq);
+    if (dist > 0.001) {
+      const push = minD - dist;
+      actor.x += (dx / dist) * push;
+      actor.y += (dy / dist) * push;
+    } else {
+      actor.y += minD;
+    }
+  }
+
+  function resolveSolidPropsAndActors(game, actor, actorRad, isLink = false) {
+    for (const p of game.map.props) {
+      const pr = getPropSolidRadius(p);
+      if (pr > 0) pushOutCircle(actor, p.x, p.y, pr, actorRad);
+    }
+    if (!isLink) return;
+    if (game.map.npcs) {
+      for (const npc of game.map.npcs) {
+        pushOutCircle(actor, npc.x, npc.y, npc.radius || 14, actorRad);
+      }
+    }
+    for (const s of game.sages) {
+      pushOutCircle(actor, s.x, s.y, s.radius || 13, actorRad);
+    }
+    for (const sum of game.summons) {
+      if (sum.kind === "construct" || sum.kind === "wolf") {
+        pushOutCircle(actor, sum.x, sum.y, sum.radius || 12, actorRad);
+      }
+    }
+    if (game.zonai && game.zonai.vehicles) {
+      for (const v of game.zonai.vehicles) {
+        if (actor.mountedVehicleId !== v.id && (v.flyZ || 0) < 3.5) {
+          pushOutCircle(actor, v.x, v.y, 20, actorRad);
+        }
+      }
+    }
+    if (actor.dashTimer <= 0) {
+      for (const e of game.enemies) {
+        if (e.hp > 0 && !e.flies) {
+          pushOutCircle(actor, e.x, e.y, e.radius || 13, actorRad);
+        }
+      }
+      if (game.ganondorf && game.ganondorf.visible && game.ganondorf.active && game.ganondorf.hp > 0) {
+        pushOutCircle(actor, game.ganondorf.x, game.ganondorf.y, game.ganondorf.radius || 20, actorRad);
+      }
+    }
+  }
+
   function getMoveInputVector(game) {
     let rawX = 0;
     let rawY = 0;
@@ -528,8 +604,11 @@
       }
     }
 
-      // Resolve tile collision (flying or mounted vehicles manage their own ground/flight safety)
+      // Resolve solid object/entity collisions & tile collision (flying or mounted vehicles manage their own ground/flight safety)
       if (!link.mountedVehicleId) {
+        if (!link.flying) {
+          resolveSolidPropsAndActors(game, link, link.radius, true);
+        }
         const resolved = game.map.resolveCircleCollision(link.x, link.y, link.radius, link.flying);
         link.x = resolved.x;
         link.y = resolved.y;
@@ -568,7 +647,7 @@
       }
 
     const movedStep = Math.hypot(link.x - prevX, link.y - prevY);
-    link.isMoving = movedStep > 0.35;
+    link.isMoving = (moving || link.dashTimer > 0) && movedStep > Math.max(0.04, dt * 18);
     if (link.isMoving) {
       const prevStepIdx = Math.floor((link.walkPhase || 0) / Math.PI);
       link.walkPhase += dt * 13;
@@ -1232,6 +1311,9 @@
       e.y += e.vy * dt;
       e.vx *= 0.85;
       e.vy *= 0.85;
+      if (!e.flies) {
+        resolveSolidPropsAndActors(game, e, e.radius, false);
+      }
       const r = game.map.resolveCircleCollision(e.x, e.y, e.radius, e.flies);
       e.x = r.x;
       e.y = r.y;
@@ -1416,14 +1498,20 @@
 
       const { tx, ty } = game.map.worldToTile(p.x, p.y);
       if (game.map.isBlockingProjectile(tx, ty)) {
-        game.spawnBurst(p.x, p.y, p.fromPlayer ? "#4ff2c4" : "#ff3b5c", 8);
+        if (p.fromPlayer && (p.kind === "player_flame" || p.kind === "player_shock") && game.map.getTile(tx, ty) === TILE.CRACKED_ROCK) {
+          const fallback = game.map.region === "sky_islands" ? TILE.SKY_GRASS : TILE.FLOOR;
+          const base = game.map.baseTiles[ty][tx];
+          game.map.setTile(tx, ty, base === TILE.CRACKED_ROCK ? fallback : base, true);
+          game.spawnShockwave(p.x, p.y, 64, "#ffb44d", 3);
+        }
+        game.spawnBurst(p.x, p.y, p.fromPlayer ? (p.kind === "player_shock" ? "#68e8ff" : "#4ff2c4") : "#ff3b5c", 8);
         game.projectiles.splice(i, 1);
         continue;
       }
 
       if (p.fromPlayer) {
         let hit = false;
-        if (p.kind === "player_arrow" || p.kind === "player_flame") {
+        if (p.kind === "player_arrow" || p.kind === "player_flame" || p.kind === "player_shock") {
           for (const pr of game.map.props) {
             if (pr.type === "dungeon_switch" && !pr.activated && Math.hypot(pr.x - p.x, pr.y - p.y) < 30) {
               if (game.activateDungeonSwitch) game.activateDungeonSwitch(pr);
@@ -1441,9 +1529,9 @@
         }
         if (!hit) {
           for (const e of game.enemies) {
-            if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 10) {
+            if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 12) {
               let aDmg = p.dmg;
-              let aStun = p.kind === "gloom_orb" ? 1.0 : 0;
+              let aStun = p.kind === "gloom_orb" ? 1.0 : p.kind === "player_shock" ? 0.55 : 0;
               if (p.kind === "player_arrow") {
                 const crit = (e.kind === "like_like" && !e.armored) || e.kind === "aerocuda" || e.kind === "keese" || p.charged;
                 aDmg = crit ? p.dmg * 1.35 : p.dmg;
@@ -1452,7 +1540,7 @@
                   e.disguised = false;
                 }
               }
-              game.damageEnemy(e, aDmg, Math.atan2(p.vy, p.vx), p.kind === "player_arrow" ? 140 : 130, aStun, p.kind === "gloom_orb" || (p.kind === "player_arrow" && p.charged));
+              game.damageEnemy(e, aDmg, Math.atan2(p.vy, p.vx), p.kind === "player_arrow" ? 140 : 130, aStun, p.kind === "gloom_orb" || p.kind === "player_shock" || (p.kind === "player_arrow" && p.charged));
               hit = true;
               break;
             }

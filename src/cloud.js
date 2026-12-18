@@ -84,12 +84,7 @@
     "./sw.js",
     "./manifest.webmanifest",
     "./index.html",
-    "./styles.css",
     "./src/data.js",
-    "./src/world.js",
-    "./src/entities.js",
-    "./src/ui.js",
-    "./src/cloud.js",
     "./src/game.js"
   ];
   const AUTO_UPDATE_TS_KEY = "zelda_last_auto_update_ts";
@@ -233,7 +228,7 @@
       }, 1400);
 
       const triggerCheck = () => {
-        if (!document.hidden && navigator.onLine !== false) {
+        if (!document.hidden && !document.pointerLockElement && navigator.onLine !== false) {
           this.checkForAppUpdate(false);
         }
       };
@@ -244,30 +239,26 @@
         if (!document.hidden && navigator.onLine !== false) {
           this.checkForAppUpdate(false);
         }
-      }, 45000);
+      }, 60000);
     }
 
     async fetchAssetStamp(url) {
+      const stampFromHeaders = (headers) => {
+        const etag = headers.get("etag") || "";
+        const lm = headers.get("last-modified") || "";
+        return etag || lm ? `${etag}|${lm}` : null;
+      };
       try {
         const headRes = await fetch(url, { method: "HEAD", cache: "no-store" });
         if (headRes.ok) {
-          const etag = headRes.headers.get("etag") || "";
-          const lm = headRes.headers.get("last-modified") || "";
-          const len = headRes.headers.get("content-length") || "";
-          if (etag || lm || len) {
-            return `${etag}|${lm}|${len}`;
-          }
+          const hs = stampFromHeaders(headRes.headers);
+          if (hs) return hs;
         }
       } catch (_) {}
       try {
         const getRes = await fetch(url, { method: "GET", cache: "no-store" });
         if (!getRes.ok) return null;
-        const etag = getRes.headers.get("etag") || "";
-        const lm = getRes.headers.get("last-modified") || "";
-        if (etag || lm) {
-          return `${etag}|${lm}`;
-        }
-        return `h:${hashStringFNV(await getRes.text())}`;
+        return stampFromHeaders(getRes.headers) || `h:${hashStringFNV(await getRes.text())}`;
       } catch (_) {
         return null;
       }
@@ -288,7 +279,7 @@
         return false;
       }
       const now = Date.now();
-      if (!force && now - this._lastUpdateCheckAt < 8000) return false;
+      if (!force && now - this._lastUpdateCheckAt < 20000) return false;
       this._lastUpdateCheckAt = now;
 
       if (this.swRegistration) {
@@ -624,6 +615,20 @@
           best = rec;
         }
       });
+      const legacyKey = window.ZeldaData ? window.ZeldaData.SAVE_KEY : "zelda_trails_of_gods_save_v1";
+      const legacyData = safeParse(lsGet(legacyKey), null);
+      if (legacyData && legacyData.link) {
+        const legacyTs = Number(legacyData.savedAt || legacyData.updatedAt || 1);
+        if (!best || legacyTs > (best.updatedAt || 0)) {
+          best = {
+            slot: null,
+            updatedAt: legacyTs,
+            summary: this.buildSummary(legacyData),
+            data: legacyData,
+            synced: false
+          };
+        }
+      }
       return best;
     }
 
@@ -631,8 +636,41 @@
       return Boolean(this.getLatestSlot());
     }
 
+    saveSlotSync(slotId, payload, keepalive = false) {
+      const updatedAt = Number(payload && payload.savedAt) || Date.now();
+      const summary = this.buildSummary(payload);
+      const record = {
+        slot: slotId,
+        updatedAt,
+        summary,
+        data: payload,
+        synced: false
+      };
+
+      const map = this.getLocalSlotsMap();
+      map[slotId] = record;
+      this.setLocalSlotsMap(map);
+      this.refreshLegacyPointer();
+
+      if (this.isCloudLinked() && this.settings.autoCloudSync && navigator.onLine) {
+        if (keepalive) {
+          this.uploadSlotToCloud(slotId, record, true);
+        } else {
+          this.syncState = "syncing";
+          this.emit();
+          this.uploadSlotToCloud(slotId, record, false).then((pushed) => {
+            if (!pushed) this.enqueuePendingSync(slotId);
+          });
+        }
+      } else {
+        this.syncState = this.isCloudLinked() ? (navigator.onLine ? "idle" : "offline") : "device";
+        this.emit();
+      }
+      return record;
+    }
+
     async saveSlot(slotId, payload) {
-      const updatedAt = Date.now();
+      const updatedAt = Number(payload && payload.savedAt) || Date.now();
       const summary = this.buildSummary(payload);
       const record = {
         slot: slotId,
@@ -650,7 +688,7 @@
       if (this.isCloudLinked() && this.settings.autoCloudSync) {
         this.syncState = navigator.onLine ? "syncing" : "offline";
         this.emit();
-        const pushed = await this.uploadSlotToCloud(slotId, record);
+        const pushed = await this.uploadSlotToCloud(slotId, record, false);
         if (!pushed) {
           this.enqueuePendingSync(slotId);
         }
@@ -739,11 +777,12 @@
       lsSet(PENDING_SYNC_KEY, JSON.stringify(remaining));
     }
 
-    async uploadSlotToCloud(slotId, rec) {
+    async uploadSlotToCloud(slotId, rec, keepalive = false) {
       if (!this.isCloudLinked()) return false;
       try {
         const res = await fetch(this.getApiUrl("/api/save"), {
           method: "POST",
+          keepalive: Boolean(keepalive),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             accountId: this.profile.accountId,

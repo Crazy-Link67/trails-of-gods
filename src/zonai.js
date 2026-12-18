@@ -158,9 +158,56 @@
         active: false,
         emitTimer: 0,
         shockTimer: 0,
+        cannonCooldown: 0,
         recalledTimer: 0,
         history: []
       };
+    }
+
+    fireVehicleWeapon() {
+      const game = this.game;
+      const link = game.link;
+      if (!link || !link.mountedVehicleId) return false;
+      const v = this.vehicles.find((vh) => vh.id === link.mountedVehicleId);
+      if (!v || (v.cannonCooldown || 0) > 0) return false;
+      const stats = this.getVehicleStats(v);
+      const cost = 3;
+      if (link.energy < cost) {
+        game.spawnFloatingText(v.x, v.y - 26, "Low Zonai Battery!", "#ff708c");
+        return false;
+      }
+      link.energy = Math.max(0, link.energy - cost);
+      v.cannonCooldown = 0.34;
+      const ang = v.angle || link.facingAngle || 0;
+      const fx = v.x + Math.cos(ang) * 32;
+      const fy = v.y + Math.sin(ang) * 32;
+      const useShock = stats.shocks > 0 && stats.flames === 0;
+      const dmg = (useShock ? 4.2 * Math.max(1, stats.shocks) : 4.0 * Math.max(1, stats.flames));
+      game.projectiles.push({
+        kind: useShock ? "player_shock" : "player_flame",
+        fromPlayer: true,
+        x: fx,
+        y: fy,
+        vx: Math.cos(ang) * 700,
+        vy: Math.sin(ang) * 700,
+        dmg,
+        life: 1.45
+      });
+      if (stats.flames > 0 && stats.shocks > 0) {
+        game.projectiles.push({
+          kind: "player_shock",
+          fromPlayer: true,
+          x: fx + Math.cos(ang + 0.35) * 10,
+          y: fy + Math.sin(ang + 0.35) * 10,
+          vx: Math.cos(ang) * 720,
+          vy: Math.sin(ang) * 720,
+          dmg: 3.4 * stats.shocks,
+          life: 1.4
+        });
+      }
+      game.spawnBurst(fx, fy, useShock ? "#68e8ff" : "#ff9b30", 9);
+      try { window.ZeldaAudio.bowShoot(true); } catch (_) {}
+      return true;
     }
 
     getVehicleStats(v) {
@@ -443,7 +490,7 @@
       v.active = true;
       game.rodeZonaiVehicle = true;
       game.spawnBurst(v.x, v.y, "#4ff2c4", 16);
-      game.showToast(`Driving ${v.name}! [WASD] Steer · [Space] Boost/Lift · [F] Dismount`);
+      game.showToast(`Driving ${v.name}! [WASD] Steer · [LMB/J] Fire Cannon · [Space] Boost/Lift · [F] Dismount`);
       try { window.ZeldaAudio.ultrahandGrab(); } catch (_) {}
       return true;
     }
@@ -566,6 +613,7 @@
 
       // 3. Update Assembled Zonai Vehicles (Steering, Flight, Collision, Flame/Shock Emitters, Recall)
       for (const v of this.vehicles) {
+        if ((v.cannonCooldown || 0) > 0) v.cannonCooldown = Math.max(0, v.cannonCooldown - dt);
         const isHeld = this.ultrahand.active && this.ultrahand.heldKind === "vehicle" && this.ultrahand.heldId === v.id;
         const isMounted = link.mountedVehicleId === v.id;
         const stats = this.getVehicleStats(v);
@@ -636,37 +684,61 @@
             }
           }
 
-          // Attached Flame & Shock Emitters automatically defend while driving!
+          // Attached Flame & Shock Emitters shoot long-range blasts while driving!
           if (hasBattery && (stats.flames > 0 || stats.shocks > 0)) {
             if (stats.flames > 0) {
               v.emitTimer += dt;
-              if (v.emitTimer >= 0.26) {
+              if (v.emitTimer >= 0.24) {
                 v.emitTimer = 0;
-                const fx = v.x + Math.cos(v.angle) * 28;
-                const fy = v.y + Math.sin(v.angle) * 28;
+                const fx = v.x + Math.cos(v.angle) * 30;
+                const fy = v.y + Math.sin(v.angle) * 30;
                 game.projectiles.push({
                   kind: "player_flame",
                   fromPlayer: true,
                   x: fx,
                   y: fy,
-                  vx: Math.cos(v.angle) * 320,
-                  vy: Math.sin(v.angle) * 320,
-                  dmg: 2.2 * stats.flames,
-                  life: 0.45
+                  vx: Math.cos(v.angle) * 620,
+                  vy: Math.sin(v.angle) * 620,
+                  dmg: 2.6 * stats.flames,
+                  life: 1.35
                 });
-                game.spawnBurst(fx, fy, "#ff8c2a", 3);
+                game.spawnBurst(fx, fy, "#ff8c2a", 4);
               }
             }
             if (stats.shocks > 0) {
               v.shockTimer += dt;
-              if (v.shockTimer >= 0.65) {
+              if (v.shockTimer >= 0.52) {
                 v.shockTimer = 0;
+                let targetEnemy = null;
+                let bestD = 340;
                 for (const e of game.enemies) {
-                  if (e.hp > 0 && Math.hypot(e.x - v.x, e.y - v.y) < 165) {
-                    game.damageEnemy(e, 3.2 * stats.shocks, Math.atan2(e.y - v.y, e.x - v.x), 140, 0.9);
-                    game.spawnShockwave(e.x, e.y, 44, "#68e8ff", 2);
-                    break;
+                  if (e.hp > 0) {
+                    const d = Math.hypot(e.x - v.x, e.y - v.y);
+                    if (d < bestD) {
+                      bestD = d;
+                      targetEnemy = e;
+                    }
                   }
+                }
+                const boltAng = targetEnemy
+                  ? Math.atan2(targetEnemy.y - v.y, targetEnemy.x - v.x)
+                  : v.angle;
+                const sx = v.x + Math.cos(v.angle) * 28;
+                const sy = v.y + Math.sin(v.angle) * 28;
+                game.projectiles.push({
+                  kind: "player_shock",
+                  fromPlayer: true,
+                  x: sx,
+                  y: sy,
+                  vx: Math.cos(boltAng) * 660,
+                  vy: Math.sin(boltAng) * 660,
+                  dmg: 3.4 * stats.shocks,
+                  life: 1.25
+                });
+                game.spawnBurst(sx, sy, "#68e8ff", 5);
+                if (targetEnemy && bestD < 260) {
+                  game.damageEnemy(targetEnemy, 3.2 * stats.shocks, boltAng, 140, 0.9);
+                  game.spawnShockwave(targetEnemy.x, targetEnemy.y, 48, "#68e8ff", 2);
                 }
               }
             }

@@ -1990,6 +1990,13 @@
           ctx.beginPath();
           ctx.arc(proj.x, proj.y, 7.5, 0, Math.PI * 2);
           ctx.fill();
+        } else if (proj.kind === "player_shock") {
+          ctx.shadowColor = "#58e8ff";
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = "#b8f7ff";
+          ctx.beginPath();
+          ctx.arc(proj.x, proj.y, 7.0, 0, Math.PI * 2);
+          ctx.fill();
         }
         if (proj.recalled) {
           ctx.strokeStyle = "#ffe46b";
