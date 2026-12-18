@@ -1418,11 +1418,15 @@
         this.els.btnInstallPwa.classList.toggle("hidden", !c.deferredInstallPrompt);
       }
       if (this.els.pwaStatusText) {
-        const modeTxt = c.isStandalonePWA()
-          ? "Running as Installed Standalone PWA"
+        const modeTxt = c.isUpdating
+          ? "Updating App Automatically to Latest Version..."
+          : c.isStandalonePWA()
+          ? "Installed Standalone PWA · Live Auto-Update Active"
           : c.swReady
-          ? "PWA Offline Service Worker Active · Ready Offline & Online"
-          : "PWA Offline Support Available over http(s)://";
+          ? "PWA Service Worker + Live Auto-Update Active"
+          : c.autoUpdateActive
+          ? "Live Auto-Update Active (Checks Every 45s & On Focus)"
+          : "PWA Offline & Auto-Update Available over http(s)://";
         this.els.pwaStatusText.textContent = modeTxt;
       }
       this.renderSaveSlots();

@@ -664,8 +664,17 @@ try {
 
     $ext = [System.IO.Path]::GetExtension($full).ToLowerInvariant()
     $res.ContentType = if ($mimeTypes.ContainsKey($ext)) { $mimeTypes[$ext] } else { "application/octet-stream" }
-    $bytes = [System.IO.File]::ReadAllBytes($full)
+    $fileInfo = Get-Item -LiteralPath $full
+    $lastWrite = $fileInfo.LastWriteTimeUtc
+    $res.Headers["Last-Modified"] = $lastWrite.ToString("R")
+    $res.Headers["ETag"] = '"' + $lastWrite.Ticks.ToString("x") + "-" + $fileInfo.Length.ToString("x") + '"'
     $res.StatusCode = 200
+    if ($req.HttpMethod -eq "HEAD") {
+      $res.ContentLength64 = $fileInfo.Length
+      $res.Close()
+      continue
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($full)
     $res.ContentLength64 = $bytes.Length
     $res.OutputStream.Write($bytes, 0, $bytes.Length)
     $res.Close()

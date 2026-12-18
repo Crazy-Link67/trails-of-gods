@@ -121,11 +121,29 @@
         setTimeout(() => this.showToast(`Co-op Invite Ready: Room ${window.ZeldaMultiplayer.pendingInviteCode} — Open Online & Host to Join!`), 800);
       }
 
-      setTimeout(() => {
-        if (!this.started && this.ui.els.creditsScreen && !this.ui.els.creditsScreen.classList.contains("hidden")) {
-          this.ui.dismissCredits();
+      let resumedFromAutoUpdate = false;
+      try {
+        const rawResume = sessionStorage.getItem("zelda_auto_update_resume_v1");
+        if (rawResume) {
+          sessionStorage.removeItem("zelda_auto_update_resume_v1");
+          const info = JSON.parse(rawResume);
+          if (info && Date.now() - Number(info.ts || 0) < 60000) {
+            resumedFromAutoUpdate = this.loadGame(true, "autosave");
+            if (resumedFromAutoUpdate) {
+              if (info.paused) this.togglePause(true);
+              this.showToast("⚡ Auto-updated to latest version & resumed your journey!");
+            }
+          }
         }
-      }, 7000);
+      } catch (_) {}
+
+      if (!resumedFromAutoUpdate) {
+        setTimeout(() => {
+          if (!this.started && this.ui.els.creditsScreen && !this.ui.els.creditsScreen.classList.contains("hidden")) {
+            this.ui.dismissCredits();
+          }
+        }, 7000);
+      }
     }
 
     resizeCanvas() {

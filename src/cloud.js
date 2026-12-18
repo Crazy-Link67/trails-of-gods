@@ -80,6 +80,30 @@
     return rnd;
   }
 
+  const APP_WATCH_ASSETS = [
+    "./sw.js",
+    "./manifest.webmanifest",
+    "./index.html",
+    "./styles.css",
+    "./src/data.js",
+    "./src/world.js",
+    "./src/entities.js",
+    "./src/ui.js",
+    "./src/cloud.js",
+    "./src/game.js"
+  ];
+  const AUTO_UPDATE_TS_KEY = "zelda_last_auto_update_ts";
+  const AUTO_UPDATE_RESUME_KEY = "zelda_auto_update_resume_v1";
+
+  function hashStringFNV(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
   class ZeldaCloudManager {
     constructor() {
       this.config = {
@@ -118,10 +142,17 @@
       this.lastSyncAt = null;
       this.deferredInstallPrompt = null;
       this.swReady = false;
+      this.swRegistration = null;
+      this.autoUpdateActive = window.location.protocol.startsWith("http");
+      this.updateAvailable = false;
+      this.isUpdating = false;
+      this._assetStamps = {};
+      this._lastUpdateCheckAt = 0;
       this.cloudOnline = false;
       this.listeners = new Set();
 
       this.initPWA();
+      this.initAutoUpdater();
       this.migrateLegacySaveIfNeeded();
 
       window.addEventListener("online", () => {
@@ -158,14 +189,170 @@
         this.emit();
       });
       if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+        let hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (hadController) {
+            this.applyLiveUpdate("Service Worker updated to latest build");
+          } else {
+            hadController = true;
+          }
+        });
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          if (event.data && event.data.type === "SW_UPDATED" && hadController) {
+            this.applyLiveUpdate(`Updated cache (${event.data.version || "latest"})`);
+          }
+        });
+
         navigator.serviceWorker
-          .register("./sw.js")
-          .then(() => {
+          .register("./sw.js", { updateViaCache: "none" })
+          .then((reg) => {
+            this.swRegistration = reg;
             this.swReady = true;
+            if (reg.waiting && navigator.serviceWorker.controller) {
+              reg.waiting.postMessage({ type: "SKIP_WAITING" });
+            }
+            reg.addEventListener("updatefound", () => {
+              const nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener("statechange", () => {
+                if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                  nw.postMessage({ type: "SKIP_WAITING" });
+                }
+              });
+            });
             this.emit();
           })
           .catch(() => {});
       }
+    }
+
+    initAutoUpdater() {
+      if (!window.location.protocol.startsWith("http")) return;
+      setTimeout(() => {
+        this.captureAssetStamps();
+      }, 1400);
+
+      const triggerCheck = () => {
+        if (!document.hidden && navigator.onLine !== false) {
+          this.checkForAppUpdate(false);
+        }
+      };
+      document.addEventListener("visibilitychange", triggerCheck);
+      window.addEventListener("focus", triggerCheck);
+      window.addEventListener("online", () => this.checkForAppUpdate(true));
+      this._updateTimer = setInterval(() => {
+        if (!document.hidden && navigator.onLine !== false) {
+          this.checkForAppUpdate(false);
+        }
+      }, 45000);
+    }
+
+    async fetchAssetStamp(url) {
+      try {
+        const headRes = await fetch(url, { method: "HEAD", cache: "no-store" });
+        if (headRes.ok) {
+          const etag = headRes.headers.get("etag") || "";
+          const lm = headRes.headers.get("last-modified") || "";
+          const len = headRes.headers.get("content-length") || "";
+          if (etag || lm || len) {
+            return `${etag}|${lm}|${len}`;
+          }
+        }
+      } catch (_) {}
+      try {
+        const getRes = await fetch(url, { method: "GET", cache: "no-store" });
+        if (!getRes.ok) return null;
+        const etag = getRes.headers.get("etag") || "";
+        const lm = getRes.headers.get("last-modified") || "";
+        if (etag || lm) {
+          return `${etag}|${lm}`;
+        }
+        return `h:${hashStringFNV(await getRes.text())}`;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async captureAssetStamps() {
+      if (!window.location.protocol.startsWith("http") || navigator.onLine === false) return;
+      await Promise.all(
+        APP_WATCH_ASSETS.map(async (url) => {
+          const stamp = await this.fetchAssetStamp(url);
+          if (stamp) this._assetStamps[url] = stamp;
+        })
+      );
+    }
+
+    async checkForAppUpdate(force = false) {
+      if (!window.location.protocol.startsWith("http") || navigator.onLine === false || this.isUpdating) {
+        return false;
+      }
+      const now = Date.now();
+      if (!force && now - this._lastUpdateCheckAt < 8000) return false;
+      this._lastUpdateCheckAt = now;
+
+      if (this.swRegistration) {
+        this.swRegistration.update().catch(() => {});
+      }
+
+      const results = await Promise.all(
+        APP_WATCH_ASSETS.map(async (url) => {
+          const stamp = await this.fetchAssetStamp(url);
+          if (!stamp) return false;
+          const prev = this._assetStamps[url];
+          if (!prev) {
+            this._assetStamps[url] = stamp;
+            return false;
+          }
+          return prev !== stamp;
+        })
+      );
+      if (results.some(Boolean)) {
+        this.applyLiveUpdate("New game files detected");
+        return true;
+      }
+      return false;
+    }
+
+    applyLiveUpdate(reason = "New update ready") {
+      if (this.isUpdating) return;
+      const now = Date.now();
+      let lastTs = 0;
+      try {
+        lastTs = Number(sessionStorage.getItem(AUTO_UPDATE_TS_KEY) || 0);
+      } catch (_) {}
+      if (now - lastTs < 15000) return;
+
+      this.isUpdating = true;
+      this.updateAvailable = true;
+      try {
+        sessionStorage.setItem(AUTO_UPDATE_TS_KEY, String(now));
+      } catch (_) {}
+      this.emit();
+
+      const g = window.zeldaGame;
+      if (g && g.started) {
+        try {
+          g.saveGame("autosave", true);
+          sessionStorage.setItem(
+            AUTO_UPDATE_RESUME_KEY,
+            JSON.stringify({ ts: now, paused: Boolean(g.paused) })
+          );
+        } catch (_) {}
+      }
+      if (g && typeof g.showToast === "function") {
+        g.showToast(`✨ ${reason} — saving & auto-updating...`);
+      }
+
+      setTimeout(async () => {
+        try {
+          if ("caches" in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+        } catch (_) {}
+        window.location.reload();
+      }, 750);
     }
 
     async promptPWAInstall() {
